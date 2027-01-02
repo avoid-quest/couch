@@ -8,6 +8,7 @@ import type {
   LiveSignalMessage,
   LiveSource,
 } from "../shared/live-input";
+import { present } from "../shared/present";
 import type {
   Action,
   PlaybackCommand,
@@ -144,6 +145,75 @@ export function createLiveInputs<Socket>(options: {
       });
     options.changed();
   };
+  const join = (
+    receiver: Receiver<Socket>,
+    publication: Publication<Socket>,
+    playbackId: string,
+    load: Load,
+    forwarded: boolean
+  ) => {
+    const peer: Peer<Socket> = {
+      peerId: SecureRandom.uuidV4Unsafe(),
+      deviceId: receiver.deviceId,
+      picture: receiver.picture,
+      sound: receiver.sound,
+      publisher: forwarded && !receiver.relay ? undefined : publication.owner,
+      receiver: receiver.socket,
+      sourceId: publication.source.id,
+      playbackId,
+      loadId: load.playbackId,
+      volume: receiver.volume,
+      relay: receiver.relay,
+      forwarded: forwarded && !receiver.relay,
+    };
+    peers.set(peer.peerId, peer);
+    return peer;
+  };
+  const playRelayed = (peer: Peer<Socket>, source: string, load: Load) => {
+    options.send(peer.receiver, {
+      type: "player",
+      command: { ...load, source, hls: true, paused: load.paused ?? false },
+    });
+    options.send(peer.receiver, {
+      type: "player",
+      command: { type: "volume", volume: peer.volume },
+    });
+  };
+  const playLive = (
+    peer: Peer<Socket>,
+    publication: Publication<Socket>,
+    load: Load
+  ) => {
+    if (peer.forwarded) {
+      const forwarder = present(options.forwarder, "Couch's forwarding relay");
+      if (!publication.uplink) {
+        publication.uplink = SecureRandom.uuidV4Unsafe();
+        forwarder.uplink(
+          publication.uplink,
+          peer.sourceId,
+          publication.source.video,
+          publication.source.audio
+        );
+      }
+      forwarder.downlink(peer.peerId, peer.sourceId, peer.picture, peer.sound);
+    }
+    options.send(peer.receiver, {
+      type: "player",
+      command: {
+        ...load,
+        source: "",
+        hls: undefined,
+        liveSourceId: peer.sourceId,
+        livePeerId: peer.peerId,
+        liveOutput: {
+          picture: peer.picture,
+          sound: peer.sound,
+          volume: peer.volume,
+        },
+        paused: load.paused ?? false,
+      },
+    });
+  };
   return {
     sources: () =>
       [...sources.values()].map((publication) => publication.source),
@@ -217,10 +287,13 @@ export function createLiveInputs<Socket>(options: {
       options.changed();
     },
     unhost(sourceId: string) {
-      if (sources.has(sourceId) && !sources.get(sourceId)!.owner) end(sourceId);
+      const publication = sources.get(sourceId);
+      if (publication && !publication.owner) end(sourceId);
     },
-    hosted: (sourceId: string) =>
-      sources.has(sourceId) && !sources.get(sourceId)!.owner,
+    hosted: (sourceId: string) => {
+      const publication = sources.get(sourceId);
+      return !!publication && !publication.owner;
+    },
     acceptsUpload(
       sourceId: string,
       deviceId: string,
@@ -306,72 +379,12 @@ export function createLiveInputs<Socket>(options: {
             }
             continue;
           }
-          const peer: Peer<Socket> = {
-            peerId: SecureRandom.uuidV4Unsafe(),
-            deviceId: receiver.deviceId,
-            picture: receiver.picture,
-            sound: receiver.sound,
-            publisher:
-              forwarded && !receiver.relay ? undefined : publication.owner,
-            receiver: receiver.socket,
-            sourceId,
-            playbackId,
-            loadId: load.playbackId,
-            volume: receiver.volume,
-            relay: receiver.relay,
-            forwarded: forwarded && !receiver.relay,
-          };
-          peers.set(peer.peerId, peer);
-          if (peer.relay) {
-            options.send(receiver.socket, {
-              type: "player",
-              command: {
-                ...load,
-                source: peer.relay,
-                hls: true,
-                paused: load.paused ?? false,
-              },
-            });
-            options.send(receiver.socket, {
-              type: "player",
-              command: { type: "volume", volume: receiver.volume },
-            });
-            continue;
+          const peer = join(receiver, publication, playbackId, load, forwarded);
+          if (peer.relay) playRelayed(peer, peer.relay, load);
+          else {
+            playLive(peer, publication, load);
+            changed.add(sourceId);
           }
-          if (peer.forwarded) {
-            if (!publication.uplink) {
-              publication.uplink = SecureRandom.uuidV4Unsafe();
-              options.forwarder!.uplink(
-                publication.uplink,
-                sourceId,
-                publication.source.video,
-                publication.source.audio
-              );
-            }
-            options.forwarder!.downlink(
-              peer.peerId,
-              sourceId,
-              peer.picture,
-              peer.sound
-            );
-          }
-          options.send(receiver.socket, {
-            type: "player",
-            command: {
-              ...load,
-              source: "",
-              hls: undefined,
-              liveSourceId: sourceId,
-              livePeerId: peer.peerId,
-              liveOutput: {
-                picture: peer.picture,
-                sound: peer.sound,
-                volume: receiver.volume,
-              },
-              paused: load.paused ?? false,
-            },
-          });
-          changed.add(sourceId);
         }
       for (const id of changed) announce(id);
     },
