@@ -85,7 +85,6 @@
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/iptv-feeds.ts",
-    "src/server/iptv.ts",
     "src/server/kit-video-media.ts",
     "src/server/kit-video-transport.ts",
     "src/server/lan-listener.ts",

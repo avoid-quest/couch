@@ -3,10 +3,8 @@ import { Predicate } from "effect";
 import type { DeviceIdentity } from "../shared/devices";
 import type { RadioPlaylistSummary } from "../shared/radio";
 import { ControllerError, requireAdministrator } from "./devices";
+import { wrongMethod } from "./messages";
 import { RadioError, type createRadio } from "./radio";
-
-const methods = (allow: string) =>
-  new Response(null, { status: 405, headers: { Allow: allow } });
 
 export function createRadioSettings(
   radio: Pick<
@@ -42,7 +40,7 @@ export function createRadioSettings(
           path === "/api/radio/avoid/programmes" ||
           path === "/api/radio/programmes"
         ) {
-          if (request.method !== "GET") return methods("GET");
+          if (request.method !== "GET") return wrongMethod("GET");
           const result = path.endsWith("/programmes")
             ? {
                 programmes: await (path === "/api/radio/programmes"
@@ -72,11 +70,11 @@ export function createRadioSettings(
         }
         authorize();
         if (path === "/api/radio/sources") {
-          if (request.method !== "GET") return methods("GET");
+          if (request.method !== "GET") return wrongMethod("GET");
           return Response.json({ sources: radio.playlists() });
         }
         if (path === "/api/radio/playlists") {
-          if (request.method !== "POST") return methods("GET, POST");
+          if (request.method !== "POST") return wrongMethod("GET, POST");
           if (
             request.headers
               .get("Content-Type")
@@ -117,12 +115,12 @@ export function createRadioSettings(
           )?.groups ?? {};
         if (!id) return Response.json({ error: "Not found." }, { status: 404 });
         if (refresh) {
-          if (request.method !== "POST") return methods("POST");
+          if (request.method !== "POST") return wrongMethod("POST");
           const playlist = await radio.refreshPlaylist(id, authorize);
           authorize();
           return Response.json({ playlist });
         }
-        if (request.method !== "DELETE") return methods("DELETE");
+        if (request.method !== "DELETE") return wrongMethod("DELETE");
         radio.removePlaylist(id);
         return new Response(null, { status: 204 });
       } catch (caught) {

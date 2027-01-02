@@ -8,6 +8,7 @@ import type {
   ProfilePlaybackPreferences,
   QueueEntry,
 } from "../shared/protocol";
+import type { PrivateChannel } from "./iptv-feeds";
 
 export function savedJson(text: string | null | undefined): unknown {
   try {
@@ -77,4 +78,21 @@ export function savedOutputs(text: string): PlayOutput[] {
   const value = savedJson(text);
   const outputs = Array.isArray(value) ? value.filter(isPlayOutput) : [];
   return isPlayOn(outputs) ? outputs : [];
+}
+
+const isChannel = (value: unknown): value is PrivateChannel =>
+  Predicate.isObject(value) &&
+  [
+    value.id,
+    value.sourceId,
+    value.tvgId,
+    value.name,
+    value.group,
+    value.streamUrl,
+  ].every((field) => typeof field === "string") &&
+  typeof value.hasLogo === "boolean" &&
+  (value.logoUrl === null || typeof value.logoUrl === "string");
+export function savedChannel(text: string): PrivateChannel | null {
+  const value = savedJson(text);
+  return isChannel(value) ? value : null;
 }
