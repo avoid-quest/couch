@@ -1,4 +1,9 @@
-import type { Chapter } from "@avoid.quest/sources";
+import type {
+  Chapter,
+  MediaDelivery,
+  SourceError,
+  SourceItem,
+} from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { Radio } from "@avoid.quest/sources/radio";
@@ -98,7 +103,7 @@ async function spotifyMatch(source: string, signal?: AbortSignal) {
     creator: item.creator,
     ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
   };
-  return { url, headers: {}, metadata, subtitles: [] };
+  return { url, metadata };
 }
 
 function musicProvider(url: string) {
@@ -114,6 +119,172 @@ function musicProvider(url: string) {
   }
 }
 
+type Settings = Parameters<typeof resolveYouTube>[1] & {
+  signal: AbortSignal;
+  streamingCommunityOrigin?: string;
+};
+
+function playSound(
+  delivery: MediaDelivery,
+  item: SourceItem | undefined,
+  settings: Settings,
+  what: string
+): WebMediaSource {
+  if (!delivery.primary)
+    throw new ExtractionError(`This ${what} can't be played.`);
+  const media = buildKitWebMedia({
+    ...settings,
+    extractor: delivery.source,
+    url: delivery.primary.url,
+    delivery: { ...delivery, audio: undefined },
+    metadata: sourceMetadata(item),
+  });
+  return { ...media, audioOnly: true };
+}
+
+function youtubeCopy(item: SourceItem, failure: SourceError) {
+  if (
+    item.type !== "media" ||
+    failure._tag !== "PlaybackUnavailable" ||
+    (failure.reason !== "unsupported-recording" &&
+      failure.reason !== "no-recording")
+  )
+    return;
+  for (const copy of item.copies ?? []) {
+    const url =
+      providerForUrl(copy) === "youtube" && publicProviderMediaUrl(copy);
+    if (url) return url;
+  }
+}
+
+async function playEpisode(
+  { url, shape }: NonNullable<ReturnType<typeof archiveLink>>,
+  settings: Settings
+): Promise<WebMediaSource> {
+  if (shape !== "atom")
+    throw new ExtractionError("Choose an episode before playing.");
+  const read = Effect.gen(function* () {
+    const item = yield* Radio.get(url);
+    const result = yield* Effect.result(Radio.getMedia(url));
+    if (Result.isSuccess(result)) return { item, delivery: result.success };
+    const copy = youtubeCopy(item, result.failure);
+    if (copy) return { item, copy };
+    return yield* result.failure;
+  }).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS), withPageCache);
+  const found = await runtime
+    .runPromise(read, { signal: settings.signal })
+    .catch(playbackFailure(settings.signal));
+  const { item } = found;
+  if (found.delivery)
+    return playSound(found.delivery, item, settings, "episode");
+  const media = await resolveYouTube(found.copy, settings);
+  return {
+    ...media,
+    metadata: { ...media.metadata, ...sourceMetadata(item) },
+  };
+}
+
+async function playTrack(
+  music: NonNullable<ReturnType<typeof musicProvider>>,
+  url: string,
+  settings: Settings
+) {
+  const read = music.getMedia(url).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS));
+  const delivery = await runtime
+    .runPromise(read, { signal: settings.signal })
+    .catch(playbackFailure(settings.signal));
+  return playSound(delivery, delivery.item, settings, "track");
+}
+
+async function playSpotify(
+  link: string,
+  settings: Settings
+): Promise<WebMediaSource> {
+  const { url, metadata } = await spotifyMatch(link, settings.signal);
+  const media = await resolveYouTube(mediaUrl(url), {
+    ...settings,
+    output: { picture: false, sound: true },
+  });
+  return {
+    ...media,
+    audioOnly: true,
+    videoQualities: undefined,
+    preview: undefined,
+    subtitles: undefined,
+    metadata: { ...media.metadata, ...metadata },
+  };
+}
+
+async function play(url: string, settings: Settings): Promise<WebMediaSource> {
+  const episode = archiveLink(url);
+  if (episode) return playEpisode(episode, settings);
+  if (new URL(url).hostname === "open.spotify.com")
+    return playSpotify(url, settings);
+  const music = musicProvider(url);
+  if (music) return playTrack(music, url, settings);
+  if (providerForUrl(url) === "youtube") return resolveYouTube(url, settings);
+  const video = await resolveKitVideo(url, settings);
+  if (video) return video;
+  const { resolveOtherSite } = await import("./other-sites");
+  return resolveOtherSite(url, settings);
+}
+
+const stoppedSending = () =>
+  new Error("The website stopped sending this. Try again.");
+
+async function isGone({ source, headers }: WebMediaSource, until: AbortSignal) {
+  const response = await catalogueTransport
+    .fetch(source, {
+      headers: { ...headers, Range: "bytes=0-0" },
+      redirect: "error",
+      signal: AbortSignal.any([until, AbortSignal.timeout(5000)]),
+    })
+    .catch(() => {
+      throw stoppedSending();
+    });
+  await response.body?.cancel();
+  until.throwIfAborted();
+  return response.status === 410;
+}
+
+function bandcampExpiry(
+  media: WebMediaSource,
+  resolveAgain: (until: AbortSignal) => Promise<WebMediaSource>
+): WebMediaSource["expiry"] {
+  const stream = new URL(media.source);
+  const at = Number(stream.searchParams.get("ts")) * 1000;
+  if (
+    media.audioSource ||
+    media.metadata?.endless ||
+    stream.protocol !== "https:" ||
+    !/^t\d+\.bcbits\.com$/u.test(stream.hostname) ||
+    !stream.pathname.startsWith("/stream/") ||
+    !Number.isSafeInteger(at) ||
+    at <= 0
+  )
+    return;
+  return {
+    at,
+    recover: async (until) => {
+      if (Date.now() < at) return null;
+      until.throwIfAborted();
+      if (!(await isGone(media, until))) return null;
+      const fresh = await resolveAgain(until);
+      const replacement = new URL(fresh.source);
+      if (
+        replacement.origin !== stream.origin ||
+        replacement.pathname !== stream.pathname ||
+        fresh.metadata?.duration !== media.metadata?.duration ||
+        fresh.source === media.source ||
+        !fresh.expiry ||
+        fresh.expiry.at <= Date.now()
+      )
+        throw stoppedSending();
+      return fresh;
+    },
+  };
+}
+
 export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
   return async function resolveWebMedia(
     url: string,
@@ -127,15 +298,23 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     playlist?: boolean
   ): Promise<WebMediaSource> {
     const source = mediaUrl(url);
-
     signal?.throwIfAborted();
     normalizeQuality(quality);
     const deadline = AbortSignal.timeout(options.timeoutMs ?? 30_000);
-    const cancellation = signal
-      ? AbortSignal.any([signal, deadline])
-      : deadline;
-    const settings = {
-      signal: cancellation,
+    const resolveAgain = (until: AbortSignal, asPlaylist?: boolean) =>
+      resolveWebMedia(
+        source,
+        until,
+        quality,
+        streamingCommunityOrigin,
+        vp9,
+        subtitleLanguage,
+        playbackId,
+        output,
+        asPlaylist
+      );
+    const media = await play(source, {
+      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
       quality,
       streamingCommunityOrigin,
       vp9,
@@ -143,115 +322,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
       playbackId,
       output,
       playlist,
-    };
-    const host = new URL(source).hostname;
-    const archive = archiveLink(source);
-    const direct =
-      host === "open.spotify.com"
-        ? await spotifyMatch(source, cancellation)
-        : undefined;
-    const target = mediaUrl(direct?.url ?? source);
-    const music = musicProvider(target);
-    let media: WebMediaSource;
-    if (archive) {
-      if (archive.shape !== "atom")
-        throw new ExtractionError("Choose an episode before playing.");
-      const read = Effect.gen(function* () {
-        const item = yield* Radio.get(archive.url);
-        const mediaResult = yield* Effect.result(Radio.getMedia(archive.url));
-        if (Result.isSuccess(mediaResult)) {
-          return {
-            kind: "direct" as const,
-            item,
-            delivery: mediaResult.success,
-          };
-        }
-        const youtubeUrl =
-          item.type === "media" &&
-          mediaResult.failure._tag === "PlaybackUnavailable" &&
-          (mediaResult.failure.reason === "unsupported-recording" ||
-            mediaResult.failure.reason === "no-recording")
-            ? item.copies
-                ?.map((copy) =>
-                  providerForUrl(copy) === "youtube"
-                    ? publicProviderMediaUrl(copy)
-                    : undefined
-                )
-                .find(
-                  (candidate): candidate is string => candidate !== undefined
-                )
-            : undefined;
-        if (youtubeUrl) return { kind: "youtube" as const, item, youtubeUrl };
-        return yield* mediaResult.failure;
-      }).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS), withPageCache);
-      const resolved = await runtime
-        .runPromise(read, { signal: cancellation })
-        .catch(playbackFailure(cancellation));
-      if (resolved.kind === "youtube") {
-        media = await resolveYouTube(resolved.youtubeUrl, settings);
-        media.metadata = {
-          ...media.metadata,
-          ...sourceMetadata(resolved.item),
-        };
-      } else {
-        if (!resolved.delivery.primary) {
-          throw new ExtractionError("This episode can't be played.");
-        }
-        media = buildKitWebMedia({
-          ...settings,
-          extractor: resolved.delivery.source,
-          url: resolved.delivery.primary.url,
-          delivery: { ...resolved.delivery, audio: undefined },
-          metadata: sourceMetadata(resolved.item),
-        });
-        media.audioOnly = true;
-      }
-    } else if (music) {
-      const read = music
-        .getMedia(target)
-        .pipe(Effect.timeout(RESOLVE_TIMEOUT_MS));
-      const value = await runtime
-        .runPromise(read, { signal: cancellation })
-        .catch(playbackFailure(cancellation));
-      if (!value.primary)
-        throw new ExtractionError("This track can't be played.");
-      media = buildKitWebMedia({
-        ...settings,
-        extractor: value.source,
-        url: value.primary.url,
-        delivery: { ...value, audio: undefined },
-        metadata: sourceMetadata(value.item),
-      });
-      media.audioOnly = true;
-    } else if (providerForUrl(target) === "youtube") {
-      media = direct
-        ? {
-            ...(await resolveYouTube(target, {
-              ...settings,
-              output: { picture: false, sound: true },
-            })),
-            audioOnly: true,
-            videoQualities: undefined,
-            preview: undefined,
-            subtitles: undefined,
-          }
-        : await resolveYouTube(target, settings);
-    } else if (direct) {
-      media = {
-        source: target,
-        audioOnly: true,
-        headers: direct.headers,
-        publicNetwork: true,
-      };
-    } else {
-      const video = await resolveKitVideo(target, settings);
-      if (video) media = video;
-      else {
-        const { resolveOtherSite } = await import("./other-sites");
-        media = await resolveOtherSite(target, settings);
-      }
-    }
-    if (direct) media.metadata = { ...media.metadata, ...direct.metadata };
+    });
     signal?.throwIfAborted();
     media.renewal = {
       current: {
@@ -259,74 +330,12 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
         audioSource: media.audioSource,
         hlsSelection: media.hlsSelection,
       },
-      renew: (until) =>
-        resolveWebMedia(
-          source,
-          until,
-          quality,
-          streamingCommunityOrigin,
-          vp9,
-          subtitleLanguage,
-          playbackId,
-          output,
-          media.hls
-        ),
+      renew: (until) => resolveAgain(until, media.hls),
     };
-    const transport = new URL(media.source);
-    const at = Number(transport.searchParams.get("ts")) * 1000;
-    if (
-      host.endsWith(".bandcamp.com") &&
-      providerForUrl(target) === "bandcamp" &&
-      !media.audioSource &&
-      !media.metadata?.endless &&
-      transport.protocol === "https:" &&
-      /^t\d+\.bcbits\.com$/u.test(transport.hostname) &&
-      transport.pathname.startsWith("/stream/") &&
-      Number.isSafeInteger(at) &&
-      at > 0
-    ) {
-      media.expiry = {
-        at,
-        recover: async (until) => {
-          if (Date.now() < at) return null;
-          until.throwIfAborted();
-          const response = await catalogueTransport
-            .fetch(media.source, {
-              headers: { ...media.headers, Range: "bytes=0-0" },
-              redirect: "error",
-              signal: AbortSignal.any([until, AbortSignal.timeout(5000)]),
-            })
-            .catch(() => {
-              throw new Error("The website stopped sending this. Try again.");
-            });
-          await response.body?.cancel();
-          until.throwIfAborted();
-          if (response.status !== 410) return null;
-          const fresh = await resolveWebMedia(
-            source,
-            until,
-            quality,
-            streamingCommunityOrigin,
-            vp9,
-            subtitleLanguage,
-            playbackId,
-            output
-          );
-          const replacement = new URL(fresh.source);
-          if (
-            replacement.origin !== transport.origin ||
-            replacement.pathname !== transport.pathname ||
-            fresh.metadata?.duration !== media.metadata?.duration ||
-            fresh.source === media.source ||
-            !fresh.expiry ||
-            fresh.expiry.at <= Date.now()
-          )
-            throw new Error("The website stopped sending this. Try again.");
-          return fresh;
-        },
-      };
+    if (providerForUrl(source) === "bandcamp") {
+      const expiry = bandcampExpiry(media, resolveAgain);
+      if (expiry) media.expiry = expiry;
     }
-
     return media;
   };
 }

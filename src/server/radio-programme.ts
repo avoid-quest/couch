@@ -22,6 +22,7 @@ export function createRadioProgramme({
     ): Promise<{ programme: RadioProgrammeDetails | null; retryAt: number }>;
   };
 }) {
+  type Loaded = { playbackId: string; source: string; streamUrl: string };
   type Active = {
     playbackId: string;
     stationId: string;
@@ -29,10 +30,7 @@ export function createRadioProgramme({
     controller: AbortController;
   };
   const active = new Map<string, Active>();
-  const loaded = new Map<
-    string,
-    { playbackId: string; source: string; streamUrl: string }
-  >();
+  const loaded = new Map<string, Loaded>();
   let closed = false;
   function stop(key: string) {
     const current = active.get(key);
@@ -71,6 +69,22 @@ export function createRadioProgramme({
     );
   }
 
+  function heardStation(
+    { queue, currentEntryId, player }: SessionState,
+    load?: Loaded
+  ) {
+    const source = queue.find((entry) => entry.id === currentEntryId)?.source;
+    if (
+      !source ||
+      load?.source !== source ||
+      load.playbackId !== player.playbackId ||
+      !["playing", "paused"].includes(player.status)
+    )
+      return;
+    const candidate = station(source);
+    return candidate?.streamUrl === load.streamUrl ? candidate : undefined;
+  }
+
   return {
     load(
       playbackId: string,
@@ -82,31 +96,21 @@ export function createRadioProgramme({
     },
     observe(state: SessionState, key = "default") {
       if (closed) return;
-      const load = loaded.get(key),
-        previous = active.get(key);
-      const source = state.queue.find(
-        (entry) => entry.id === state.currentEntryId
-      )?.source;
-      const candidate =
-        source &&
-        load?.source === source &&
-        load.playbackId === state.player.playbackId &&
-        ["playing", "paused"].includes(state.player.status)
-          ? station(source)
-          : null;
-      const id = candidate?.streamUrl === load?.streamUrl ? candidate : null;
+      const previous = active.get(key);
+      const { playbackId } = state.player;
+      const heard = heardStation(state, loaded.get(key));
       if (
-        previous?.playbackId === state.player.playbackId &&
-        previous?.stationId === id?.id &&
-        previous?.streamUrl === id?.streamUrl
+        previous?.playbackId === playbackId &&
+        previous?.stationId === heard?.id &&
+        previous?.streamUrl === heard?.streamUrl
       )
         return;
       const stopped = stop(key);
-      if (id && state.player.playbackId) {
+      if (heard && playbackId) {
         const current: Active = {
-          playbackId: state.player.playbackId,
-          stationId: id.id,
-          streamUrl: id.streamUrl,
+          playbackId,
+          stationId: heard.id,
+          streamUrl: heard.streamUrl,
           controller: new AbortController(),
         };
         active.set(key, current);

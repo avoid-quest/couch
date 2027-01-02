@@ -6,6 +6,7 @@ import { WEBP } from "image-size/types/webp";
 
 import { createArtworkCache } from "./artwork";
 import { boundedBytes } from "./iptv-feeds";
+import { StatusError, wrongMethod } from "./messages";
 import { createPreviewResolver, type PreviewInput } from "./preview-manifest";
 import { publicFetch } from "./public-network";
 
@@ -83,6 +84,38 @@ export function createPreviewImages(fetcher: typeof fetch = publicFetch) {
 const images = createPreviewImages();
 const resolvePreview = createPreviewResolver();
 
+class PreviewBusyError extends StatusError {
+  override name = "PreviewBusyError";
+}
+
+function fitsPicture(
+  metadata: PreviewSource["metadata"],
+  size: { width: number; height: number },
+  image: string
+) {
+  if (metadata.kind === "grid") {
+    const { width, height, columns, rows, count = Infinity } = metadata;
+    const shown = Math.min(
+      columns * rows,
+      count - Number(image) * columns * rows
+    );
+    return (
+      size.width >= width * columns &&
+      size.height >= height * Math.ceil(shown / columns)
+    );
+  }
+  return metadata.cues.every(
+    ({ url, x, y, width, height }) =>
+      url !== image ||
+      x === undefined ||
+      (y !== undefined &&
+        width !== undefined &&
+        height !== undefined &&
+        x + width <= size.width &&
+        y + height <= size.height)
+  );
+}
+
 export async function playbackPreviewResponse(
   request: Request,
   source: () => Promise<PreviewInput | undefined>,
@@ -90,83 +123,47 @@ export async function playbackPreviewResponse(
   readImage = images,
   resolve = resolvePreview
 ): Promise<Response> {
-  if (request.method !== "GET")
-    return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  if (request.method !== "GET") return wrongMethod("GET");
   const headers = { "Cache-Control": "private, no-store" };
+  const nothing = (status = 204, more = {}) =>
+    new Response(null, { status, headers: { ...headers, ...more } });
   const check = () => {
     request.signal.throwIfAborted();
     authorize();
+  };
+  const checked = async <Value>(read: () => Promise<Value>) => {
+    let value: Value;
+    try {
+      value = await read();
+    } catch {
+      check();
+      throw new PreviewBusyError("This preview is busy.", 503);
+    }
+    check();
+    return value;
   };
   try {
     check();
     const supplied = await source();
     check();
-    let preview;
-    try {
-      preview = await resolve(supplied, request.signal);
-    } catch {
-      check();
-      return new Response(null, {
-        status: 503,
-        headers: { ...headers, "Retry-After": "1" },
-      });
-    }
-    check();
-    if (
-      !preview ||
-      (preview.expiresAt !== undefined && preview.expiresAt <= Date.now())
-    )
-      return new Response(null, { status: 204, headers });
+    const preview = await checked(() => resolve(supplied, request.signal));
+    const isOver = () => (preview?.expiresAt ?? Infinity) <= Date.now();
+    if (!preview || isOver()) return nothing();
     const image = new URL(request.url).searchParams.get("image");
     if (image === null) return Response.json(preview.metadata, { headers });
     const address = /^\d{1,3}$/u.test(image)
       ? preview.images[Number(image)]
       : undefined;
-    if (!address) return new Response(null, { status: 404, headers });
-    let picture;
-    try {
-      picture = await readImage(address, request.signal);
-    } catch {
-      check();
-      return new Response(null, {
-        status: 503,
-        headers: { ...headers, "Retry-After": "1" },
-      });
-    }
-    check();
+    if (!address) return nothing(404);
+    const picture = await checked(() => readImage(address, request.signal));
+    if (!picture || isOver()) return nothing();
+    const size = dimensions(picture.bytes);
     if (
-      !picture ||
-      (preview.expiresAt !== undefined && preview.expiresAt <= Date.now())
+      !size ||
+      (preview.imageType && preview.imageType !== size.type) ||
+      !fitsPicture(preview.metadata, size, image)
     )
-      return new Response(null, { status: 204, headers });
-    const size = dimensions(picture.bytes),
-      metadata = preview.metadata,
-      index = Number(image);
-    if (!size || (preview.imageType && preview.imageType !== size.type))
-      return new Response(null, { status: 204, headers });
-    const fits =
-      metadata.kind === "grid"
-        ? size.width >= metadata.width * metadata.columns &&
-          size.height >=
-            metadata.height *
-              Math.ceil(
-                Math.min(
-                  metadata.columns * metadata.rows,
-                  (metadata.count ?? Infinity) -
-                    index * metadata.columns * metadata.rows
-                ) / metadata.columns
-              )
-        : metadata.cues.every(
-            ({ url, x, y, width, height }) =>
-              url !== image ||
-              x === undefined ||
-              (y !== undefined &&
-                width !== undefined &&
-                height !== undefined &&
-                x + width <= size.width &&
-                y + height <= size.height)
-          );
-    if (!fits) return new Response(null, { status: 204, headers });
+      return nothing();
     return new Response(Buffer.from(picture.bytes), {
       headers: {
         ...headers,
@@ -175,7 +172,9 @@ export async function playbackPreviewResponse(
         "Content-Security-Policy": "sandbox; default-src 'none'",
       },
     });
-  } catch {
-    return new Response(null, { status: 404, headers });
+  } catch (error) {
+    return error instanceof PreviewBusyError
+      ? nothing(503, { "Retry-After": "1" })
+      : nothing(404);
   }
 }
