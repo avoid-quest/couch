@@ -27,3 +27,5 @@ export const methodNotAllowed = (allow: string) =>
     { error: "Method not allowed." },
     { status: 405, headers: { Allow: allow } }
   );
+export const wrongMethod = (allow: string) =>
+  new Response(null, { status: 405, headers: { Allow: allow } });
