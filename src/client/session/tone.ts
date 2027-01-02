@@ -7,19 +7,25 @@ export function createTone(
   from: AudioNode,
   to: AudioNode
 ) {
-  let filters: BiquadFilterNode[] | undefined;
+  let filters: [BiquadFilterNode, BiquadFilterNode] | undefined;
   return (tone: Tone | undefined) => {
     if (!tone && !filters) return;
-    const bands = toneBands(tone);
+    const [low, high] = toneBands(tone);
     if (!filters) {
-      const [bass, treble] = (filters = bands.map(
-        ({ type, frequency }) =>
-          new BiquadFilterNode(context, { type, frequency })
-      ));
-      from.connect(bass!).connect(treble!).connect(to);
+      const bass = new BiquadFilterNode(context, {
+          type: low.type,
+          frequency: low.frequency,
+        }),
+        treble = new BiquadFilterNode(context, {
+          type: high.type,
+          frequency: high.frequency,
+        });
+      filters = [bass, treble];
+      from.connect(bass).connect(treble).connect(to);
       from.disconnect(to);
     }
-    for (const [index, { gain }] of bands.entries())
-      filters[index]!.gain.setTargetAtTime(gain, context.currentTime, glideSec);
+    const [bass, treble] = filters;
+    bass.gain.setTargetAtTime(low.gain, context.currentTime, glideSec);
+    treble.gain.setTargetAtTime(high.gain, context.currentTime, glideSec);
   };
 }
