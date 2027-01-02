@@ -5,6 +5,7 @@ import {
   fetchWithValidatedRedirectResult,
   parseHlsManifest,
 } from "@avoid.quest/sources";
+import { constVoid } from "effect/Function";
 
 import { serve, type Listener } from "./http";
 import { GuideError } from "./iptv-feeds";
@@ -120,10 +121,11 @@ const variantsOf = (text: string, base: string) => {
       line
     )?.[1];
     if (!tag) return [];
+    const next = lines[index + 1];
     const uri =
       tag === "STREAM-INF"
-        ? lines[index + 1] && !lines[index + 1]!.startsWith("#")
-          ? lines[index + 1]
+        ? next && !next.startsWith("#")
+          ? next
           : undefined
         : /[:,]URI="(?<uri>[^"]+)"/u.exec(line)?.[1];
     const url = uri && URL.parse(uri, base)?.href;
@@ -177,9 +179,9 @@ const mediaExtension = (url: string) => {
   }
 };
 
+const height = (line: string) =>
+  Number(/RESOLUTION=\d+x(?<height>\d+)/u.exec(line)?.[1] ?? 0);
 const capVariants = (lines: string[], maxHeight: number) => {
-  const height = (line: string) =>
-    Number(/RESOLUTION=\d+x(?<height>\d+)/u.exec(line)?.[1] ?? 0);
   const variants = lines.filter((line) =>
     line.startsWith("#EXT-X-STREAM-INF:")
   );
@@ -251,6 +253,48 @@ const relayHeaders = (relay: Relay, url: string) => {
   return Object.fromEntries(headers);
 };
 
+async function probePublic(
+  url: string,
+  relay: Relay,
+  cors: boolean,
+  signal: AbortSignal,
+  publicRequest: typeof fetch
+) {
+  const named = playlistType(null, url);
+  const result = await fetchWithValidatedRedirectResult({
+    url,
+    httpsOnly: true,
+    maxRedirects: 20,
+    invalidUrlReason: "invalid-url",
+    validateUrl: (next) => ({ ok: true, url: next }),
+    fetchImpl: publicRequest,
+    init: {
+      headers: {
+        origin: relay.target.origin,
+        "user-agent": relay.target.userAgent,
+      },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    },
+  }).catch(() => null);
+  if (!result?.ok || !result.response.ok) {
+    if (result?.ok) await result.response.body?.cancel().catch(constVoid);
+    return { direct: false, playlist: named };
+  }
+  const { response, resolvedUrl: address } = result;
+  const sniffed = await sniffPlaylist(response).catch(() => null);
+  await sniffed?.response.body?.cancel().catch(constVoid);
+  const playlist =
+    !!sniffed?.playlist ||
+    playlistType(response.headers.get("content-type"), address);
+  const shared = ["*", relay.target.origin].includes(
+    response.headers.get("access-control-allow-origin") ?? ""
+  );
+  return {
+    direct: !!sniffed && !playlist && (shared || !cors),
+    playlist,
+  };
+}
+
 async function probe(
   url: string,
   relay: Relay,
@@ -267,7 +311,7 @@ async function probe(
     }).then(
       async (response) => {
         // oxlint-disable-next-line promise/no-nesting -- the next step waits for this one, and goes on also when this one failed
-        await response.body?.cancel().catch(() => {});
+        await response.body?.cancel().catch(constVoid);
         const type = response.headers.get("content-type") ?? "";
         if (
           response.ok &&
@@ -293,11 +337,10 @@ async function probe(
   );
   if (!response) return { direct: !relay.audioCors, playlist };
   if (mixed) return { direct: !relay.audioCors && !response.ok, playlist };
-  if (!response.ok)
-    return {
-      direct: !relay.audioCors && !(await ask(relayHeaders(relay, url)))?.ok,
-      playlist,
-    };
+  if (!response.ok) {
+    const again = relay.audioCors ? null : await ask(relayHeaders(relay, url));
+    return { direct: !relay.audioCors && !again?.ok, playlist };
+  }
   const sameOrigin =
     new URL(url).origin === relay.target.origin &&
     (!response.url || new URL(response.url).origin === relay.target.origin);
@@ -305,48 +348,6 @@ async function probe(
     response.headers.get("access-control-allow-origin") ?? ""
   );
   return { direct: sameOrigin || shared || !(cors || playlist), playlist };
-}
-
-async function probePublic(
-  url: string,
-  relay: Relay,
-  cors: boolean,
-  signal: AbortSignal,
-  publicRequest: typeof fetch
-) {
-  const named = playlistType(null, url);
-  const result = await fetchWithValidatedRedirectResult({
-    url,
-    httpsOnly: true,
-    maxRedirects: 20,
-    invalidUrlReason: "invalid-url",
-    validateUrl: (next) => ({ ok: true, url: next }),
-    fetchImpl: publicRequest,
-    init: {
-      headers: {
-        origin: relay.target.origin,
-        "user-agent": relay.target.userAgent,
-      },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-    },
-  }).catch(() => null);
-  if (!result?.ok || !result.response.ok) {
-    if (result?.ok) await result.response.body?.cancel().catch(() => {});
-    return { direct: false, playlist: named };
-  }
-  const { response, resolvedUrl: address } = result;
-  const sniffed = await sniffPlaylist(response).catch(() => null);
-  await sniffed?.response.body?.cancel().catch(() => {});
-  const playlist =
-    !!sniffed?.playlist ||
-    playlistType(response.headers.get("content-type"), address);
-  const shared = ["*", relay.target.origin].includes(
-    response.headers.get("access-control-allow-origin") ?? ""
-  );
-  return {
-    direct: !!sniffed && !playlist && (shared || !cors),
-    playlist,
-  };
 }
 
 export function createPassThrough(
@@ -393,13 +394,14 @@ export function createPassThrough(
   const renewedAddress = (playbackId: string, url: string) => {
     const known = renewed.get(playbackId);
     if (!known) return url;
+    let address = url;
     for (let hops = 0; hops < 64; hops++) {
-      const place = known.places.get(hash("sha256", url, "base64url"));
-      const next = known.aliases.get(url) ?? place?.list.urls[place.at];
-      if (!next || next === url) break;
-      url = next;
+      const place = known.places.get(hash("sha256", address, "base64url"));
+      const next = known.aliases.get(address) ?? place?.list.urls[place.at];
+      if (!next || next === address) break;
+      address = next;
     }
-    return url;
+    return address;
   };
   const forget = () => {
     for (const [readKey, read] of reads)
@@ -452,7 +454,7 @@ export function createPassThrough(
           response,
         };
         if (!response.ok) {
-          await response.body?.cancel().catch(() => {});
+          await response.body?.cancel().catch(constVoid);
           return answer;
         }
         const type = response.headers.get("content-type") ?? "";
@@ -462,7 +464,7 @@ export function createPassThrough(
             ? { response, playlist: named }
             : await sniffPlaylist(response);
         if (!sniffed.playlist) {
-          await sniffed.response.body?.cancel().catch(() => {});
+          await sniffed.response.body?.cancel().catch(constVoid);
           return answer;
         }
         const text = await playlistText(sniffed.response, signal);
@@ -687,11 +689,11 @@ export function createPassThrough(
     const finished = !master && playlistAge(text) === Infinity;
     if (finished) relay.segments.finished = true;
     const isSubtitles = finished && relay.segments.subtitles.has(asked);
-    if (!relayed && first && absolute(first.trim()) && !relay.segments.direct) {
-      const url = absolute(first.trim())!;
-      relay.segments.origin = new URL(url).origin;
+    const firstUrl = !relayed && first ? absolute(first.trim()) : null;
+    if (firstUrl && !relay.segments.direct) {
+      relay.segments.origin = new URL(firstUrl).origin;
       relay.segments.direct = probe(
-        url,
+        firstUrl,
         relay,
         true,
         AbortSignal.timeout(5000),
@@ -772,7 +774,12 @@ export function createPassThrough(
           new URL(request.url).pathname.startsWith("/api/relay/")
             ? api.serve(request)
             : Promise.resolve(new Response(null, { status: 404 })),
-        websocket: { maxPayload: 0, open() {}, message() {}, close() {} },
+        websocket: {
+          maxPayload: 0,
+          open: constVoid,
+          message: constVoid,
+          close: constVoid,
+        },
       });
       const listener = await internal;
       if (closed) throw new Error("The media relay is closed.");
@@ -781,7 +788,8 @@ export function createPassThrough(
     async close() {
       closed = true;
       relays.clear();
-      await (await internal)?.stop();
+      const listener = await internal;
+      await listener?.stop();
     },
     reader:
       (playbackId: string) =>
@@ -814,10 +822,11 @@ export function createPassThrough(
     },
     direct(playbackId: string, sources: Array<string | undefined>) {
       return sources.some((source) => {
-        const address = source ? URL.parse(source) : null;
+        if (!source) return false;
+        const address = URL.parse(source);
         if (!address || !/^https?:$/u.test(address.protocol)) return false;
         if (!address.pathname.startsWith("/api/relay/")) return true;
-        return !!relayOf(playbackId, source!)?.segments.answered;
+        return !!relayOf(playbackId, source)?.segments.answered;
       });
     },
     readable(
@@ -837,18 +846,20 @@ export function createPassThrough(
       playbackId: string,
       media: T,
       headers: Record<string, string>,
-      target: Target | null,
+      player: Target | null,
       signal: AbortSignal,
       audioCors = false
     ): Promise<T> {
       signal.throwIfAborted();
       if (closed) throw new Error("The media relay is closed.");
-      if (media.audioManifest && !target)
-        target = {
-          origin: await api.coreOrigin(),
-          userAgent: "Couch",
-          relay: true,
-        };
+      const target: Target | null =
+        media.audioManifest && !player
+          ? {
+              origin: await api.coreOrigin(),
+              userAgent: "Couch",
+              relay: true,
+            }
+          : player;
       if (
         !target ||
         (media.mpv && !media.publicNetwork && !media.audioManifest)
@@ -1026,11 +1037,12 @@ export function createPassThrough(
             : undefined);
       const playlistResponse = async (text: string, base: string) => {
         const selection = url === relay.source ? relay.hlsSelection : undefined;
-        if (selection)
-          text = `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="${selection.audio}"\n#EXT-X-STREAM-INF:BANDWIDTH=${selection.bandwidth},AUDIO="audio"\n${selection.video}\n`;
-        if (relay.publicNetwork && !/^\uFEFF?#EXTM3U\r?\n/u.test(text))
+        const list = selection
+          ? `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="${selection.audio}"\n#EXT-X-STREAM-INF:BANDWIDTH=${selection.bandwidth},AUDIO="audio"\n${selection.video}\n`
+          : text;
+        if (relay.publicNetwork && !/^\uFEFF?#EXTM3U\r?\n/u.test(list))
           throw new Error("Invalid HLS playlist.");
-        return rewrite(text, base, destination, url);
+        return rewrite(list, base, destination, url);
       };
       let upstream: Response;
       try {
@@ -1062,7 +1074,7 @@ export function createPassThrough(
         };
         upstream = await read();
         if (file && upstream.status === 404) {
-          await upstream.body?.cancel().catch(() => {});
+          await upstream.body?.cancel().catch(constVoid);
           upstream = await read();
         }
         if (
@@ -1070,7 +1082,7 @@ export function createPassThrough(
           (await renewedFor(relay, url, upstreamUrl, !file)) &&
           (file || renewedAddress(playbackId, url) !== upstreamUrl)
         ) {
-          await upstream.body?.cancel().catch(() => {});
+          await upstream.body?.cancel().catch(constVoid);
           upstream = await read();
           if (refusal(upstream.status, !file) && relay.renewal) {
             relay.renewal.spent = true;
@@ -1087,14 +1099,14 @@ export function createPassThrough(
           !relay.segments.subtitles.has(url);
         const missing = () => mayMiss && upstream.status >= 500;
         if (missing() && asked === undefined) {
-          await upstream.body?.cancel().catch(() => {});
+          await upstream.body?.cancel().catch(constVoid);
           await sleep(hiccup, undefined, { signal: request.signal });
           upstream = await read();
         }
         diagnostic(upstream.status, upstream);
         answered(upstream.status);
         if (missing()) {
-          await upstream.body?.cancel().catch(() => {});
+          await upstream.body?.cancel().catch(constVoid);
           relay.segments.missing.set(url, Date.now());
           if (
             asked !== undefined &&
