@@ -23,13 +23,7 @@ import { WebSocketServer } from "ws";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
-import {
-  present,
-  progressOf,
-  closed,
-  listening,
-  byName,
-} from "./values.fixture";
+import { present, progressOf, closed, listening } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -254,11 +248,12 @@ async function fixture(
     });
     client.addStreamStartListener(() => streams.push("start"));
     client.addStreamClearListener(() => streams.push("clear"));
-    const cleared = byName(client, "handleStreamClear");
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- The library keeps this to itself, so it has no type.
+    const cleared: (message: object) => void = client["handleStreamClear"];
     const clear = (message: { payload: { from_timestamp?: number } }) => {
       const from = message.payload.from_timestamp ?? serverNowUs();
       kept = kept.filter((frame) => frame.timestamp < from);
-      cleared(message);
+      cleared.call(client, message);
     };
     Object.assign(client, { handleStreamClear: clear });
     client.addStreamEndListener((wantedRoles) =>

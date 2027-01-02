@@ -32,12 +32,9 @@ import {
   closed,
   listening,
   portOf,
-  onUpgrade,
-  byName,
   nothing,
   wrongly,
   standIn,
-  playing,
 } from "./values.fixture";
 
 const sleep = (ms: number) => {
@@ -76,9 +73,10 @@ void test(
       ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     });
     const server = createServer();
-    onUpgrade(server, (request, socket, head) =>
-      audio.upgrade(request, socket, head)
-    );
+    server.on("upgrade", (request, socket, head) => {
+      assert.ok(socket instanceof Socket);
+      audio.upgrade(request, socket, head);
+    });
     await listening(server);
     const url = `ws://127.0.0.1:${portOf(server)}`;
     const healthy = new SendspinClient("healthy", "Healthy", [Roles.PLAYER], {
@@ -311,12 +309,12 @@ type Scheduling = ConstructorParameters<typeof AudioScheduler>[0];
 function playedBySdk(chunks: { at: number; frames: number }[]) {
   const scheduler = new AudioScheduler(
     standIn<Scheduling>({
-      stateManager: playing<Scheduling["stateManager"]>({
+      stateManager: standIn<Scheduling["stateManager"]>({
         isPlaying: true,
         isChunkLive: () => true,
         resetStreamAnchors() {},
       }),
-      timeFilter: playing<Scheduling["timeFilter"]>({
+      timeFilter: standIn<Scheduling["timeFilter"]>({
         is_synchronized: true,
         error: 0,
         drift: 0,
@@ -1584,10 +1582,9 @@ void test(
     });
     await until(() => frames.length > 20);
     for (const client of [frozen, muted]) {
-      const stopTimeSync = byName(client, "stopTimeSync");
-      byName(client, "scheduleTimeSync");
+      assert.ok("scheduleTimeSync" in client);
       Object.assign(client, { scheduleTimeSync: nothing });
-      stopTimeSync();
+      client["stopTimeSync"]();
     }
     await sleep(4000);
     assert.deepEqual(audio.status().stalled, ["full"]);

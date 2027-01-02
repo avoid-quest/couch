@@ -3,7 +3,7 @@ import net from "node:net";
 import type { TestContext } from "node:test";
 import tls from "node:tls";
 
-import { portOf, byName } from "./values.fixture";
+import { portOf } from "./values.fixture";
 
 export function publicSite(
   t: TestContext,
@@ -25,12 +25,18 @@ export function publicSite(
     [net, false],
     [tls, true],
   ] as const) {
-    const original = byName(module, "connect");
+    const original = module.connect;
     t.mock.method(
       module,
       "connect",
       (options: { host?: string }, ...rest: unknown[]) => {
-        if (options.host !== hostname) return original(options, ...rest);
+        if (options.host !== hostname) {
+          const other: unknown = Reflect.apply(original, module, [
+            options,
+            ...rest,
+          ]);
+          return other;
+        }
         const socket = new net.Socket();
         const connect = () =>
           socket.connect(portOf(server), "127.0.0.1", () => {

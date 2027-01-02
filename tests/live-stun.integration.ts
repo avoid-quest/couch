@@ -11,7 +11,13 @@ import { crc32 } from "node:zlib";
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { serveLiveStun } from "../src/server/live-stun";
-import { present, bytesOf } from "./values.fixture";
+import { present } from "./values.fixture";
+
+const bytesOf = async (event: Promise<unknown[]>) => {
+  const [bytes] = await event;
+  assert.ok(Buffer.isBuffer(bytes));
+  return bytes;
+};
 
 void test("LAN STUN returns the receiver's real address and port", async () => {
   const server = await serveLiveStun(

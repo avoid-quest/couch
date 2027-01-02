@@ -44,8 +44,8 @@ import {
   bodyOf,
   textIn,
   jsonIn,
-  bytesOf,
   fetching,
+  firstOf,
 } from "./values.fixture";
 import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
@@ -1451,8 +1451,7 @@ const ask = async (socket: NetSocket, sequence: number) => {
   socket.write(
     `GET /info RTSP/1.0\r\nCSeq: ${sequence}\r\nUser-Agent: AirPlay/800.0\r\n\r\n`
   );
-  const bytes = await bytesOf(once(socket, "data"));
-  return bytes.toString();
+  return String(await firstOf(once(socket, "data")));
 };
 void test(
   "the real UxPlay starts with Couch's arguments, and a connection that never pairs publishes nothing",
