@@ -494,10 +494,12 @@ test("what New knew of a page and can't read stays as it is, and makes nothing o
     expect(seen()).toBe(unreadable);
     pass(hour);
     answers.page = ["b", "a"].map(undated);
-    expect((await lookTwice()).titles).toEqual([]);
+    const unchanged = await lookTwice();
+    expect(unchanged.titles).toEqual([]);
     pass(hour);
     answers.page = ["c", "b", "a"].map(undated);
-    expect((await lookTwice()).titles).toEqual(["c"]);
+    const grown = await lookTwice();
+    expect(grown.titles).toEqual(["c"]);
     db.query("UPDATE newest SET fresh = '[]'").run();
     close();
   }

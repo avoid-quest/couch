@@ -3,6 +3,9 @@ export function present<Value>(value: Value): NonNullable<Value> {
   return value;
 }
 
+export const urlOf = (asked: RequestInfo | URL) =>
+  asked instanceof Request ? asked.url : asked.toString();
+
 export function wait(milliseconds: number): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<void>();
   setTimeout(resolve, milliseconds);

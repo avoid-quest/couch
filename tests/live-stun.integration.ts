@@ -11,7 +11,7 @@ import { crc32 } from "node:zlib";
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { serveLiveStun } from "../src/server/live-stun";
-import { present } from "./values.fixture";
+import { present, bodyOf } from "./values.fixture";
 
 const bytesOf = async (event: Promise<unknown[]>) => {
   const [bytes] = await event;
@@ -154,9 +154,11 @@ void test(
     const client = createSocket("udp4");
     try {
       const connection = () =>
-        fetch(`${hub.origin}/api/live/ice-servers`, {
-          headers: { Authorization: `Bearer ${hostToken}` },
-        }).then((response) => response.json());
+        bodyOf<object[]>(
+          fetch(`${hub.origin}/api/live/ice-servers`, {
+            headers: { Authorization: `Bearer ${hostToken}` },
+          })
+        );
       let servers = await connection();
       const deadline = Date.now() + 2000;
       while (!servers.length && Date.now() < deadline) {

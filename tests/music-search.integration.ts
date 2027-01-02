@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createProviders } from "../src/server/providers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { browseSoundCloud } from "../src/server/providers/soundcloud";
-import { statusOf, fetching, standIn } from "./values.fixture";
+import { statusOf, fetching, standIn, bodyOf } from "./values.fixture";
 
 void test("SoundCloud details reuse fresh search metadata without resolving again", async (t) => {
   let apiCalls = 0;
@@ -67,9 +67,8 @@ void test("SoundCloud details reuse fresh search metadata without resolving agai
     const response = await providers.handle(
       new Request("http://localhost/api/providers/soundcloud/items?q=artist")
     );
-    const search = await response.json();
-    const answer = await details();
-    const page = await answer.json();
+    const search = await bodyOf<{ items: unknown[] }>(response);
+    const page = await bodyOf<object>(details());
     assert.deepEqual(page, {
       title: "Track",
       item: search.items[0],

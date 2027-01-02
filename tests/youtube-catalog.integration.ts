@@ -309,10 +309,10 @@ void test("legacy and newly saved ID titles use their known channel name without
     const saved = await providers.handle(
       post("/api/providers/favorites", { item: legacy })
     );
-    const { item } = await saved.json();
+    const { item } = await bodyOf<{ item: ProviderItem }>(saved);
     assert.equal(item.title, legacy.subtitle);
     assert.equal(
-      JSON.parse(
+      jsonIn<ProviderItem>(
         present(
           db
             .query<{ item: string }, [string]>(

@@ -225,7 +225,7 @@ async function fixture(
       const index = pending.indexOf("\n");
       if (index < 0 || fakes.some((fake) => fake.send === send)) return;
       fakes.push({
-        ...JSON.parse(pending.slice(0, index)),
+        ...jsonIn<Omit<Fake, "closed" | "send">>(pending.slice(0, index)),
         send,
         closed: once(socket, "close"),
       });
@@ -551,7 +551,7 @@ void test(
     }
     const response = await changing;
     assert.equal(response.status, 403);
-    assert.deepEqual(Object.keys(await response.json()), ["error"]);
+    assert.deepEqual(Object.keys(await bodyOf<object>(response)), ["error"]);
   }
 );
 

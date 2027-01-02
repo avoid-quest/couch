@@ -192,10 +192,10 @@ void test(
     for (const { entry, mediaId } of saved) {
       const historyResponse = await request("/api/progress/history");
       assert.equal(historyResponse.status, 200);
-      const { items } = await historyResponse.json();
-      const history = items.find(
-        (item: { mediaId: string }) => item.mediaId === mediaId
-      );
+      const { items } = await bodyOf<{
+        items: { mediaId: string; source?: string; url: string }[];
+      }>(historyResponse);
+      const history = present(items.find((item) => item.mediaId === mediaId));
       assert.equal(history.url, url);
       assert.equal(history.source, undefined);
       for (const fromStart of [false, true]) {

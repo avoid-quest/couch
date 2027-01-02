@@ -39,9 +39,10 @@ function serve(...routes: Route[]) {
     const request = new Request(input, init);
     const url = new URL(request.url);
     asked.push(url.href);
-    const body = await request.text();
+    const text = await request.text();
+    const body = text ? jsonIn<Query>(text) : undefined;
     for (const route of routes) {
-      const response = route(url, body ? jsonIn<Query>(body) : undefined);
+      const response = route(url, body);
       if (response) return response;
     }
     throw new TypeError(`Unexpected request ${url.href}`);
@@ -182,9 +183,9 @@ test("LYL's residents for a style list every past episode of their shows once, n
   expect(page.items[0]).toMatchObject({
     provider: "archives",
     kind: "media",
-    creator: { url: expect.stringMatching(/^https:\/\/lyl\.live\/show\//u) },
     collection: { title: "Baile Funk", url },
   });
+  expect(page.items[0]?.creator?.url).toMatch(/^https:\/\/lyl\.live\/show\//u);
   const { items } = await loadArchiveList(url);
   expect(items).toHaveLength(44);
 });

@@ -108,7 +108,10 @@ void test(
         }
       );
       assert.equal(installed.status, 200);
-      assert.equal(await statusOf(installed.json()), "installing");
+      assert.equal(
+        await statusOf(bodyOf<{ status: string }>(installed)),
+        "installing"
+      );
       assert.deepEqual(tvActions, [
         { op: "read" },
         { op: "install", version: "0.3.1" },

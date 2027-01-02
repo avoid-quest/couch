@@ -1,5 +1,5 @@
 import { setBuffered } from "../src/client/session/buffered";
-import { present, wait } from "./page.fixture";
+import { present, wait, urlOf } from "./page.fixture";
 import { mountUiAudit } from "./ui-audit.browser";
 
 const percentile = (values: number[], fraction: number) =>
@@ -34,7 +34,7 @@ export async function runPlayerPerformance({
   const audit = await mountUiAudit();
   const fixtureFetch = window.fetch;
   window.fetch = (input, init) =>
-    new URL(String(input), location.href).pathname === "/api/artwork"
+    new URL(urlOf(input), location.href).pathname === "/api/artwork"
       ? fixtureFetch("/icons/pwa-512.png")
       : fixtureFetch(input, init);
   const original = document.startViewTransition.bind(document);

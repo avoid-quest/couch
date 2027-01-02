@@ -6,6 +6,7 @@ import {
 } from "../src/server/song-recognition";
 import { canIdentify } from "../src/shared/identified-song";
 import type { QueueEntry } from "../src/shared/protocol";
+import { jsonIn, sentIn } from "./values.fixture";
 
 function audio(silence = false) {
   const pcm = Buffer.alloc(3 * 16000 * 2);
@@ -44,7 +45,8 @@ test("one request sends a fingerprint, duration and empty location, returning on
         "https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/"
       );
       expect(options.redirect).toBe("manual");
-      const body = JSON.parse(String(options.body));
+      const sent = sentIn(options);
+      const body = jsonIn<Record<string, unknown>>(sent);
       expect(Object.keys(body).toSorted()).toEqual([
         "context",
         "geolocation",
@@ -54,7 +56,7 @@ test("one request sends a fingerprint, duration and empty location, returning on
       ]);
       expect(body.geolocation).toEqual({});
       expect(body.context).toEqual({});
-      expect(String(options.body)).not.toContain(sample.toString("base64"));
+      expect(sent).not.toContain(sample.toString("base64"));
       return Response.json({ ...match, privateProviderField: "discard this" });
     })
   );
@@ -118,9 +120,7 @@ test("provider bodies are bounded and private errors are kept out of responses",
       throw new Error("Expected provider error");
     } catch (error) {
       expect(error).toBeInstanceOf(SongRecognitionError);
-      expect(error).toMatchObject({
-        message: expect.not.stringContaining("private"),
-      });
+      expect(String(error)).not.toContain("private");
     }
   }
 });

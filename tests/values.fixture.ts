@@ -16,9 +16,9 @@ import type {
 } from "@sonn-audio/node-sendspin";
 import type { RawData } from "ws";
 
-import { present } from "./page.fixture";
+import { present, urlOf } from "./page.fixture";
 
-export { present, standIn, type Parts } from "./page.fixture";
+export { present, standIn, urlOf, type Parts } from "./page.fixture";
 
 export const wrongly = (
   run: (...given: never[]) => unknown,
@@ -87,9 +87,6 @@ export const urisIn = (playlist: string) =>
     present(groups?.uri)
   );
 
-export const urlOf = (asked: RequestInfo | URL) =>
-  asked instanceof Request ? asked.url : asked.toString();
-
 export const fetching = (
   answer: (url: string, init?: RequestInit) => Response | Promise<Response>
 ): typeof fetch =>
@@ -98,6 +95,12 @@ export const fetching = (
       Promise.try(() => answer(urlOf(asked), init)),
     { preconnect() {} }
   );
+
+export function sentIn({ body }: RequestInit = {}) {
+  if (typeof body === "string") return body;
+  if (body instanceof Uint8Array) return new TextDecoder().decode(body);
+  throw new Error("No text was sent.");
+}
 
 export function textIn(data: RawData | string) {
   if (typeof data === "string") return data;

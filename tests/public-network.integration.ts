@@ -299,7 +299,7 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
       upload: "",
     };
     calls.push(call);
-    request.on("data", (chunk) => {
+    request.on("data", (chunk: Buffer) => {
       call.upload += chunk.toString();
     });
     request.on("end", () => {

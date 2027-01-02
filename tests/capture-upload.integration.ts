@@ -8,7 +8,7 @@ import WebSocket from "ws";
 import { directUploadHeader } from "../src/shared/capture";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { textIn, present } from "./values.fixture";
+import { textIn, present, jsonIn, firstOf } from "./values.fixture";
 
 const typeOf = async (found: Promise<{ type: string }>) => {
   const { type } = await found;
@@ -25,7 +25,7 @@ const exchange = (socket: WebSocket) => {
   );
   socket.once("message", (data) => {
     clearTimeout(timer);
-    resolve(JSON.parse(textIn(data)));
+    resolve(jsonIn<{ type: string }>(textIn(data)));
   });
   socket.send(JSON.stringify({ type: "clock", clientUs: 1000 }));
   return promise;
@@ -80,7 +80,7 @@ void test(
       const { type } = await exchange(first);
       assert.equal(type, "clock");
       const duplicate = await open();
-      const [code] = await once(duplicate, "close");
+      const code = await firstOf(once(duplicate, "close"));
       assert.equal(
         code,
         1008,
@@ -134,7 +134,7 @@ void test(
         "a ticket admits one connection"
       );
       const second = await open(await direct());
-      const [refused] = await once(second, "close");
+      const refused = await firstOf(once(second, "close"));
       assert.equal(
         refused,
         1008,

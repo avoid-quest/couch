@@ -340,8 +340,10 @@ function playedBySdk(chunks: { at: number; frames: number }[]) {
       samples: [new Float32Array(frames), new Float32Array(frames)],
     });
   scheduler["processAudioQueue"]();
-  const played: number[] = scheduler["scheduledSources"].map(
-    ({ serverTime }: { serverTime: number }) => serverTime
+  const sources: unknown = scheduler["scheduledSources"];
+  assert.ok(Array.isArray(sources));
+  const played = sources.map(
+    (source: { serverTime: number }) => source.serverTime
   );
   scheduler.clearBuffers();
   return played;
@@ -1584,6 +1586,7 @@ void test(
     for (const client of [frozen, muted]) {
       assert.ok("scheduleTimeSync" in client);
       Object.assign(client, { scheduleTimeSync: nothing });
+      // oxlint-disable-next-line typescript/no-unsafe-call -- The library keeps this to itself, so it has no type.
       client["stopTimeSync"]();
     }
     await sleep(4000);

@@ -1218,11 +1218,11 @@ const beBrowser = (value: string) =>
 test("Firefox plays the same from the page, though it takes what a buffer holds as it's set", async () => {
   const { userAgent } = navigator;
   beBrowser("Firefox/146.0");
-  const path = `${import.meta.dir}/../src/client/session/live-sources?firefox`,
-    { createLiveSources: firefox } = await import(path).finally(() =>
-      beBrowser(userAgent)
-    ),
-    chunks = arrivals(800, (index) => (index % 97 === 0 ? 28 : 0.3)),
+  const path = "../src/client/session/live-sources?firefox";
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- The page is loaded anew, as in Firefox, and an address like this has no type.
+  const page: typeof import("../src/client/session/live-sources") =
+    await import(path).finally(() => beBrowser(userAgent));
+  const chunks = arrivals(800, (index) => (index % 97 === 0 ? 28 : 0.3)),
     soundOf = (player?: typeof createLiveSources) =>
       playSources(
         chunks,
@@ -1234,7 +1234,7 @@ test("Firefox plays the same from the page, though it takes what a buffer holds 
         undefined,
         player
       ).sound;
-  expect(soundOf(firefox)).toEqual(soundOf());
+  expect(soundOf(page.createLiveSources)).toEqual(soundOf());
 });
 
 test("a stream that starts anew on the page's player ends the old one, without a click", () => {

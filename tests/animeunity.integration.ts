@@ -15,7 +15,7 @@ import {
   loadAnimeUnityList,
   resolveAnimeUnityLink,
 } from "./kit-video.fixture";
-import { urlOf, present, statusOf, bodyOf } from "./values.fixture";
+import { urlOf, present, statusOf, bodyOf, sentIn } from "./values.fixture";
 
 const transport = "https://animeunity.cv";
 const anime = `${animeUnityOrigin}/anime/12-one-piece`;
@@ -293,24 +293,17 @@ void test("catalogue pagination follows the public CSRF protocol with temporary 
       headers.get("X-CSRF-TOKEN"),
       "JgDTH2JZ5KXR9AIq1112AtObea7nh6PpxOtkxioi"
     );
-    assert.deepEqual(
-      JSON.parse(
-        call.init.body instanceof Uint8Array
-          ? new TextDecoder().decode(call.init.body)
-          : String(call.init.body)
-      ),
-      {
-        title: "one piece",
-        offset: 30,
-        type: false,
-        year: false,
-        order: false,
-        status: false,
-        genres: false,
-        dubbed: false,
-        season: false,
-      }
-    );
+    assert.deepEqual(JSON.parse(sentIn(call.init)), {
+      title: "one piece",
+      offset: 30,
+      type: false,
+      year: false,
+      order: false,
+      status: false,
+      genres: false,
+      dubbed: false,
+      season: false,
+    });
     return JSON.stringify({ records: [row], tot: 31 });
   }, calls);
   const { nextCursor } = await browseAnimeUnity(

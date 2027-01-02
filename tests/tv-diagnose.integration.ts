@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
-import { present } from "./values.fixture";
+import { present, firstOf, jsonIn } from "./values.fixture";
 
 const diagnose = resolve("packaging/tv/diagnose.js");
 const options = { skip: process.platform !== "linux", timeout: 20_000 };
@@ -38,6 +38,44 @@ const leaks = {
 };
 const path = process.env.PATH;
 
+type Observed = {
+  audio: { defaultSink: string; sinks: { state: string }[] };
+  display: { connectors: unknown; screens: unknown };
+  environment: { gpus: unknown; os: unknown };
+  health: { error?: string; ok: boolean };
+  helpers: {
+    managed: { mpv: unknown[] };
+    selected: { ffmpeg: { origin: string }; mpv: unknown };
+  };
+  log: {
+    delivery: unknown;
+    errors: unknown[];
+    playerErrors: unknown;
+    run: unknown;
+  };
+  mode: unknown;
+  package: unknown;
+  service: unknown;
+  timer: unknown;
+  update: { error: string | null; outcome: string };
+  window: unknown;
+};
+type Report = {
+  kind: string;
+  measured: unknown;
+  observations: {
+    [Name in keyof Observed]: {
+      reason?: string;
+      status: string;
+      value: Observed[Name];
+    };
+  };
+  runtime: { node: string };
+  schema: string;
+  setup: string;
+  summary: unknown;
+  untested: string[];
+};
 type Scenario = { hang?: boolean; leaks?: boolean };
 
 const alive = (pid: number) => {
@@ -212,7 +250,7 @@ async function report(scenario: Scenario = {}, json = true) {
     child.stderr.on("data", (chunk) => {
       stderr += chunk;
     });
-    const [code] = await once(child, "close");
+    const code = await firstOf(once(child, "close"));
     assert.equal(code, 0, stderr);
     for (const secret of secrets)
       assert.ok(
@@ -232,7 +270,6 @@ async function report(scenario: Scenario = {}, json = true) {
       elapsed: Date.now() - started,
       running,
       owner,
-      ...(json ? { report: JSON.parse(stdout) } : {}),
     };
   } finally {
     service.kill("SIGKILL");
@@ -244,8 +281,9 @@ void test(
   "a report names the installed tuple and observations, and leaves every secret out",
   options,
   async () => {
-    const { report: result, owner } = await report();
-    const observed = (name: string) => {
+    const { stdout, owner } = await report();
+    const result = jsonIn<Report>(stdout);
+    const observed = <Name extends keyof Observed>(name: Name) => {
       assert.equal(
         result.observations[name].status,
         "observed",
@@ -280,7 +318,7 @@ void test(
       "The service's process here is not Couch"
     );
     assert.match(
-      observed("health").error,
+      present(observed("health").error),
       /^Error: /u,
       "The check's error, not Node's version line"
     );
@@ -314,7 +352,7 @@ void test(
     });
     const update = observed("update");
     assert.equal(update.outcome, "rolled-back");
-    assert.match(update.error, /updates\.example/u);
+    assert.match(present(update.error), /updates\.example/u);
     assert.deepEqual(observed("timer"), { state: "masked" });
     assert.deepEqual(observed("display").connectors, [
       {
@@ -329,7 +367,7 @@ void test(
     ]);
     assert.equal(observed("audio").defaultSink, "bluez_output.[address].1");
     assert.deepEqual(
-      observed("audio").sinks.map((sink: { state: string }) => sink.state),
+      observed("audio").sinks.map((sink) => sink.state),
       ["RUNNING", "SUSPENDED"]
     );
     const log = observed("log");
@@ -368,7 +406,8 @@ void test(
   "one hung observation times out alone without holding up the report",
   options,
   async () => {
-    const { report: result, elapsed, running } = await report({ hang: true });
+    const { stdout, elapsed, running } = await report({ hang: true });
+    const result = jsonIn<Report>(stdout);
     assert.equal(result.observations.audio.status, "timeout");
     assert.equal(result.observations.log.status, "unavailable");
     for (const name of [
@@ -379,7 +418,7 @@ void test(
       "update",
       "display",
       "environment",
-    ])
+    ] as const)
       assert.equal(result.observations[name].status, "observed", name);
     assert.ok(elapsed < 10_000, `The report took ${elapsed} ms`);
     assert.deepEqual(
@@ -394,21 +433,19 @@ void test(
   "credentials in failures, damaged records and command errors never reach either report",
   options,
   async () => {
-    const { report: result } = await report({ leaks: true });
+    const told = await report({ leaks: true });
+    const result = jsonIn<Report>(told.stdout);
     assert.equal(result.observations.package.status, "unavailable");
     assert.match(
-      result.observations.package.reason,
+      present(result.observations.package.reason),
       /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[path\]$/u
     );
-    assert.match(
-      result.observations.update.value.error,
-      /^Couch 0\.3\.2 is unhealthy: /u
-    );
+    const updateError = present(result.observations.update.value.error);
+    assert.match(updateError, /^Couch 0\.3\.2 is unhealthy: /u);
     assert.equal(
-      (result.observations.update.value.error.match(/\[credentials\]/gu) ?? [])
-        .length,
+      (updateError.match(/\[credentials\]/gu) ?? []).length,
       6,
-      result.observations.update.value.error
+      updateError
     );
     assert.deepEqual(result.observations.mode, {
       ...result.observations.mode,

@@ -7,8 +7,9 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
-import { present } from "./values.fixture";
+import { present, jsonIn } from "./values.fixture";
 
+type Health = { corePid?: number; mode: string };
 const checker = resolve("packaging/tv/check-health.js");
 const options = { skip: process.platform !== "linux", timeout: 10_000 };
 
@@ -102,9 +103,9 @@ void test(
   options,
   async () => {
     const { stdout } = await check();
-    const result = JSON.parse(stdout);
+    const result = jsonIn<Health>(stdout);
     assert.equal(result.mode, "local");
-    assert.ok(result.corePid > 0);
+    assert.ok(present(result.corePid) > 0);
   }
 );
 
@@ -113,7 +114,7 @@ void test(
   options,
   async () => {
     const { stdout } = await check({ linkedData: true });
-    assert.equal(JSON.parse(stdout).mode, "local");
+    assert.equal(jsonIn<Health>(stdout).mode, "local");
   }
 );
 
@@ -142,7 +143,7 @@ for (const mediaFirst of [true, false])
     options,
     async () => {
       const { stdout } = await check({ mediaFirst });
-      assert.equal(JSON.parse(stdout).mode, "local");
+      assert.equal(jsonIn<Health>(stdout).mode, "local");
     }
   );
 
@@ -154,13 +155,13 @@ void test(
       mediaFirst: true,
       mediaResponse: "hanging",
     });
-    assert.equal(JSON.parse(stdout).mode, "local");
+    assert.equal(jsonIn<Health>(stdout).mode, "local");
   }
 );
 
 void test("Another Couch passes without a local Core", options, async () => {
   const { stdout } = await check({ remote: true });
-  const result = JSON.parse(stdout);
+  const result = jsonIn<Health>(stdout);
   assert.equal(result.mode, "remote");
   assert.equal(result.corePid, undefined);
 });

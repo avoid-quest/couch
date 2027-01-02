@@ -965,10 +965,11 @@ test("a picture that can't find the shared sound's place says so, and is given o
   says({ live: true, picture: true, status: "playing" });
   expect(last()?.timeline).toEqual({ mapping: "hls" });
   says({ without: ["clock"] });
-  expect(last()?.timeline).toMatchObject({
-    error: expect.stringMatching(/in step with the sound/u),
-    mapping: "unavailable",
-  });
+  expect(last()?.timeline).toMatchObject({ mapping: "unavailable" });
+  expect(last()?.timeline).toHaveProperty(
+    "error",
+    expect.stringMatching(/in step with the sound/u)
+  );
   shared = { position: 500, speed: 1 };
   const { timeline, ...unmapped } = follow("source-pts");
   load({
