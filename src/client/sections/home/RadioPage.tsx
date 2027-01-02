@@ -224,7 +224,7 @@ function RadioStationWall({
 }) {
   if (!hits.length) return null;
   return (
-    <Wall even label="Radio stations">
+    <Wall label="Radio stations">
       {hits.map((hit, index) => (
         <HitTile
           key={hit.id}
