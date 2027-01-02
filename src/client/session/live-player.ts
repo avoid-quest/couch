@@ -4,7 +4,9 @@ import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 
 import type { CouchApp } from "../../shared/app-bridge";
 import { median } from "../../shared/live-need";
+import { present } from "../../shared/present";
 import { sendspinPower } from "../../shared/volume";
+import { ignore } from "../ignore";
 import type {
   FeedStatus,
   FromFeed,
@@ -189,7 +191,7 @@ export class LivePlayer {
     this.onStateChange = onStateChange;
     const stored = sdkKeys.flatMap((key): [string, string][] => {
       const value = storage?.getItem(key);
-      return value == null ? [] : [[key, value]];
+      return value === null || value === undefined ? [] : [[key, value]];
     });
     this.worker = (isLive && ready) || startWorker();
     if (isLive) ready = undefined;
@@ -198,6 +200,7 @@ export class LivePlayer {
       this.receive(data);
     // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The player that takes a waiting worker takes its place.
     this.worker.onerror = (event) => {
+      // oxlint-disable-next-line no-console -- The page's log is the browser's console, and the app writes that to its own.
       if (this.feed) return console.error("Couch live feed:", event.message);
       const error = new Error("Couch's player stopped.");
       for (const { reject } of this.connecting.splice(0)) reject(error);
@@ -226,9 +229,10 @@ export class LivePlayer {
     return this.feed?.timeSync ?? { synced: false, offset: 0, error: 0 };
   }
   get trackProgress() {
-    const progress = this.feed?.progress;
+    const { feed } = this,
+      progress = feed?.progress;
     if (!progress) return null;
-    const passedMs = performance.now() - this.feed!.at,
+    const passedMs = performance.now() - feed.at,
       positionMs = progress.positionMs + passedMs * progress.playbackSpeed;
     return {
       ...progress,
@@ -253,10 +257,10 @@ export class LivePlayer {
   private openShort(liveOutput: NonNullable<CouchApp["liveOutput"]>) {
     const opened = lastShort.then(async () => {
       // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
-      if (!this.ended) await liveOutput(false).catch(() => {});
+      if (!this.ended) await liveOutput(false).catch(ignore);
       if (this.ended) return false;
       // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
-      await this.run().catch(() => {});
+      await this.run().catch(ignore);
       return true;
     });
     lastShort = opened.then(async (isOpen) => {
@@ -264,11 +268,18 @@ export class LivePlayer {
       // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
       const stays = await liveOutput(true).catch(() => false);
       if (this.ended) return;
-      if (stays) return void this.gain?.connect(this.context!.createAnalyser());
+      if (stays)
+        return void this.gain?.connect(
+          present(this.context, "The output").createAnalyser()
+        );
       this.close();
       this.interrupt();
       // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
-      await this.run().catch((reason) => this.onStopped?.(reason));
+      await this.run().catch((reason: unknown) =>
+        this.onStopped?.(
+          reason instanceof Error ? reason : new Error(String(reason))
+        )
+      );
     });
     return opened;
   }
@@ -282,7 +293,7 @@ export class LivePlayer {
     clearInterval(this.reader);
     const context = this.context,
       fadedMs = closeMs + (this.ahead ?? context?.outputLatency ?? 0) * 1000;
-    setTimeout(() => void context?.close().catch(() => {}), fadedMs);
+    setTimeout(() => void context?.close().catch(ignore), fadedMs);
     this.release?.();
     this.context = this.gain = undefined;
     this.isAttached = false;
@@ -366,7 +377,7 @@ export class LivePlayer {
       if (this.context === context) {
         this.context = this.gain = undefined;
         // oxlint-disable-next-line promise/no-nesting -- It goes on by itself, and nothing waits for it.
-        void context.close().catch(() => {});
+        void context.close().catch(ignore);
         release();
       }
       throw reason;
@@ -455,7 +466,7 @@ export class LivePlayer {
       this.reports = [];
     }
     this.measured = reading.measured;
-    while (this.readings.length > 1 && now - this.readings[0]!.at >= windowMs)
+    while (this.readings.length > 1 && now - this.oldestAt() >= windowMs)
       this.readings.shift();
     const clock = context.currentTime - now / 1000;
     this.readings.push({
@@ -463,7 +474,7 @@ export class LivePlayer {
       clock,
       latency: reading.latency + this.untold,
     });
-    const readMs = now - this.readings[0]!.at,
+    const readMs = now - this.oldestAt(),
       full = readMs >= startMs;
     if (readMs < firstMs) return;
     if (!this.reports.length && !full) this.latency = this.told();
@@ -474,7 +485,7 @@ export class LivePlayer {
       this.report(now);
     if (this.latency === undefined) return;
     const clocks = this.readings.map(({ clock: read }) => read);
-    const offset = median(clocks)! - this.latency;
+    const offset = present(median(clocks), "The output's clock") - this.latency;
     if (full) this.ahead = Math.max(...clocks) - offset;
     if (offset !== this.offset) {
       this.offset = offset;
@@ -482,8 +493,15 @@ export class LivePlayer {
     }
   }
 
+  private oldestAt() {
+    return present(this.readings[0], "A reading of the output").at;
+  }
+
   private told() {
-    return median(this.readings.map(({ latency }) => latency))!;
+    return present(
+      median(this.readings.map(({ latency }) => latency)),
+      "The output's latency"
+    );
   }
 
   private report(now: number) {
@@ -495,13 +513,23 @@ export class LivePlayer {
       latest = reports.slice(-anotherSeconds);
     if (
       latest.length === anotherSeconds &&
-      latest.every((report) => Math.abs(report - this.latency!) > anotherSec)
+      latest.every(
+        (report) =>
+          Math.abs(report - present(this.latency, "The output's latency")) >
+          anotherSec
+      )
     )
       return this.begin();
     if (this.reports.length === 1) this.latency = told;
     if (this.reports.length < settlingSeconds + reportSeconds) return;
-    const settled = median(this.reports.slice(settlingSeconds))!;
-    if (Math.abs(settled - this.latency!) > correctedSec)
+    const settled = present(
+      median(this.reports.slice(settlingSeconds)),
+      "The output's latency"
+    );
+    if (
+      Math.abs(settled - present(this.latency, "The output's latency")) >
+      correctedSec
+    )
       this.latency = settled;
   }
 }
