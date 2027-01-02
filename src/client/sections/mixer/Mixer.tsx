@@ -154,9 +154,7 @@ export function Mixer({
     <div ref={pages} className="grid">
       <div data-page-at hidden={!isList} onPointerEnter={DevicePage.preload}>
         {choose && (
-          <p className="text-body px-1 py-2 [overflow-wrap:anywhere]">
-            {choose}
-          </p>
+          <p className="text-body px-1 py-2 wrap-anywhere">{choose}</p>
         )}
         {volume && sounding.length > 1 && !playsInGroup && (
           <div data-nav-row>

@@ -37,7 +37,7 @@ function Cover({
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-0 flex text-white"
+      className="text-on-media absolute inset-0 flex"
       style={{
         background: Sign ? "oklch(.25 0 0)" : `oklch(.3 .05 ${hue(title)})`,
       }}
@@ -45,7 +45,7 @@ function Cover({
       {Sign ? (
         <Sign className="m-auto size-[40cqi] max-h-1/2" />
       ) : collection ? (
-        <Folder className="m-auto size-[max(1rem,20cqi)] text-white/70" />
+        <Folder className="text-on-media/70 m-auto size-[max(1rem,20cqi)]" />
       ) : (
         <>
           <span className="m-[7cqi] mt-auto line-clamp-4 h-fit pb-[.12em] text-[max(.75rem,12cqi)] leading-[.98] font-semibold text-balance break-words @max-[6rem]:hidden">

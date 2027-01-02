@@ -230,7 +230,7 @@ export default function EditHome({
   };
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-4">
       <header
         data-nav-row
         className="strip flex items-center gap-1 max-md:px-(--gutter)"

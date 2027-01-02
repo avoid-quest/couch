@@ -108,7 +108,7 @@ export function AddToHome({
       <PopoverContent
         align="end"
         finalFocus={false}
-        className="max-h-(--available-height) w-[44rem] max-w-(--available-width) overflow-y-auto"
+        className="max-h-(--available-height) w-176 max-w-(--available-width) overflow-y-auto"
       >
         <PopoverTitle>{title}</PopoverTitle>
         {choices}

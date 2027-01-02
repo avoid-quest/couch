@@ -44,7 +44,7 @@ export function BigTitle({
       tabIndex={-1}
       title={title}
       className={cn(
-        "line-clamp-3 pb-[.08em] font-semibold text-balance wrap-anywhere text-white outline-none",
+        "text-on-media line-clamp-3 pb-[.08em] font-semibold text-balance wrap-anywhere outline-none",
         isLong ? "text-page" : "text-display"
       )}
     >

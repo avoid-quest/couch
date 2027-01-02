@@ -51,7 +51,7 @@ export function Description({
   }, [shown, open]);
   if (!shown) return null;
   return (
-    <div className={cn("grid max-w-[32.5rem] justify-items-start", className)}>
+    <div className={cn("grid max-w-130 justify-items-start", className)}>
       <p
         ref={body}
         id={id}

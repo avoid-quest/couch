@@ -53,7 +53,7 @@ export function DeviceList({
           />
           <div
             data-nav-row
-            className="tabs -mx-1 [scrollbar-width:none] overflow-x-auto"
+            className="tabs -mx-1 scrollbar-none overflow-x-auto"
           >
             <FilterChoice
               label="Show"
