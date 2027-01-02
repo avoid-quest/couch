@@ -109,6 +109,8 @@ type Message<Type extends ServerMessage["type"]> = Extract<
   { type: Type }
 >;
 
+const loadRemoteText = () => import("../remote-text");
+
 function useSteadyCredentials(given: Credentials | null) {
   const isGiven = !!given;
   const { origin: couch = "", token = "", installationId } = given ?? {};
@@ -293,7 +295,7 @@ export function useSession(
         setStatus("syncing");
         advertiseSharing();
         if (isTvPresentation())
-          void import("../remote-text")
+          void loadRemoteText()
             .then(({ connectRemoteText }) => {
               if (!isCurrent() || connection.readyState !== WebSocket.OPEN)
                 return;
@@ -510,6 +512,12 @@ export function useSession(
       if (authenticate)
         setStatus(retry.isFirst ? "connecting" : "reconnecting");
       const origin = credentials?.origin ?? location.origin;
+      const unavailable = () => {
+        if (!disposed) {
+          setStatus("server-unavailable");
+          retryLater();
+        }
+      };
       try {
         const signal = AbortSignal.any([
           controller.signal,
@@ -519,10 +527,10 @@ export function useSession(
           signal,
           redirect: "error",
         });
-        if (!response.ok) throw new Error("Server unavailable");
+        if (!response.ok) return unavailable();
         const next: unknown = await response.json();
         if (disposed) return;
-        if (!isConnectionDetails(next)) throw new Error("Server unavailable");
+        if (!isConnectionDetails(next)) return unavailable();
         setConnectionDetails({ origin, details: next });
         if (
           authenticate &&
@@ -559,7 +567,7 @@ export function useSession(
             : null;
           if (build === undefined || disposed) return;
           if (asset) {
-            if (!build) throw new Error("Server unavailable");
+            if (!build) return unavailable();
             const current = buildKey(build);
             if (current !== asset) {
               setStatus("build-mismatch");
@@ -582,10 +590,7 @@ export function useSession(
           setCredentialRejected(false);
         }
       } catch {
-        if (!disposed) {
-          setStatus("server-unavailable");
-          retryLater();
-        }
+        unavailable();
         return;
       }
       if (!authenticate || !credentials) {
