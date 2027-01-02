@@ -259,6 +259,22 @@ function mapTitleOrSeason(
   });
 }
 
+function watchUrl(value: string): URL {
+  const url = URL.parse(value);
+  if (
+    !url ||
+    !validStreamingCommunityOrigin(url.origin) ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    !/^\/(?:[a-z]{2}\/)?watch\/\d+$/u.test(url.pathname) ||
+    value.length > 2048 ||
+    (url.search && !/^\?e=\d+$/u.test(url.search))
+  )
+    throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
+  return url;
+}
+
 export async function streamingCommunityWatchContext(
   value: string,
   signal?: AbortSignal
@@ -269,23 +285,7 @@ export async function streamingCommunityWatchContext(
   episodeId?: number;
 }> {
   signal?.throwIfAborted();
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
-  }
-  const match = /^\/(?:[a-z]{2}\/)?watch\/\d+$/u.exec(url.pathname);
-  if (
-    !validStreamingCommunityOrigin(url.origin) ||
-    url.username ||
-    url.password ||
-    url.hash ||
-    !match ||
-    value.length > 2048 ||
-    (url.search && !/^\?e=\d+$/u.test(url.search))
-  )
-    throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
+  const url = watchUrl(value);
   const read = StreamingCommunity.get(url.href, {
     servers: [activeOriginFor(url.origin)],
     locale,
@@ -294,24 +294,19 @@ export async function streamingCommunityWatchContext(
     .runPromise(read, { signal })
     .catch(providerFailure(signal, SC_MOVED));
   if (resolved.type !== "media") throw changed();
-  if (resolved.kind === "movie") {
-    const titleUrl = resolved.parent?.url
-      ? rewriteOrigin(resolved.parent.url, url.origin)
-      : "";
-    if (!titleUrl) throw changed();
-    return { title: resolved.title, titleUrl };
-  }
+  const parentUrl = resolved.parent?.url
+    ? rewriteOrigin(resolved.parent.url, url.origin)
+    : "";
+  if (!parentUrl) throw changed();
+  if (resolved.kind === "movie")
+    return { title: resolved.title, titleUrl: parentUrl };
   const episodeId = integer(
     Number(new URL(resolved.url).searchParams.get("e"))
   );
-  const seasonUrl = resolved.parent?.url
-    ? rewriteOrigin(resolved.parent.url, url.origin)
-    : "";
-  const titleUrl = seasonUrl.replace(/\/season-\d+$/u, "");
+  const titleUrl = parentUrl.replace(/\/season-\d+$/u, "");
   const title = resolved.subtitle || resolved.title;
-  if (!episodeId || !seasonUrl || titleUrl === seasonUrl || !title)
-    throw changed();
-  return { title, titleUrl, seasonUrl, episodeId };
+  if (!episodeId || titleUrl === parentUrl || !title) throw changed();
+  return { title, titleUrl, seasonUrl: parentUrl, episodeId };
 }
 
 const cataloguePath =
@@ -321,18 +316,10 @@ const allowedParameter = /^[a-z_[\]]{1,20}$/u;
 const archiveFilter =
   /^(?:g|search|sort|order|type|year|score|views|service|quality|age|(?:country|genre)(?:\[\])?)$/u;
 
-function catalogueTarget(value: string, cursor?: string): URL {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new ProviderError(
-      "Use a StreamingCommunity catalogue or title link.",
-      400
-    );
-  }
+function catalogueUrl(value: string): URL {
+  const url = URL.parse(value);
   if (
-    url.protocol !== "https:" ||
+    url?.protocol !== "https:" ||
     !isStreamingCommunityHost(url.hostname) ||
     url.username ||
     url.password ||
@@ -344,25 +331,114 @@ function catalogueTarget(value: string, cursor?: string): URL {
       "Use a StreamingCommunity catalogue or title link.",
       400
     );
+  return url;
+}
+
+function catalogueTarget(value: string, cursor?: string): URL {
+  const url = catalogueUrl(value);
   const page = cursor === undefined ? 1 : integer(Number(cursor) || 0);
   if (page === undefined || page > 9999)
     throw new ProviderError("There are no more pages.", 400);
-  const archive = url.pathname.endsWith("/archive");
+  const isArchive = url.pathname.endsWith("/archive");
   const query = new URLSearchParams();
   for (const [key, entry] of url.searchParams.entries()) {
-    if (archive && !archiveFilter.test(key)) continue;
     if (
+      (isArchive && !archiveFilter.test(key)) ||
       key === "page" ||
       !allowedParameter.test(key) ||
       key.length + entry.length > 300
     )
       continue;
-    if (archive && key.endsWith("[]")) query.append(key, entry);
+    if (isArchive && key.endsWith("[]")) query.append(key, entry);
     else query.set(key, entry);
   }
   if (page > 1) query.set("page", String(page));
   url.search = query.size ? `?${query}` : "";
   return url;
+}
+
+async function cataloguePage(
+  { url, cursor }: BrowseRequest,
+  query: string | undefined,
+  origin: string,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
+  const target = catalogueTarget(url ?? `${origin}/${locale}/archive`, cursor);
+  const isSearch = target.pathname.endsWith("/search");
+  const search = isSearch ? clean(target.searchParams.get("q"), 200) : query;
+  if (isSearch && !search) throw new ProviderError("Enter a search term.", 400);
+  const options = { servers: [origin], locale, cursor };
+  const read =
+    search && !url
+      ? StreamingCommunity.search(search, options)
+      : StreamingCommunity.list(target.href, options);
+  const data = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal, SC_MOVED));
+  const genre = clean(target.searchParams.get("g"), 100);
+  const result = {
+    title: search || (genre ? `Genre: ${genre}` : "Catalogue"),
+    items: data.items.map((row) => sourceItem("streamingcommunity", row)),
+    nextCursor: data.nextCursor,
+  };
+  if (!url) return result;
+  target.searchParams.delete("page");
+  target.hash = "";
+  return withProviderItem(
+    "streamingcommunity",
+    target.href,
+    "collection",
+    result
+  );
+}
+
+async function titlePage(
+  url: string,
+  cursor: string | undefined,
+  origin: string,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
+  const target = catalogueTarget(url, cursor);
+  const read = StreamingCommunity.get(target.href, {
+    servers: [origin],
+    locale,
+  });
+  const resolved = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal, SC_MOVED));
+  return mapTitleOrSeason(resolved, origin);
+}
+
+async function watchPage(
+  url: string,
+  origin: string,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
+  const { seasonUrl, titleUrl, episodeId } =
+    await streamingCommunityWatchContext(url, signal);
+  const page = await titlePage(
+    seasonUrl ?? titleUrl,
+    undefined,
+    origin,
+    signal
+  );
+  const item = episodeId
+    ? page.items.find(
+        (entry) =>
+          new URL(entry.url).searchParams.get("e") === String(episodeId)
+      )
+    : page.item;
+  if (item?.kind !== "media")
+    throw new ProviderError("This episode is no longer available.", 404);
+  return {
+    item,
+    title: item.title,
+    thumbnail: item.thumbnail,
+    description: item.description,
+    subtitle: item.subtitle,
+    parent: item.collection,
+    items: [item],
+  };
 }
 
 export async function streamingCommunityBrowse(
@@ -372,79 +448,15 @@ export async function streamingCommunityBrowse(
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
   if (!validStreamingCommunityOrigin(origin)) throw needsOrigin();
-  const query = request.url ? undefined : clean(request.query, 200);
-  if (!request.url && request.query !== undefined && !query)
+  const { url, cursor } = request;
+  const query = url ? undefined : clean(request.query, 200);
+  if (!url && request.query !== undefined && !query)
     throw new ProviderError("Search StreamingCommunity with some text.", 400);
-  if (!request.url || listPath.test(URL.parse(request.url)?.pathname ?? "")) {
-    const target = catalogueTarget(
-      request.url ?? `${origin}/${locale}/archive`,
-      request.cursor
-    );
-    const search = target.pathname.endsWith("/search")
-      ? clean(target.searchParams.get("q"), 200)
-      : query;
-    if (target.pathname.endsWith("/search") && !search)
-      throw new ProviderError("Enter a search term.", 400);
-    const options = { servers: [origin], locale, cursor: request.cursor };
-    const read =
-      search && !request.url
-        ? StreamingCommunity.search(search, options)
-        : StreamingCommunity.list(target.href, options);
-    const data = await runtime
-      .runPromise(read, { signal })
-      .catch(providerFailure(signal, SC_MOVED));
-    const genre = clean(target.searchParams.get("g"), 100);
-    const result = {
-      title: search ? search : genre ? `Genre: ${genre}` : "Catalogue",
-      items: data.items.map((row) => sourceItem("streamingcommunity", row)),
-      nextCursor: data.nextCursor,
-    };
-    target.searchParams.delete("page");
-    target.hash = "";
-    return request.url
-      ? withProviderItem(
-          "streamingcommunity",
-          target.href,
-          "collection",
-          result
-        )
-      : result;
-  }
-  if (/^https:\/\/[^/]+\/(?:[a-z]{2}\/)?watch\/\d+/u.test(request.url)) {
-    const context = await streamingCommunityWatchContext(request.url, signal);
-    const page = await streamingCommunityBrowse(
-      { url: context.seasonUrl ?? context.titleUrl },
-      origin,
-      signal
-    );
-    const item = context.episodeId
-      ? page.items.find(
-          (entry) =>
-            new URL(entry.url).searchParams.get("e") ===
-            String(context.episodeId)
-        )
-      : page.item;
-    if (!item || item.kind !== "media")
-      throw new ProviderError("This episode is no longer available.", 404);
-    return {
-      item,
-      title: item.title,
-      thumbnail: item.thumbnail,
-      description: item.description,
-      subtitle: item.subtitle,
-      parent: item.collection,
-      items: [item],
-    };
-  }
-  const target = catalogueTarget(request.url, request.cursor);
-  const read = StreamingCommunity.get(target.href, {
-    servers: [origin],
-    locale,
-  });
-  const resolved = await runtime
-    .runPromise(read, { signal })
-    .catch(providerFailure(signal, SC_MOVED));
-  return mapTitleOrSeason(resolved, origin);
+  if (!url || listPath.test(URL.parse(url)?.pathname ?? ""))
+    return cataloguePage(request, query, origin, signal);
+  return /^https:\/\/[^/]+\/(?:[a-z]{2}\/)?watch\/\d+/u.test(url)
+    ? watchPage(url, origin, signal)
+    : titlePage(url, cursor, origin, signal);
 }
 
 export async function streamingCommunityPreview(
