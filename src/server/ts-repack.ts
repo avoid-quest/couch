@@ -3,7 +3,11 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
+import { constVoid } from "effect/Function";
+
+import { present } from "../shared/present";
 import { takeHelper } from "./helpers";
 import { serve, type Listener } from "./http";
 
@@ -20,7 +24,10 @@ type Repack = {
 
 const sweepMs = 5_000;
 
-export function createRepacks(wanted: (playbackId: string) => boolean) {
+export function createRepacks(
+  wanted: (playbackId: string) => boolean,
+  helper = takeHelper
+) {
   const repacks = new Map<string, Repack>();
   let listener: Promise<Listener> | undefined;
   let closed = false;
@@ -68,13 +75,19 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
         request.method === "GET"
           ? respond(request)
           : Promise.resolve(new Response(null, { status: 405 })),
-      websocket: { maxPayload: 0, open() {}, message() {}, close() {} },
+      websocket: {
+        maxPayload: 0,
+        open: constVoid,
+        message: constVoid,
+        close: constVoid,
+      },
     });
-    return `http://127.0.0.1:${(await listener).port}`;
+    const { port } = await listener;
+    return `http://127.0.0.1:${port}`;
   };
 
   const run = async (repack: Repack, source: string) => {
-    const ffmpeg = await takeHelper("ffmpeg");
+    const ffmpeg = await helper("ffmpeg");
     const directory = await mkdtemp(join(tmpdir(), "couch-ts-repack-")).catch(
       (error: unknown) => {
         ffmpeg.release();
@@ -115,10 +128,10 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
       ],
       { cwd: directory, stdio: "ignore" }
     ));
-    child.once("error", () => {});
-    repack.exited = new Promise<void>((resolve) =>
-      child.once("close", () => resolve())
-    ).then(async () => {
+    child.once("error", constVoid);
+    const exited = Promise.withResolvers<void>();
+    child.once("close", () => exited.resolve());
+    repack.exited = exited.promise.then(async () => {
       ffmpeg.release();
       for (const [playbackId, item] of repacks)
         if (item === repack) repacks.delete(playbackId);
@@ -137,7 +150,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
         return `${await origin()}/${repack.token}/stream.m3u8`;
       }
       // oxlint-disable-next-line no-await-in-loop -- looks again until the first part is there
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await sleep(250);
     }
     throw new Error("This channel didn't start. Try again.");
   };
@@ -161,16 +174,12 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
       }
       repack.waiting++;
       try {
-        return await Promise.race([
-          repack.ready!,
-          new Promise<never>((_, reject) => {
-            signal.throwIfAborted();
-            // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- passes on the reason of who canceled, as it is
-            signal.addEventListener("abort", () => reject(signal.reason), {
-              once: true,
-            });
-          }),
-        ]);
+        const ready = present(repack.ready, "This channel's playlist");
+        const canceled = Promise.withResolvers<never>();
+        const cancel = () => canceled.reject(signal.reason);
+        if (signal.aborted) cancel();
+        signal.addEventListener("abort", cancel, { once: true });
+        return await Promise.race([ready, canceled.promise]);
       } finally {
         if (
           !--repack.waiting &&
