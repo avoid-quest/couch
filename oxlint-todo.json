@@ -24,7 +24,6 @@
     "src/server/session.ts"
   ],
   "eqeqeq": [
-    "src/client/session/live-player.ts",
     "src/server/hub.ts",
     "src/server/session.ts"
   ],
@@ -32,13 +31,11 @@
     "src/server/session.ts"
   ],
   "no-console": [
-    "src/client/session/live-player.ts",
     "src/client/session/renderer.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts"
   ],
   "no-empty-function": [
-    "src/client/session/live-player.ts",
     "src/client/session/live.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
@@ -105,7 +102,6 @@
     "src/server/audio-worker.ts"
   ],
   "typescript/no-non-null-assertion": [
-    "src/client/session/live-player.ts",
     "src/client/session/live-video.ts",
     "src/client/session/live.ts",
     "src/client/session/renderer.ts",
@@ -123,7 +119,6 @@
     "src/server/hub.ts"
   ],
   "typescript/no-unsafe-argument": [
-    "src/client/session/live-player.ts",
     "src/client/session/live.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
@@ -154,7 +149,6 @@
     "src/server/session.ts"
   ],
   "typescript/use-unknown-in-catch-callback-variable": [
-    "src/client/session/live-player.ts",
     "src/server/hub.ts"
   ],
   "unicorn/consistent-function-scoping": [
