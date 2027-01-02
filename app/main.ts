@@ -18,6 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { connect as connectTls } from "node:tls";
 
+import { Predicate } from "effect";
 import {
   app,
   autoUpdater,
@@ -48,6 +49,7 @@ import {
   isDeviceSharing,
 } from "../src/shared/device-sharing";
 import type { DisplayAction, DisplayState } from "../src/shared/display";
+import { messageOf } from "../src/shared/message-of";
 import type { AppMessage, CoreMessage } from "../src/shared/protocol";
 import { createCapture } from "./capture";
 import { readDeviceName, saveDeviceName } from "./device-name";
@@ -75,9 +77,16 @@ if (process.platform !== "win32")
       .join(",")
   );
 
-const { identifier, icon: appIcon = "packaging/icons/icon.png" } = JSON.parse(
+const manifest: unknown = JSON.parse(
   readFileSync(join(app.getAppPath(), "package.json"), "utf8")
-) as { identifier: string; icon?: string };
+);
+if (!Predicate.isObject(manifest) || typeof manifest.identifier !== "string")
+  throw new Error("The app's package.json names no identifier.");
+const identifier = manifest.identifier,
+  appIcon =
+    typeof manifest.icon === "string"
+      ? manifest.icon
+      : "packaging/icons/icon.png";
 if (process.platform === "win32") app.setAppUserModelId(identifier);
 const base =
   process.platform === "linux"
@@ -96,7 +105,7 @@ const run = randomUUID();
 const logPath = join(dataDir, "logs/couch.log");
 mkdirSync(dirname(logPath), { recursive: true });
 const log = !primary
-  ? () => {}
+  ? () => undefined
   : startLog(
       logPath,
       5_000_000,
@@ -104,10 +113,12 @@ const log = !primary
         `${new Date().toISOString()} main info: Couch ${app.getVersion()} run ${run} pid ${process.pid} log ${file}\n`
     );
 for (const stream of [process.stdout, process.stderr]) {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- `write` has several forms, and each call is handed on as it comes.
   const write = stream.write.bind(stream) as (
     chunk: unknown,
     ...rest: unknown[]
   ) => boolean;
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- `write` has several forms, and each call is handed on as it comes.
   stream.write = ((chunk: unknown, ...rest: unknown[]) => {
     log(chunk);
     return write(chunk, ...rest);
@@ -121,7 +132,7 @@ const port = Number(process.env.COUCH_PORT ?? 4100);
 const localOrigin = `http://localhost:${port}`;
 const icons = join(app.getAppPath(), "packaging/icons");
 
-const readJson = (path: string) => {
+const readJson = (path: string): unknown => {
   try {
     return JSON.parse(readFileSync(path, "utf8"));
   } catch {
@@ -152,7 +163,8 @@ let choice: Choice = {
   targets: [],
   localSetupComplete: false,
   ...(existsSync(join(dataDir, "couch.sqlite")) && { pins: {} }),
-  ...readJson(modePath),
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- Only `save` below writes this file.
+  ...(readJson(modePath) as Partial<Choice>),
 };
 const tv = appliance || choice.tvPresentation === true;
 const renderer = !primary
@@ -243,6 +255,7 @@ function present(id?: string | null) {
   window.setBounds(target.bounds);
   window.setFullScreen(true);
 }
+// oxlint-disable-next-line require-await -- Whoever asks gets each error as a refusal.
 async function display(action: DisplayAction): Promise<DisplayState> {
   if (!tv || !window) throw new Error("Only in Couch's TV presentation.");
   if (action.op === "preview") {
@@ -270,8 +283,11 @@ async function display(action: DisplayAction): Promise<DisplayState> {
     if (preview?.token !== action.token)
       throw new Error("This preview has ended. Choose a screen to try again.");
     clearTimeout(preview.timer);
-    if (action.op === "confirm") write(displayPath, currentDisplay()!);
-    else present(preview.previous);
+    if (action.op === "confirm") {
+      const shown = currentDisplay();
+      if (!shown) throw new Error("Couch has no window on any screen.");
+      write(displayPath, shown);
+    } else present(preview.previous);
     notice = action.op === "cancel" ? "Restored the previous screen." : null;
     preview = null;
   }
@@ -354,11 +370,11 @@ function startCore() {
                 requestId: message.requestId,
                 state,
               } satisfies AppMessage),
-            (reason: Error) =>
+            (reason: unknown) =>
               child.postMessage({
                 type: "display",
                 requestId: message.requestId,
-                error: reason.message,
+                error: messageOf(reason),
               } satisfies AppMessage)
           );
         else if (message.type === "updates")
@@ -369,11 +385,11 @@ function startCore() {
                 requestId: message.requestId,
                 state,
               } satisfies AppMessage),
-            (reason: Error) =>
+            (reason: unknown) =>
               child.postMessage({
                 type: "updates",
                 requestId: message.requestId,
-                error: reason.message,
+                error: messageOf(reason),
               } satisfies AppMessage)
           );
         else if (message.type === "tvMode") {
@@ -387,7 +403,7 @@ function startCore() {
             child.postMessage({
               type: "tvMode",
               requestId: message.requestId,
-              error: error instanceof Error ? error.message : String(error),
+              error: messageOf(error),
             } satisfies AppMessage);
           }
         }
@@ -425,11 +441,14 @@ async function stopCore() {
 
 async function interruption() {
   if (!core) return null;
-  const details = (await (
-    await fetch(`http://127.0.0.1:${port}/api/connection`, {
-      signal: AbortSignal.timeout(3_000),
-    })
-  ).json()) as { player: string; remoteControlEnabled: boolean };
+  const response = await fetch(`http://127.0.0.1:${port}/api/connection`, {
+    signal: AbortSignal.timeout(3_000),
+  });
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- The Core that answers here comes with this app.
+  const details = (await response.json()) as {
+    player: string;
+    remoteControlEnabled: boolean;
+  };
   const playing = ![
     "idle",
     "stopped",
@@ -506,7 +525,10 @@ function served(origin: string) {
         timeout: 4_000,
       },
       () => {
-        done(spki(socket.getPeerX509Certificate()!));
+        const certificate = socket.getPeerX509Certificate();
+        if (!certificate)
+          return socket.destroy(new Error("That Couch showed no certificate."));
+        done(spki(certificate));
         socket.end();
       }
     );
@@ -522,12 +544,11 @@ function served(origin: string) {
 async function trust(address: string, again: boolean) {
   let origin = address;
   if (address.startsWith("http:")) {
-    const location = (
-      await fetch(address, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(4_000),
-      })
-    ).headers.get("location");
+    const response = await fetch(address, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(4_000),
+    });
+    const location = response.headers.get("location");
     origin = new URL(
       location?.startsWith("https://")
         ? location
@@ -535,10 +556,8 @@ async function trust(address: string, again: boolean) {
     ).origin;
   }
   const { hostname } = new URL(origin);
-  const pin =
-    again || !choice.pins?.[hostname]
-      ? await served(origin)
-      : choice.pins[hostname]!;
+  const known = again ? undefined : choice.pins?.[hostname];
+  const pin = known ? known : await served(origin);
   if (origin !== address || pin !== choice.pins?.[hostname])
     save({
       ...choice,
@@ -562,31 +581,35 @@ async function load(newConnection = false) {
   if (!window) return;
   if (choice.mode !== "remote") {
     if (!(await startCore().catch(() => null))) return;
-    await loadCouch(window, `${localOrigin}/`, newConnection).catch((error) =>
-      logAppError("main", `Couldn't load Couch: ${error.message}`)
+    await loadCouch(window, `${localOrigin}/`, newConnection).catch(
+      (error: unknown) =>
+        logAppError("main", `Couldn't load Couch: ${messageOf(error)}`)
     );
     return;
   }
   await stopCore();
-  let address = choice.address!;
+  let { address } = choice;
+  if (address === null) throw new Error("No other Couch's address is saved.");
   for (;;) {
     try {
       // oxlint-disable-next-line no-await-in-loop -- The next try follows only when this one failed.
-      return void (await loadCouch(
+      await loadCouch(
         window,
         // oxlint-disable-next-line no-await-in-loop -- The next try follows only when this one failed.
         (address = await trust(address, false)),
         newConnection
-      ));
+      );
+      return;
     } catch (error) {
       if (!window || choice.address !== address || choice.mode !== "remote")
         return;
       renderer?.unreachable();
+      // oxlint-disable-next-line no-console -- The app's log is what it prints, and that goes to couch.log.
       console.error(
         appDiagnostic(
           "main",
           "error",
-          `Couldn't reach Couch host=${diagnosticHost(address)}: ${error instanceof Error ? error.message : error}`
+          `Couldn't reach Couch host=${diagnosticHost(address)}: ${messageOf(error)}`
         )
       );
       const reachable = new AbortController();
@@ -618,7 +641,7 @@ async function load(newConnection = false) {
       const { response } = await dialog.showMessageBox(window, {
         type: "warning",
         message: `Can't reach ${new URL(address).host}`,
-        detail: `${(error as Error).message}\nCouch keeps trying.`,
+        detail: `${messageOf(error)}\nCouch keeps trying.`,
         buttons: ["Try again", "Change address", "Use this computer"],
         defaultId: 0,
         cancelId: 0,
@@ -638,21 +661,18 @@ async function load(newConnection = false) {
 }
 
 const statePath = join(dataDir, "window-state.json");
+type WindowState = { main?: Rectangle & { maximized?: boolean } };
+// oxlint-disable-next-line typescript/consistent-type-assertions -- Only `saveBounds` below writes this file.
+const windowState = () => readJson(statePath) as WindowState;
 function savedBounds(): Rectangle | undefined {
-  const saved = readJson(statePath).main as Rectangle | undefined;
+  const saved = windowState().main;
   if (!saved?.width || !saved.height) return;
   for (const monitor of screen.getAllDisplays()) {
-    const [x, y, width, height] = [
-      saved.x,
-      saved.y,
-      saved.width,
-      saved.height,
-    ].map((value) => Math.round(value / monitor.scaleFactor)) as [
-      number,
-      number,
-      number,
-      number,
-    ];
+    const scaled = (value: number) => Math.round(value / monitor.scaleFactor);
+    const x = scaled(saved.x),
+      y = scaled(saved.y),
+      width = scaled(saved.width),
+      height = scaled(saved.height);
     const { bounds } = monitor;
     if (
       x >= bounds.x &&
@@ -735,7 +755,7 @@ function createWindow() {
       ],
     },
   });
-  if (!tv && readJson(statePath).main?.maximized) window.maximize();
+  if (!tv && windowState().main?.maximized) window.maximize();
   if (tv) present();
   window.once("ready-to-show", show);
   window.on("leave-full-screen", () => {
@@ -756,7 +776,7 @@ function createWindow() {
     if (quitting || updating || tv) return;
     event.preventDefault();
     void liveAudio.stop();
-    void capture.prepare(null).catch(() => {});
+    void capture.prepare(null).catch(() => undefined);
     window?.webContents.send("couch:window-closed");
     if (process.platform === "linux") window?.minimize();
     else window?.hide();
@@ -793,6 +813,7 @@ function createWindow() {
     )
       logAppError("main", `Couch's page stopped: ${reason}`);
     else
+      // oxlint-disable-next-line no-console -- The app's log is what it prints, and that goes to couch.log.
       console.error(
         appDiagnostic("main", "error", `Couch's page stopped: ${reason}`)
       );
@@ -813,13 +834,18 @@ function createWindow() {
     return { action: "deny" };
   });
   void load();
+  return window;
 }
 
+const isHere = ({ senderFrame }: IpcMainInvokeEvent) => {
+  if (!senderFrame) throw new Error("The page that asked is gone.");
+  return new URL(senderFrame.url).origin === localOrigin;
+};
 function handle(
   name: string,
   work: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 ) {
-  ipcMain.handle(`couch:${name}`, async (event, ...args) => {
+  ipcMain.handle(`couch:${name}`, async (event, ...args: unknown[]) => {
     try {
       if (
         !window ||
@@ -829,7 +855,7 @@ function handle(
         throw new Error("Only the Couch window can do this.");
       return { value: await work(event, ...args) };
     } catch (error) {
-      return { error: error instanceof Error ? error.message : String(error) };
+      return { error: messageOf(error) };
     }
   });
 }
@@ -866,11 +892,7 @@ handle("error-reporting", (event, enabled) => {
   if (enabled === undefined) return errorReporting;
   if (typeof enabled !== "boolean")
     throw new Error("Choose whether to send error reports.");
-  if (
-    enabled &&
-    (choice.mode === "remote" ||
-      new URL(event.senderFrame!.url).origin !== localOrigin)
-  )
+  if (enabled && (choice.mode === "remote" || !isHere(event)))
     throw new Error(
       "To turn on error reports, choose This computer under Couch."
     );
@@ -904,9 +926,7 @@ handle("choose", async (event, mode, address, confirm) => {
     const secured = await trust(origin, true).catch(() => origin);
     save({ ...choice, mode, address: secured });
   } else if (mode === "local") {
-    const here =
-      choice.mode !== "remote" &&
-      new URL(event.senderFrame!.url).origin === localOrigin;
+    const here = choice.mode !== "remote" && isHere(event);
     save({ ...choice, mode });
     if (here) return choice;
   } else throw new Error("Choose This computer or another Couch.");
@@ -927,7 +947,7 @@ handle("forget", async (_event, address) => {
   });
   await session.defaultSession
     .clearStorageData({ origin: address, storages: ["localstorage"] })
-    .catch(() => {});
+    .catch(() => undefined);
   if (!current || choice.mode !== null) return choice;
   void load(true);
   return null;
@@ -937,15 +957,13 @@ handle("complete-local-setup", () => {
   return save({ ...choice, localSetupComplete: true });
 });
 handle("connection", async (event) => {
-  if (
-    choice.mode === "remote" ||
-    new URL(event.senderFrame!.url).origin !== localOrigin
-  )
+  if (choice.mode === "remote" || !isHere(event))
     throw new Error("Only this computer's Couch can connect as its host.");
   const ready = await startCore();
+  if (!core) throw new Error("Couch stopped while it started.");
   return {
     origin: localOrigin,
-    token: core!.token,
+    token: core.token,
     pairingCode: ready.pairingCode,
     urls,
   };
@@ -996,11 +1014,12 @@ handle("update-playback", (_event, status) => {
 });
 handle("interface-size", (_event, size) => {
   if (size === undefined) return interfaceSize();
-  if (!interfaceSizes.includes(size as number))
+  const chosen = interfaceSizes.find((value) => value === size);
+  if (chosen === undefined)
     throw new Error("Choose a supported interface size.");
-  write(interfaceSizePath, String(size));
+  write(interfaceSizePath, String(chosen));
   if (macChrome) window?.setWindowButtonPosition(controlsPosition());
-  return size;
+  return chosen;
 });
 
 async function quit() {
@@ -1112,8 +1131,8 @@ else {
         });
       }
     );
-    createWindow();
-    if (!tv) menu?.insert(2, new MenuItem(desktopNavigation(window!)));
+    const first = createWindow();
+    if (!tv) menu?.insert(2, new MenuItem(desktopNavigation(first)));
     Menu.setApplicationMenu(menu);
     if (appliance)
       setInterval(() => {
@@ -1122,16 +1141,19 @@ else {
         } catch (error) {
           logAppError(
             "main",
-            `Couldn't report playback for updates: ${error instanceof Error ? error.message : error}`
+            `Couldn't report playback for updates: ${messageOf(error)}`
           );
         }
       }, 5_000).unref();
     updates = startUpdates({
       channelPath: join(dataDir, "update-channel"),
       tv: appliance,
-      playing: async () =>
-        ["loading", "playing", "paused"].includes(updatePlayback) ||
-        !!(await interruption())?.includes("playback"),
+      playing: async () => {
+        if (["loading", "playing", "paused"].includes(updatePlayback))
+          return true;
+        const reason = await interruption();
+        return !!reason?.includes("playback");
+      },
       onState: (state) => {
         window?.webContents.send("couch:updates", state);
         tray?.render();
