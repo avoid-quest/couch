@@ -13,7 +13,7 @@ Run Couch on the computer by the TV. Everyone else joins from their phone or lap
 - **Game night**: your screen and its sound on the TV and on friends' laptops.
 - **A gig in everyone's ears**: the sound desk's mix on the audience's phones, close to live.
 
-Each of these is a [story](docs/stories/README.md): a short scene, and what works today. Sources: YouTube, Twitch, RaiPlay, Bandcamp, SoundCloud, film and series catalogues, radio and Live TV playlists. Another link plays when it is a media file or playlist, or when its page has a player: an audio or video tag, or one embedded YouTube video ([what plays where](docs/usage.md#what-plays-where)).
+Sources: YouTube, Twitch, RaiPlay, Bandcamp, SoundCloud, film and series catalogues, radio and Live TV playlists. Another link plays when it is a media file or playlist, or when its page has a player: an audio or video tag, or one embedded YouTube video.
 
 ## Install
 
@@ -27,7 +27,7 @@ Couch is in preview; there's no stable release yet. Download it from [couch.avoi
 | Linux | `.AppImage` | x86_64, FUSE 2, `libgbm1`, `pulseaudio-utils` and PulseAudio or `pipewire-pulse` |
 | Linux Mint, Ubuntu, Debian | `.deb` | x86_64; `sudo apt install ./couch_<version>_amd64.deb` installs its sound dependencies |
 
-See the [installation notes](docs/usage.md#install) for macOS's first launch and Windows's SmartScreen prompt, [sound on Linux](docs/sound.md) and the [download page](https://couch.avoid.quest/download) to make a computer a dedicated TV.
+See the [download page](https://couch.avoid.quest/download) to make a computer a dedicated TV.
 
 ## Develop
 
@@ -40,10 +40,10 @@ bun run dev       # browser UI and Core with hot reload
 bun run check     # what to run before a PR
 ```
 
-The installed Couch also uses port 4100: give a development run its own `COUCH_PORT` and `COUCH_DATA_DIR`. [AGENTS.md](AGENTS.md) is the short guide to working here; [architecture](docs/architecture.md) and [checks and releases](docs/ci.md) go further.
+The installed Couch also uses port 4100: give a development run its own `COUCH_PORT` and `COUCH_DATA_DIR`. [AGENTS.md](AGENTS.md) is the short guide to working here.
 
 ## Contribute
 
-Fork it, open an issue, or send a pull request. A new feature starts from its [story](docs/stories/README.md). PR titles are plain sentences: they become the release notes.
+Fork it, open an issue, or send a pull request. PR titles are plain sentences: they become the release notes.
 
 Couch is released under the [MIT licence](LICENSE). Its patch to UxPlay (`native/airplay/`) is GPL-3.0-or-later, like UxPlay itself, and each package comes with its dependencies' notices.
