@@ -90,7 +90,7 @@ export function BigPicture({
     large.thumbnail ?? ""
   );
   const isMark =
-    logo || art?.clear || /\.svg(\?|#|$)/iu.test(large.thumbnail ?? "");
+    logo || art?.clear || /\.svg(?:\?|#|$)/iu.test(large.thumbnail ?? "");
   const form =
     !large.thumbnail || missing === large.thumbnail
       ? "none"

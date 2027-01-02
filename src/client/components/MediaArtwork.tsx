@@ -49,7 +49,7 @@ function Cover({
       ) : (
         <>
           <span className="m-[7cqi] mt-auto line-clamp-4 h-fit pb-[.12em] text-[max(.75rem,12cqi)] leading-[.98] font-semibold text-balance break-words @max-[6rem]:hidden">
-            {title.replace(/([/?&])/gu, "$1\u200b")}
+            {title.replace(/[/?&]/gu, "$&\u200b")}
           </span>
           <span className="m-auto hidden text-[45cqi] leading-none font-semibold @max-[6rem]:block">
             {title.match(/[\p{L}\p{N}]/u)?.[0]?.toLocaleUpperCase()}

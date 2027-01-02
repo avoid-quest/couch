@@ -62,13 +62,13 @@ const artistLabel = (item: ProviderItem) =>
 const partOf = /^(?:(?:Season|Stagione) \d+|Puntate|Episodi)$/u;
 function wholeName({ title, url, collection }: ProviderItem) {
   if (!partOf.test(title)) return { title };
-  const slug = /\/titles\/\d+-([^/]+)|\/programmi\/([^/]+)/u.exec(url);
+  const words = /\/(?:titles\/\d+-|programmi\/)(?<slug>[^/]+)/u.exec(url);
   const whole =
     collection?.parent?.title ??
     collection?.title ??
-    (slug?.[1] ?? slug?.[2])
+    words?.groups?.slug
       ?.replace(/-/gu, " ")
-      .replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+      .replace(/(?:^|\s)\p{L}/gu, (c) => c.toUpperCase());
   return whole && whole !== title ? { title: whole, part: title } : { title };
 }
 

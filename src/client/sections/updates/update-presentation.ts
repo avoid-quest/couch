@@ -11,11 +11,11 @@ export function mediaToolVersion({
   const value = version?.trim();
   const banner =
     name === "ffmpeg"
-      ? /^ffmpeg version\s+(\S+)/u
+      ? /^ffmpeg version\s+(?<release>\S+)/u
       : name === "mpv"
-        ? /^mpv\s+(\S+)/u
+        ? /^mpv\s+(?<release>\S+)/u
         : null;
-  return value ? (banner?.exec(value)?.[1] ?? value) : null;
+  return value ? (banner?.exec(value)?.groups?.release ?? value) : null;
 }
 
 export const updateStatuses: Record<UpdateState["status"], string> = {

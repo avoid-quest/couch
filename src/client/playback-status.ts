@@ -84,7 +84,8 @@ export function playbackStatus(
 }
 
 export function whyParts(why: string): [what: string, then?: string] {
-  const [, what, then] = /^(.+?[.!?])\s+(.+)$/su.exec(why) ?? [];
+  const { what, then } =
+    /^(?<what>.+?[.!?])\s+(?<then>.+)$/su.exec(why)?.groups ?? {};
   return [(what ?? why).replace(/\.$/u, ""), then];
 }
 export const statusLine = ({

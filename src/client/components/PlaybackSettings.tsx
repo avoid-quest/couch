@@ -92,7 +92,7 @@ function SubtitleUpload({
   const upload = async (file: File) => {
     const signal = lifetime.current?.signal;
     if (!playbackId || disabled || isPending || !signal) return;
-    if (!/\.(srt|vtt)$/iu.test(file.name)) {
+    if (!/\.(?:srt|vtt)$/iu.test(file.name)) {
       show({ error: "Choose an SRT or VTT subtitle file." });
       return;
     }

@@ -64,8 +64,8 @@ export function BluetoothSettings({
         await send({ op: "cancel", token: state.operation.id });
       if (action.op !== "cancel") {
         action.token = createId().replace(
-          /^(.{8})(.{4})(.{4})(.{4})(.{12})$/u,
-          "$1-$2-$3-$4-$5"
+          /^(?<a>.{8})(?<b>.{4})(?<c>.{4})(?<d>.{4})(?<e>.{12})$/u,
+          "$<a>-$<b>-$<c>-$<d>-$<e>"
         );
         setOperation(action.token);
       }

@@ -115,9 +115,9 @@ export function episodeLabel({
   const episode = episodeTitle.exec(title);
   if (episode) return `S${Number(episode[1])} E${Number(episode[2])}`;
   const season = collection?.title.match(
-    /\b(?:Season|Stagione)\s+(\d{1,3})\b/iu
-  );
+    /\b(?:Season|Stagione)\s+(?<number>\d{1,3})\b/iu
+  )?.groups?.number;
   return season && Predicate.isNotNullish(collection?.index)
-    ? `S${Number(season[1])} E${collection.index + 1}`
+    ? `S${Number(season)} E${collection.index + 1}`
     : undefined;
 }
