@@ -284,7 +284,7 @@ export function createLiveSession(options: {
           else if (peer.candidates.length < 64) peer.candidates.push(candidate);
         }
       })
-      .catch((reason) => {
+      .catch((reason: unknown) => {
         if (current) failReceiver(current, reason);
         else failPublisher(message.peerId, peer, reason);
       });
@@ -452,11 +452,11 @@ export function createLiveSession(options: {
               else current.captureFormat = format;
             }
           })
-          .catch((error) => {
+          .catch((reason: unknown) => {
             if (publication === current && current.uploadId === uploadId)
               stopUpload(
                 current,
-                error instanceof Error ? error : new Error(SOUND_STOPPED)
+                reason instanceof Error ? reason : new Error(SOUND_STOPPED)
               );
           });
         return;
@@ -470,9 +470,9 @@ export function createLiveSession(options: {
         current.stopAudio = uploadCaptureAudio(
           frames,
           options.uploadUrl(current.source.id, current.key, uploadId),
-          (error) => {
+          (reason) => {
             if (publication === current && current.uploadId === uploadId)
-              stopUpload(current, error);
+              stopUpload(current, reason);
           }
         );
         return;
@@ -592,15 +592,15 @@ export function createLiveSession(options: {
       );
     }
   };
-  const unsubscribeAudioError = couchApp?.onLiveAudioError?.((error) => {
+  const unsubscribeAudioError = couchApp?.onLiveAudioError?.((failure) => {
     const current = publication;
-    if (!current || current.nativeAudioId !== error.id) return;
-    if (error.uploadId) {
-      if (current.uploadId === error.uploadId)
-        stopUpload(current, new Error(error.error));
+    if (!current || current.nativeAudioId !== failure.id) return;
+    if (failure.uploadId) {
+      if (current.uploadId === failure.uploadId)
+        stopUpload(current, new Error(failure.error));
     } else {
       void end().catch(() => {});
-      options.failed(new Error(error.error));
+      options.failed(new Error(failure.error));
     }
   });
   return {
@@ -753,7 +753,7 @@ export function createLiveSession(options: {
           )
             probe = await navigator.mediaDevices
               .getUserMedia({ audio: true, video: false })
-              .catch((reason) => {
+              .catch((reason: unknown) => {
                 throw captureError(reason, "microphone");
               });
           inputs = probe
@@ -891,7 +891,7 @@ export function createLiveSession(options: {
                     video,
                     audio: sound && audio,
                   })
-            ).catch((reason) => {
+            ).catch((reason: unknown) => {
               throw captureError(reason, selection.kind);
             });
         if (closed || attempt !== generation)
@@ -1011,7 +1011,7 @@ export function createLiveSession(options: {
         options.published(source);
         return source;
       } catch (reason) {
-        const sourceId =
+        const sharedId =
           attempt === generation ? publication?.source.id : undefined;
         if (capture) stopTracks(capture);
         release?.();
@@ -1020,8 +1020,10 @@ export function createLiveSession(options: {
             () => {}
           );
         if (attempt === generation) closePublication();
-        if (sourceId && !closed)
-          void options.command({ type: "endLive", sourceId }).catch(() => {});
+        if (sharedId && !closed)
+          void options
+            .command({ type: "endLive", sourceId: sharedId })
+            .catch(() => {});
         throw reason;
       } finally {
         if (!closed) await couchApp?.prepareCapture?.(null).catch(() => {});
@@ -1084,12 +1086,12 @@ export function createLiveSession(options: {
           op: "mute",
           id: current.nativeAudioId,
           muted,
-        }).catch((error) => {
+        }).catch((reason: unknown) => {
           if (publication !== current) return;
           void end().catch(() => {});
           options.failed(
-            error instanceof Error
-              ? error
+            reason instanceof Error
+              ? reason
               : new Error(
                   "Sharing stopped. Couch couldn't mute the microphone."
                 )
@@ -1108,7 +1110,7 @@ export function createLiveSession(options: {
               ? routeOf(
                   await peer.connection
                     .getStats()
-                    .catch(() => new Map() as RTCStatsReport)
+                    .catch((): RTCStatsReport => new Map())
                 )
               : undefined;
           if (route && peer.deviceId) routes[peer.deviceId] = route;
@@ -1118,7 +1120,7 @@ export function createLiveSession(options: {
     },
     observe(sources: LiveSource[]) {
       const source = sources.find(
-        (source) => source.id === publication?.source.id
+        (shared) => shared.id === publication?.source.id
       );
       if (source && publication) publication.source = source;
       if (publication?.published && !source) {

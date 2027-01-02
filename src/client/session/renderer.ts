@@ -230,15 +230,15 @@ const clock = () => {
 };
 
 const isMoving = (load: Load) => {
-  const { load: last, stream } = channel()?.source ?? {};
+  const { load: before, stream } = channel()?.source ?? {};
   return (
     now()?.status === "playing" &&
     !(document.hidden && "GestureEvent" in globalThis) &&
     !stream &&
-    last?.playbackId === load.playbackId &&
-    !(last.follow || load.follow || load.paused) &&
+    before?.playbackId === load.playbackId &&
+    !(before.follow || load.follow || load.paused) &&
     needsWebAudio(load) &&
-    !needsWebAudio(last)
+    !needsWebAudio(before)
   );
 };
 
@@ -553,10 +553,15 @@ const timelineOf = (item: Item, follow: Follow): PlayerState["timeline"] => {
 
 const state = (): PlayerState => {
   if (isOver() && last) {
-    const { duration, position, speed: rate = 1, status } = last.state;
+    const {
+      duration,
+      position: lastPosition,
+      speed: rate = 1,
+      status,
+    } = last.state;
     if (status === "ended") return last.state;
     const at = positionAt(
-      { position, at: last.at, rate, duration },
+      { position: lastPosition, at: last.at, rate, duration },
       Date.now()
     );
     return { ...last.state, status: "ended", buffering: false, position: at };
@@ -677,12 +682,12 @@ const heed = () => {
 };
 
 const watchTime = () => {
-  let last = 0;
+  let lastTime = 0;
   return setInterval(() => {
     const time = player.time(CHANNEL);
     showLoaded();
-    if (time === last) return;
-    last = time;
+    if (time === lastTime) return;
+    lastTime = time;
     localTime.dispatchEvent(new Event("timeupdate"));
     if (performance.now() - reportedAt > 1000) send(true);
   }, 250);

@@ -43,13 +43,15 @@ registerProcessor(
         this.timeline = timeline;
         this.feed = data.port;
         this.ring = data.ring && liveRingReader(data.ring, timeline);
-        this.feed.onmessage = ({ data }: MessageEvent<WorkletMessage>) => {
-          if (data.type === "chunk") {
-            this.offset = data.offset;
-            return timeline.push(data.chunk, this.next - this.offset);
+        this.feed.onmessage = ({
+          data: message,
+        }: MessageEvent<WorkletMessage>) => {
+          if (message.type === "chunk") {
+            this.offset = message.offset;
+            return timeline.push(message.chunk, this.next - this.offset);
           }
           timeline.reset();
-          if (data.type === "reset") this.epoch = data.epoch;
+          if (message.type === "reset") this.epoch = message.epoch;
         };
       };
     }

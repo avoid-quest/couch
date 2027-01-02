@@ -196,13 +196,13 @@ export function createLiveHider() {
   };
   const loudest = (from: number, length: number, other: number) => {
     const first = Math.floor(from / loose);
-    let most = 0;
-    for (let i = 0; i * loose <= length && most < other; i++)
-      most = Math.max(
-        most,
+    let peak = 0;
+    for (let i = 0; i * loose <= length && peak < other; i++)
+      peak = Math.max(
+        peak,
         peaks[(first + i) & 127]! * (1 - (i * loose) / (fadeOut + 2 * loose))
       );
-    return most;
+    return peak;
   };
   const left = () => end - ahead - place.next;
   const goBack = (from: number, to: number) => {
@@ -307,12 +307,12 @@ export function createLiveHider() {
       for (let i = 0; i < length; i++) {
         const at = (frame + i) & mask,
           part = isApart ? Math.min(1, i / settles) : 1,
-          left = from[0]![i]! * part,
+          leftSample = from[0]![i]! * part,
           right = (from[1] ?? from[0]!)[i]! * part;
-        sound[0]![at] = left;
+        sound[0]![at] = leftSample;
         sound[1]![at] = right;
-        sum[at] = left + right;
-        loud = Math.max(loud, Math.abs(left), Math.abs(right));
+        sum[at] = leftSample + right;
+        loud = Math.max(loud, Math.abs(leftSample), Math.abs(right));
         if (i + 1 < length && frame + i + 1 < (slot + 1) * loose) continue;
         while (newest < slot)
           peaks[(newest = Math.max(newest + 1, slot - 127)) & 127] = 0;
@@ -421,7 +421,7 @@ export function createLiveHider() {
     },
     save: (into?: Place) => Object.assign(into ?? atRest(), place),
     restore: (from: Place) => void Object.assign(place, from),
-    takeStats() {
+    takeStats(this: void) {
       const lost = Math.max(0, place.lost - told);
       told += lost;
       return { ...noStats(), lost };

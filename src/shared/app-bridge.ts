@@ -57,7 +57,7 @@ export type CouchApp = {
   prepareCapture?(selection: CaptureSelection | null): Promise<void>;
   liveAudio?(action: LiveAudioAction): Promise<AudioCaptureFormat | undefined>;
   nativeAudioInputs?(): Promise<NativeAudioInput[]>;
-  liveOutput?(open: boolean): Promise<boolean>;
+  liveOutput?: (open: boolean) => Promise<boolean>;
   onLiveAudioError?(listener: (error: LiveAudioError) => void): () => void;
   captureAccess?(kind: CaptureKind): Promise<string | null>;
   openCaptureSettings?(kind: CaptureKind): Promise<void>;
