@@ -75,7 +75,7 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   return (
     <ButtonLink
       variant="ghost"
-      className="text-muted-foreground touch:min-h-11 shrink-0 px-2 font-normal"
+      className="text-muted-foreground touch:min-h-11 shrink-0 px-2"
       aria-label={`Remote for ${device.name}`}
       render={<Link to="/remote" search={{ tv: device.id }} />}
     >
@@ -85,7 +85,7 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
 }
 
 const part =
-  "size-11 shrink-0 text-foreground aria-pressed:bg-transparent data-pressed:bg-transparent";
+  "size-11 shrink-0 aria-pressed:bg-transparent data-pressed:bg-transparent";
 
 function Parts({
   row,
@@ -235,10 +235,7 @@ export function InSync({
   const id = useId();
   return (
     <div data-nav-row className="flex min-h-11 items-center gap-3 px-1 py-1">
-      <Label
-        htmlFor={id}
-        className="grid flex-1 cursor-pointer gap-0 text-sm font-normal"
-      >
+      <Label htmlFor={id} className="grid flex-1 cursor-pointer gap-0 text-sm">
         In sync
         <span id={`${id}-help`} className="text-meta text-muted-foreground">
           Everybody a few seconds behind

@@ -475,7 +475,7 @@ export function ShareForm({
                   key={device.id}
                   value={device.id}
                   className={cn(
-                    "min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full gap-1.5 rounded-md font-normal whitespace-normal",
+                    "min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full gap-1.5 whitespace-normal",
                     playing && "py-1",
                     !chosen.includes(device) && "text-muted-foreground"
                   )}

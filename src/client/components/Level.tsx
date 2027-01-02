@@ -39,7 +39,7 @@ export function useLevel(
 export function ArtLevel({ level }: { level: "moving" | "flat" | null }) {
   if (level !== "moving") return null;
   return (
-    <span className="text-meta absolute top-1.5 left-1.5 z-10 grid size-6 place-items-center rounded-sm bg-black/65 text-white">
+    <span className="text-meta bg-media/65 text-on-media absolute top-1.5 left-1.5 z-10 grid size-6 place-items-center rounded-sm">
       <Level moving />
     </span>
   );

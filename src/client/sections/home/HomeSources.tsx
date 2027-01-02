@@ -341,7 +341,7 @@ export function SourcesLine() {
       <ul
         data-nav-row
         aria-label="Sources"
-        className="-mx-(--gutter) flex [scrollbar-width:none] gap-2 overflow-x-auto px-(--gutter) py-1 [&>li]:shrink-0"
+        className="-mx-(--gutter) flex scrollbar-none gap-2 overflow-x-auto px-(--gutter) py-1 [&>li]:shrink-0"
       >
         {sourceHomes.map((provider, index) => (
           <SourceChip

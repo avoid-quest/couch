@@ -58,7 +58,7 @@ export function ProgressLine({
       )}
     >
       <Progress
-        className="**:data-[slot=progress-track]:bg-foreground/25 flex-1 **:data-[slot=progress-track]:h-0.5 **:data-[slot=progress-track]:rounded-none"
+        className="flex-1 **:data-[slot=progress-track]:h-0.5"
         value={Math.min(100, Math.max(0, (position / duration) * 100))}
         aria-label={`Playback progress: ${label}`}
       />

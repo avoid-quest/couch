@@ -71,7 +71,7 @@ export function Parts({
   const hits = filtered(all, filter);
   const isLoading = !url || summary.loading;
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-5">
       {(all.length > filterAfter || filter) && (
         <SearchHere
           label={title}

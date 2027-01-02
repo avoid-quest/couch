@@ -142,7 +142,7 @@ function KeptRow({
             />
           )}
           {pick && (
-            <span className="absolute inset-0 grid place-items-center bg-black/55 text-white">
+            <span className="bg-media/55 text-on-media absolute inset-0 grid place-items-center">
               <Sign aria-hidden="true" className="size-6" />
             </span>
           )}
@@ -296,7 +296,7 @@ function SavedList() {
   return (
     <div
       className={cn(
-        "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4",
+        "grid min-w-0 grid-cols-1 gap-4",
         picked && "pb-20 **:scroll-mb-20"
       )}
     >

@@ -72,10 +72,7 @@ function GroupRow({
       <Button
         variant="ghost"
         aria-pressed={isCurrent}
-        className={cn(
-          pageLine,
-          "min-w-0 flex-1 py-1.5 whitespace-normal aria-pressed:bg-transparent"
-        )}
+        className={cn(pageLine, "min-w-0 flex-1 py-1.5 whitespace-normal")}
         disabled={!connected || !outputs.length || !state.outputs?.length}
         onClick={() => void run({ type: "arrange", outputs })}
       >

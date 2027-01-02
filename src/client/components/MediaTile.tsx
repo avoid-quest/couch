@@ -72,7 +72,7 @@ export function MediaTile({
       </span>
       <span
         title={meta}
-        className="text-meta text-muted-foreground line-clamp-2 min-h-[1lh]"
+        className="text-meta text-muted-foreground line-clamp-2 min-h-lh"
       >
         {meta}
       </span>

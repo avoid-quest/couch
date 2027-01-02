@@ -135,7 +135,7 @@ export const ScopeChips = memo(function ScopeChips({
     });
   }, [checkedLabels, wraps, row]);
   const look =
-    "shrink-0 gap-1.5 rounded-md px-2.5 whitespace-nowrap text-white/60 data-[checked=true]:text-white";
+    "shrink-0 gap-1.5 rounded-md px-2.5 whitespace-nowrap text-on-media/60 data-[checked=true]:text-on-media";
   return (
     <div
       ref={row}
@@ -143,7 +143,7 @@ export const ScopeChips = memo(function ScopeChips({
         "flex min-w-0 gap-2",
         wraps
           ? "flex-wrap"
-          : "-my-1 [scrollbar-width:none] flex-nowrap overflow-x-auto py-1",
+          : "-my-1 scrollbar-none flex-nowrap overflow-x-auto py-1",
         className
       )}
     >

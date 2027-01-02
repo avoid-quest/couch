@@ -106,7 +106,7 @@ export function HomePage() {
     <section
       data-page="Home"
       aria-label="Home"
-      className="grid min-w-0 grid-cols-[minmax(0,1fr)]"
+      className="grid min-w-0 grid-cols-1"
     >
       {edit ? (
         <LoadBoundary page title="Home editor didn't load">

@@ -107,12 +107,7 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
             {main.label}
           </Button>
         )}
-        <ItemMenu
-          menu={rest}
-          size="icon"
-          title={hit.title}
-          className="opacity-100"
-        />
+        <ItemMenu menu={rest} size="icon" title={hit.title} />
       </div>
     </section>
   );
@@ -123,7 +118,7 @@ export function BestMatchSkeleton({ searching }: { searching?: string }) {
     <div className={layout}>
       <Skeleton
         aria-hidden="true"
-        className="size-24 rounded-md md:row-span-2 md:size-52"
+        className="size-24 md:row-span-2 md:size-52"
       />
       <div className={cn("grid content-center gap-3 md:self-end", phoneText)}>
         <Skeleton aria-hidden="true" className="h-7 w-4/5 max-w-80 md:h-9" />
@@ -140,8 +135,8 @@ export function BestMatchSkeleton({ searching }: { searching?: string }) {
         aria-hidden="true"
         className="col-span-2 flex gap-2 md:col-span-1 md:col-start-2 md:self-start"
       >
-        <Skeleton className="h-11 w-32 rounded-md max-md:flex-1" />
-        <Skeleton className="size-11 rounded-md" />
+        <Skeleton className="h-11 w-32 max-md:flex-1" />
+        <Skeleton className="size-11" />
       </div>
     </div>
   );
