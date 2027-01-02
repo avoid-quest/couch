@@ -106,7 +106,6 @@
   "shadcn/no-arbitrary-values": [
     "src/client/components/Pane.tsx",
     "src/client/components/PlaybackTransport.tsx",
-    "src/client/components/SettingsRow.tsx",
     "src/client/sections/now/NextUp.tsx",
     "src/client/sections/now/PlayerInfo.tsx",
     "src/client/sections/now/PlayerPage.tsx",
@@ -141,7 +140,6 @@
     "src/client/components/PlaybackGear.tsx",
     "src/client/components/PlaybackSettings.tsx",
     "src/client/components/PlaybackTransport.tsx",
-    "src/client/components/SettingsRow.tsx",
     "src/client/sections/now/AddToList.tsx",
     "src/client/sections/now/CantPlay.tsx",
     "src/client/sections/now/ChaptersTool.tsx",
@@ -161,7 +159,6 @@
     "src/client/sections/shell/AppShell.tsx",
     "src/client/sections/shell/BarFrame.tsx",
     "src/client/sections/shell/CouchSwitch.tsx",
-    "src/client/sections/shell/DeviceForm.tsx",
     "src/client/sections/shell/FirstRun.tsx",
     "src/client/sections/shell/HeaderSearch.tsx",
     "src/client/sections/shell/HereSearch.tsx",

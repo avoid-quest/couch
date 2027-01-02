@@ -32,44 +32,40 @@ export function SettingsRow({
   className,
   ...props
 }: SettingsRowProps) {
-  const name = "min-w-0 text-sm font-medium";
   return (
-    <Field
+    <div
       data-setting={settingName(label)}
+      data-slot="field"
       className={cn(
-        "border-border/60 relative min-h-16 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-b py-3 *:w-auto",
+        "border-border/60 relative flex min-h-16 border-b py-3",
         className
       )}
       {...props}
     >
-      <FieldContent
-        className={cn(
-          "min-w-0 gap-0.5 [overflow-wrap:anywhere]",
-          description ? "basis-40" : "basis-24"
+      <Field data-slot="field-line" orientation="split">
+        <FieldContent>
+          {htmlFor ? (
+            <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+          ) : (
+            <FieldTitle>{label}</FieldTitle>
+          )}
+          {description && (
+            // oxlint-disable-next-line shadcn/no-restyle, shadcn/no-arbitrary-values -- A short line under the name; kit's small explanation stands 1.5 px higher.
+            <FieldDescription className="mt-0! max-w-[56ch] text-xs text-pretty">
+              {description}
+            </FieldDescription>
+          )}
+        </FieldContent>
+        {isShown(children) && (
+          <div className="ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 has-[form,[data-slot=input]]:grow has-[form,[data-slot=input]]:basis-56 @2xl:has-[form,[data-slot=input]]:max-w-88 [&>[data-variant=ghost]:last-child]:-mr-3">
+            {children}
+          </div>
         )}
-      >
-        {htmlFor ? (
-          <FieldLabel htmlFor={htmlFor} className={name}>
-            {label}
-          </FieldLabel>
-        ) : (
-          <FieldTitle className={name}>{label}</FieldTitle>
+        {problem && (
+          <div className="min-w-0 basis-full empty:hidden">{problem}</div>
         )}
-        {description && (
-          <FieldDescription className="mt-0! max-w-[56ch] text-xs text-pretty">
-            {description}
-          </FieldDescription>
-        )}
-      </FieldContent>
-      {isShown(children) && (
-        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 has-[form,[data-slot=input]]:grow has-[form,[data-slot=input]]:basis-56 @2xl:has-[form,[data-slot=input]]:max-w-88 [&>[data-variant=ghost]:last-child]:-mr-3">
-          {children}
-        </div>
-      )}
-      {problem && (
-        <div className="min-w-0 basis-full empty:hidden">{problem}</div>
-      )}
-    </Field>
+      </Field>
+    </div>
   );
 }
 
@@ -156,24 +152,28 @@ export function SettingsSection({
   return (
     <FieldSet
       data-setting={settingName(title)}
-      className={cn("min-w-0 gap-2 [overflow-wrap:anywhere]", className)}
+      className={cn("min-w-0 wrap-anywhere", className)}
       {...props}
     >
       {title && (
-        <FieldLegend className="mb-0 leading-7 font-semibold data-[variant=legend]:text-(length:--text-heading)">
-          {title}
+        <FieldLegend className="mb-0">
+          <span className="block text-(length:--text-heading) leading-7 font-semibold">
+            {title}
+          </span>
         </FieldLegend>
       )}
-      {description && (
-        <FieldDescription className="nth-last-2:mt-0 [[data-variant=legend]+&]:mt-0">
-          {description}
-        </FieldDescription>
-      )}
-      {isShown(children) && (
-        <div className="@container flex min-w-0 flex-col [&>:last-child]:border-b-0 [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4">
-          {children}
-        </div>
-      )}
+      <div className="flex min-w-0 flex-col gap-2">
+        {description && (
+          <div>
+            <FieldDescription>{description}</FieldDescription>
+          </div>
+        )}
+        {isShown(children) && (
+          <div className="@container flex min-w-0 flex-col [&>:last-child]:border-b-0 [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4">
+            {children}
+          </div>
+        )}
+      </div>
     </FieldSet>
   );
 }
