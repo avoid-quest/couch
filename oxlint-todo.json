@@ -25,8 +25,7 @@
     "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/sendspin.ts",
-    "src/server/session.ts",
-    "src/server/source-preparation.ts"
+    "src/server/session.ts"
   ],
   "eqeqeq": [
     "src/client/session/live-player.ts",
@@ -60,15 +59,13 @@
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
-    "src/server/session.ts",
-    "src/server/source-preparation.ts"
+    "src/server/session.ts"
   ],
   "no-param-reassign": [
     "src/server/hub.ts",
     "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/session.ts",
-    "src/server/source-preparation.ts"
+    "src/server/session.ts"
   ],
   "no-use-before-define": [
     "src/client/session/live-opus.ts",
@@ -76,8 +73,7 @@
     "src/client/session/now-playing.ts",
     "src/client/session/sendspin.ts",
     "src/server/hub.ts",
-    "src/server/pass-through.ts",
-    "src/server/source-preparation.ts"
+    "src/server/pass-through.ts"
   ],
   "no-useless-return": [
     "src/client/session/live-feed.ts"
@@ -185,8 +181,7 @@
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
-    "src/server/session.ts",
-    "src/server/source-preparation.ts"
+    "src/server/session.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
     "src/server/hub.ts"
@@ -222,9 +217,6 @@
   "typescript/prefer-promise-reject-errors": [
     "src/client/session/capture-audio-worker.ts",
     "src/server/helpers.ts"
-  ],
-  "typescript/require-array-sort-compare": [
-    "src/server/source-preparation.ts"
   ],
   "typescript/require-await": [
     "src/server/hub.ts"
@@ -264,14 +256,12 @@
     "src/server/sendspin.ts"
   ],
   "unicorn/no-array-sort": [
-    "src/server/helpers.ts",
-    "src/server/source-preparation.ts"
+    "src/server/helpers.ts"
   ],
   "unicorn/no-await-expression-member": [
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/pass-through.ts",
-    "src/server/source-preparation.ts"
+    "src/server/pass-through.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
     "src/client/session/parts.ts"
