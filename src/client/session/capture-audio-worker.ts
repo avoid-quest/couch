@@ -8,6 +8,18 @@ import { SecureRandom } from "effect/crypto";
 type FromPage =
   | { frame: AudioData; timeOrigin: number }
   | { frame?: undefined; url: string };
+type FromCore = {
+  type?: unknown;
+  error?: unknown;
+  clientUs?: unknown;
+  serverUs?: unknown;
+};
+const messageIn = ({ data }: MessageEvent<string>): FromCore => {
+  const message: unknown = JSON.parse(data);
+  return typeof message === "object" && message !== null ? message : {};
+};
+const errorIn = ({ error }: FromCore) =>
+  new Error(typeof error === "string" ? error : "");
 let socket: WebSocket | undefined,
   stopped = false;
 let sequence = 0,
@@ -97,45 +109,50 @@ self.onmessage = async (event: MessageEvent<FromPage>) => {
   try {
     socket = new WebSocket(event.data.url);
     const connection = socket;
-    await new Promise<void>((resolve, reject) => {
-      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
-      connection.onopen = () => resolve();
-      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
-      connection.onerror = () =>
-        reject(new Error("The capture upload could not connect."));
-    });
+    const opening = Promise.withResolvers<void>();
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
+    connection.onopen = () => opening.resolve();
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
+    connection.onerror = () =>
+      opening.reject(new Error("The capture upload could not connect."));
+    await opening.promise;
     let best = { rttUs: Infinity, offsetUs: 0 };
     for (let i = 0; i < 5; i++) {
       const clientUs = Math.round(performance.now() * 1000);
-      // oxlint-disable-next-line no-await-in-loop -- Each reading of the clock follows the one before it, so that none is held up by another.
-      const sample = await new Promise<{ serverUs: number }>(
-        (resolve, reject) => {
-          const timer = setTimeout(
-            () => reject(new Error("The capture clock exchange timed out.")),
-            2000
-          );
-          // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
-          connection.onmessage = (answer) => {
-            try {
-              const reply = JSON.parse(answer.data);
-              if (reply.type === "error") throw new Error(reply.error);
-              if (reply.type !== "clock" || reply.clientUs !== clientUs) return;
-              clearTimeout(timer);
-              resolve(reply);
-            } catch (error) {
-              clearTimeout(timer);
-              reject(error);
-            }
-          };
-          connection.send(JSON.stringify({ type: "clock", clientUs }));
-        }
-      );
+      // oxlint-disable-next-line no-await-in-loop, promise/avoid-new -- Each reading follows the one before it, and an error while it is set up has to refuse it as well.
+      const serverUs = await new Promise<number>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error("The capture clock exchange timed out.")),
+          2000
+        );
+        // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
+        connection.onmessage = (answer: MessageEvent<string>) => {
+          try {
+            const reply = messageIn(answer);
+            if (reply.type === "error") throw errorIn(reply);
+            if (
+              reply.type !== "clock" ||
+              reply.clientUs !== clientUs ||
+              typeof reply.serverUs !== "number" ||
+              !Number.isSafeInteger(reply.serverUs)
+            )
+              return;
+            clearTimeout(timer);
+            resolve(reply.serverUs);
+          } catch (error) {
+            clearTimeout(timer);
+            // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- It passes on what was caught, as it was.
+            reject(error);
+          }
+        };
+        connection.send(JSON.stringify({ type: "clock", clientUs }));
+      });
       const now = Math.round(performance.now() * 1000),
         rttUs = now - clientUs;
       if (rttUs < best.rttUs)
         best = {
           rttUs,
-          offsetUs: Math.round(sample.serverUs - (now + clientUs) / 2),
+          offsetUs: Math.round(serverUs - (now + clientUs) / 2),
         };
     }
     if (best.rttUs > 100_000)
@@ -147,19 +164,19 @@ self.onmessage = async (event: MessageEvent<FromPage>) => {
         ...best,
       })
     );
-    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
-    connection.onmessage = (answer) => {
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- It takes the place of the step before.
+    connection.onmessage = (answer: MessageEvent<string>) => {
       try {
-        const message = JSON.parse(answer.data);
-        if (message.type === "error") fail(new Error(message.error));
+        const message = messageIn(answer);
+        if (message.type === "error") fail(errorIn(message));
       } catch (error) {
         fail(error);
       }
     };
-    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- It takes the place of the step before.
     connection.onerror = () =>
       fail(new Error("The capture upload disconnected."));
-    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- It takes the place of the step before.
     connection.onclose = () =>
       fail(new Error("Couch stopped the capture upload."));
     postMessage({ ready: true });
