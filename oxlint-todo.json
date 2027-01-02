@@ -22,7 +22,6 @@
     "src/client/sections/updates/UpdateCue.tsx",
     "src/client/sections/updates/UpdateReview.tsx",
     "src/client/session/renderer.ts",
-    "src/client/session/update-center.tsx",
     "src/client/video-quality.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",

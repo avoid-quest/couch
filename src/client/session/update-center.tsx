@@ -1,4 +1,4 @@
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
@@ -13,18 +13,16 @@ import {
 import type { HelperUpdates } from "../../shared/helper-updates";
 import {
   UPDATE_INTERRUPTS_PLAYBACK,
-  type UpdateAction,
   type UpdateChannel,
   type UpdateState,
-  type UpdateTarget,
 } from "../../shared/updates";
 import { ApiError, apiJson, apiSend, unpaired } from "../api/client";
 import { errorText } from "../error-text";
 import { ignore } from "../ignore";
 import { notice } from "../toasts";
-import { deviceId, useLocalDeviceName } from "./device-id";
-import { couchApp } from "./native-context";
-import { updateApp } from "./native-updates";
+import { useAppUpdates } from "./app-updates";
+import { deviceId } from "./device-id";
+import { checkMediaTools } from "./media-tools";
 import { useSessionGate } from "./session-context";
 import {
   batchActive,
@@ -37,6 +35,10 @@ import {
   updateBatchKey,
   type UpdateBatch,
 } from "./update-batch";
+import { activeState, pause, updatePath } from "./update-pace";
+import { useUpdateTargets } from "./update-targets";
+
+type BatchItem = UpdateBatch["items"][number];
 
 export type UpdateCenterTarget = {
   id: string;
@@ -71,27 +73,17 @@ export function useUpdateCenter() {
   return value;
 }
 
-const activeState = (state?: UpdateState) =>
-  !!state && ["checking", "downloading", "installing"].includes(state.status);
-const interval = 1_500;
-const idleInterval = 30_000;
-const suffix = (id: string) => `?device=${encodeURIComponent(id)}`;
 const interruption = (error: unknown) =>
   error instanceof Error &&
   (error.message === UPDATE_INTERRUPTS_PLAYBACK ||
     (error instanceof ApiError &&
       error.status === 409 &&
       error.body.interruptionRequired === true));
-async function pause(signal: AbortSignal) {
-  signal.throwIfAborted();
-  const { promise, resolve } = Promise.withResolvers<void>();
-  const timer = setTimeout(resolve, interval);
-  const stop = () => resolve();
-  signal.addEventListener("abort", stop, { once: true });
-  await promise;
-  clearTimeout(timer);
-  signal.removeEventListener("abort", stop);
-  signal.throwIfAborted();
+function doneText([first, ...others]: BatchItem[]) {
+  if (!first) return "Media tools updated";
+  return others.length
+    ? `Updated ${others.length + 1} devices`
+    : `Updated ${first.name}`;
 }
 
 function UpdateCenterSession({
@@ -105,9 +97,6 @@ function UpdateCenterSession({
     (identity?.authority === "host" || identity?.authority === "administrator");
   const couch = credentials ?? unpaired;
   const client = useQueryClient();
-  const name = useLocalDeviceName();
-  const [local, setLocal] = useState<UpdateState>();
-  const [localError, setLocalError] = useState<string>();
   const [actionErrors, setActionErrors] = useState<
     Record<string, string | undefined>
   >({});
@@ -125,7 +114,6 @@ function UpdateCenterSession({
   const runner = useRef(false);
   const checkingRef = useRef(false);
   const lifetime = useRef(new AbortController());
-  const localRevision = useRef(0);
   const active = batchActive(batch);
   const clearActionError = useCallback((id: string, next: UpdateState) => {
     if (!next.error && next.status !== "error")
@@ -149,140 +137,28 @@ function UpdateCenterSession({
     return () => lifetime.current.abort();
   }, []);
 
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app says how its own update goes.
-  useEffect(() => {
-    if (!couchApp?.updates) return;
-    let disposed = false;
-    const receive = (next: UpdateState) => {
-      localRevision.current++;
-      setLocal(next);
-      setLocalError(undefined);
-      clearActionError("app", next);
-    };
-    const unsubscribe = couchApp.onUpdates(receive);
-    const revision = localRevision.current;
-    void couchApp.updates().then(
-      (found) => {
-        if (!disposed && revision === localRevision.current) receive(found);
-      },
-      (reason: unknown) => {
-        if (!disposed && revision === localRevision.current)
-          setLocalError(errorText(reason));
-      }
-    );
-    return () => {
-      disposed = true;
-      unsubscribe();
-    };
-  }, [clearActionError]);
+  const app = useAppUpdates(lifetime, clearActionError);
+  const { targets, helperQuery } = useUpdateTargets({
+    couch,
+    connected,
+    canMaintain,
+    details,
+    identity,
+    localHost,
+    batch,
+    active,
+    actionErrors,
+    clearActionError,
+    app,
+  });
+  const core = { couch, client, canMaintain };
 
-  const discovery = useQuery({
-    queryKey: ["updates", "targets"],
-    enabled: canMaintain && connected,
-    queryFn: ({ signal }) =>
-      apiJson<UpdateTarget[]>(couch, "/api/updates/targets", { signal }),
-    refetchInterval: active ? interval : idleInterval,
-    retry: false,
-  });
-  const remote = canMaintain
-    ? (
-        discovery.data ??
-        (details?.updates
-          ? [{ id: "host", name: details.name, tv: !!details.tvPresentation }]
-          : [])
-      ).filter(
-        (target) =>
-          !couchApp?.updates ||
-          (target.id !== identity?.device?.id &&
-            !(target.id === "host" && localHost))
-      )
-    : [];
-  for (const item of batch?.items ?? []) {
-    if (
-      canMaintain &&
-      item.id !== "app" &&
-      !remote.some((target) => target.id === item.id) &&
-      item.status !== "updated"
-    )
-      remote.push({ id: item.id, name: item.name, tv: false });
-  }
-  const reads = useQueries({
-    queries: remote.map((target) => ({
-      queryKey: ["updates", target.id],
-      enabled: connected,
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const next = await apiJson<UpdateState>(
-          couch,
-          `/api/updates${suffix(target.id)}`,
-          {
-            signal,
-          }
-        );
-        clearActionError(target.id, next);
-        return next;
-      },
-      refetchInterval: (query: { state: { data: UpdateState | undefined } }) =>
-        active || activeState(query.state.data) ? interval : idleInterval,
-      retry: false,
-    })),
-  });
-  const helperQuery = useQuery({
-    queryKey: ["updates", "helpers"],
-    enabled: canMaintain && connected,
-    queryFn: ({ signal }) =>
-      apiJson<HelperUpdates>(couch, "/api/updates/helpers", { signal }),
-    refetchInterval: (query) =>
-      active || query.state.data?.status === "checking"
-        ? interval
-        : idleInterval,
-    retry: false,
-  });
-  const targets: UpdateCenterTarget[] = [
-    ...(couchApp?.updates
-      ? [
-          {
-            id: "app",
-            name: name ?? "This app",
-            tv: couchApp.tvPresentation,
-            local: true,
-            state: local,
-            error: actionErrors.app ?? localError,
-          },
-        ]
-      : []),
-    ...remote.map((target, index) => {
-      const failed = reads[index]?.error ?? discovery.error;
-      return {
-        ...target,
-        local: false,
-        state: reads[index]?.data,
-        error:
-          actionErrors[target.id] ?? (failed ? errorText(failed) : undefined),
-      };
-    }),
-  ];
-
-  const localAction = async (action: UpdateAction) => {
-    if (!couchApp) throw new Error("Only the Couch app can update itself.");
-    const revision = localRevision.current;
-    const next = await updateApp(couchApp, action);
-    if (
-      !lifetime.current.signal.aborted &&
-      revision === localRevision.current
-    ) {
-      localRevision.current++;
-      setLocal(next);
-      setLocalError(undefined);
-      clearActionError("app", next);
-    }
-    return next;
-  };
   const read = async (id: string, signal: AbortSignal) => {
     signal.throwIfAborted();
     const next =
       id === "app"
-        ? await localAction({ op: "read" })
-        : await apiJson<UpdateState>(couch, `/api/updates${suffix(id)}`, {
+        ? await app.localAction({ op: "read" })
+        : await apiJson<UpdateState>(couch, updatePath("", id), {
             signal,
           });
     signal.throwIfAborted();
@@ -290,51 +166,68 @@ function UpdateCenterSession({
     clearActionError(id, next);
     return next;
   };
-  const helpers = async (
-    resume: boolean,
-    startedAt: number,
-    previousCheck: number | null | undefined,
+  const install = async (
+    item: BatchItem,
+    interrupt: boolean,
     signal: AbortSignal
   ) => {
-    if (!canMaintain)
-      throw new Error("Only an admin can update this Couch's media tools.");
-    let next = resume
-      ? await apiJson<HelperUpdates>(couch, "/api/updates/helpers", {
-          signal,
-        })
-      : await apiSend<HelperUpdates>(couch, "/api/updates/helpers/check");
+    const current = await read(item.id, signal);
+    if (current.version === item.version) return;
+    if (current.status !== "ready" || current.available !== item.version)
+      throw new Error("The available update changed. Check again.");
+    try {
+      const next =
+        item.id === "app"
+          ? await app.localAction({
+              op: "install",
+              version: item.version,
+              interrupt,
+            })
+          : await apiSend<UpdateState>(
+              couch,
+              `${updatePath("/install", item.id)}${interrupt ? "&interrupt=1" : ""}`,
+              { version: item.version }
+            );
+      if (next.error) throw new Error(next.error);
+    } catch (reason) {
+      if (
+        item.id === "app" ||
+        reason instanceof ApiError ||
+        !(reason instanceof TypeError || reason instanceof DOMException)
+      )
+        throw reason;
+    }
+  };
+  const confirm = async (item: BatchItem, signal: AbortSignal) => {
+    const startedAt = item.startedAt ?? Date.now();
     while (true) {
-      signal.throwIfAborted();
-      client.setQueryData(["updates", "helpers"], next);
-      if (next.status === "done") {
+      let next: UpdateState | undefined;
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
+        next = await read(item.id, signal);
+      } catch (reason) {
         if (
-          resume &&
-          (previousCheck === undefined ||
-            next.checkedAt === null ||
-            next.checkedAt === previousCheck)
+          signal.aborted ||
+          (reason instanceof ApiError && [401, 403].includes(reason.status))
         )
-          throw new Error("Couldn't check the media tools. Try again.");
-        const errors = next.items
-          .filter((item) => item.status === "error")
-          .map((item) => `${item.name}: ${item.error ?? "Update failed"}`);
-        if (errors.length) throw new Error(errors.join("; "));
-        return;
+          throw reason;
       }
-      if (next.status !== "checking")
-        throw new Error(
-          "Media tool maintenance was interrupted. Check again before restarting Couch."
-        );
-      if (Date.now() - startedAt > batchLifetime)
-        throw new Error(
-          "Media tools are still updating. Check again before restarting Couch."
-        );
+      if (next?.version === item.version) return;
+      if (next?.error) throw new Error(next.error);
+      const last = next?.automatic?.last;
+      if (
+        last &&
+        last.at >= startedAt &&
+        ["failed", "rolled-back"].includes(last.outcome)
+      )
+        throw new Error(last.error ?? `Couch ${item.version} did not start.`);
+      if (Date.now() - startedAt >= restartTimeout) break;
       // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
       await pause(signal);
-      // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
-      next = await apiJson<HelperUpdates>(couch, "/api/updates/helpers", {
-        signal,
-      });
     }
+    throw new Error(
+      `Couch ${item.version} didn't come back. Look at that device, then try again.`
+    );
   };
   const execute = async (initial: UpdateBatch) => {
     if (runner.current) return;
@@ -347,82 +240,20 @@ function UpdateCenterSession({
         save: (next) => saveUpdateBatch(localStorage, storageKey, next),
         changed: updateBatch,
         helpers: (resume, startedAt) =>
-          helpers(resume, startedAt, initial.helperCheckedAt, signal),
-        install: async (item, interrupt) => {
-          const current = await read(item.id, signal);
-          if (current.version === item.version) return;
-          if (current.status !== "ready" || current.available !== item.version)
-            throw new Error("The available update changed. Check again.");
-          try {
-            const next =
-              item.id === "app"
-                ? await localAction({
-                    op: "install",
-                    version: item.version,
-                    interrupt,
-                  })
-                : await apiSend<UpdateState>(
-                    couch,
-                    `/api/updates/install${suffix(item.id)}${interrupt ? "&interrupt=1" : ""}`,
-                    { version: item.version }
-                  );
-            if (next.error) throw new Error(next.error);
-          } catch (reason) {
-            if (
-              item.id === "app" ||
-              reason instanceof ApiError ||
-              !(reason instanceof TypeError || reason instanceof DOMException)
-            )
-              throw reason;
-          }
-        },
-        confirm: async (item) => {
-          const startedAt = item.startedAt ?? Date.now();
-          while (true) {
-            let next: UpdateState | undefined;
-            try {
-              // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
-              next = await read(item.id, signal);
-            } catch (reason) {
-              if (
-                signal.aborted ||
-                (reason instanceof ApiError &&
-                  [401, 403].includes(reason.status))
-              )
-                throw reason;
-            }
-            if (next?.version === item.version) return;
-            if (next?.error) throw new Error(next.error);
-            const last = next?.automatic?.last;
-            if (
-              last &&
-              last.at >= startedAt &&
-              ["failed", "rolled-back"].includes(last.outcome)
-            )
-              throw new Error(
-                last.error ?? `Couch ${item.version} did not start.`
-              );
-            if (Date.now() - startedAt >= restartTimeout) break;
-            // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
-            await pause(signal);
-          }
-          throw new Error(
-            `Couch ${item.version} didn't come back. Look at that device, then try again.`
-          );
-        },
+          checkMediaTools(core, {
+            resume,
+            startedAt,
+            previousCheck: initial.helperCheckedAt,
+            signal,
+          }),
+        install: (item, interrupt) => install(item, interrupt, signal),
+        confirm: (item) => confirm(item, signal),
       });
       if (interruption(error)) throw error;
       if (!error && !signal.aborted) {
         clearBatch();
-        const [first, ...others] = initial.items;
-        const message =
-          first && !others.length
-            ? `Updated ${first.name}`
-            : first
-              ? `Updated ${initial.items.length} devices`
-              : "Media tools updated";
         notice(
-          message,
+          doneText(initial.items),
           initial.helpers === "skipped"
             ? "The media tools weren't checked"
             : undefined
@@ -471,6 +302,50 @@ function UpdateCenterSession({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each step of an update is another batch.
   }, [batch, canMaintain, connected, running]);
 
+  const checkTarget = async (
+    target: UpdateCenterTarget,
+    startedAt: number,
+    signal: AbortSignal
+  ): Promise<UpdateState["status"]> => {
+    try {
+      let next: UpdateState;
+      if (target.local) next = await app.localAction({ op: "check" });
+      else {
+        next = await apiSend<UpdateState>(
+          couch,
+          updatePath("/check", target.id)
+        );
+        signal.throwIfAborted();
+        client.setQueryData(["updates", target.id], next);
+        setActionErrors((errors) => ({
+          ...errors,
+          [target.id]: undefined,
+        }));
+      }
+      while (activeState(next)) {
+        if (Date.now() - startedAt > batchLifetime)
+          throw new Error("Still checking for updates. Try again later.");
+        // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
+        await pause(signal);
+        // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
+        next = await read(target.id, signal);
+      }
+      if (next.error || next.status === "error") {
+        setActionErrors((errors) => ({
+          ...errors,
+          [target.id]: next.error ?? "Couldn't check for updates.",
+        }));
+        return "error";
+      }
+      return next.status;
+    } catch (error) {
+      setActionErrors((errors) => ({
+        ...errors,
+        [target.id]: errorText(error),
+      }));
+      return "error";
+    }
+  };
   const check = async () => {
     if (checkingRef.current || runner.current || active) return;
     clearBatch();
@@ -479,68 +354,27 @@ function UpdateCenterSession({
     setHelperActionError(undefined);
     const signal = lifetime.current.signal,
       startedAt = Date.now();
-    const states: UpdateState[] = [];
-    let failed = false;
+    const checkTools = async () => {
+      try {
+        await checkMediaTools(core, { resume: false, startedAt, signal });
+        return "up-to-date";
+      } catch (error) {
+        setHelperActionError(errorText(error));
+        return "error";
+      }
+    };
     try {
-      await Promise.all([
-        ...targets.map(async (target) => {
-          try {
-            let next: UpdateState;
-            if (target.local) next = await localAction({ op: "check" });
-            else {
-              next = await apiSend<UpdateState>(
-                couch,
-                `/api/updates/check${suffix(target.id)}`
-              );
-              signal.throwIfAborted();
-              client.setQueryData(["updates", target.id], next);
-              setActionErrors((errors) => ({
-                ...errors,
-                [target.id]: undefined,
-              }));
-            }
-            while (activeState(next)) {
-              if (Date.now() - startedAt > batchLifetime)
-                throw new Error("Still checking for updates. Try again later.");
-              // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
-              await pause(signal);
-              // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
-              next = await read(target.id, signal);
-            }
-            states.push(next);
-            if (next.error || next.status === "error") {
-              failed = true;
-              setActionErrors((errors) => ({
-                ...errors,
-                [target.id]: next.error ?? "Couldn't check for updates.",
-              }));
-            }
-          } catch (error) {
-            failed = true;
-            setActionErrors((errors) => ({
-              ...errors,
-              [target.id]: errorText(error),
-            }));
-          }
-        }),
-        ...(canMaintain
-          ? [
-              helpers(false, startedAt, undefined, signal).catch(
-                (error: unknown) => {
-                  failed = true;
-                  setHelperActionError(errorText(error));
-                }
-              ),
-            ]
-          : []),
+      const found = await Promise.all([
+        ...targets.map((target) => checkTarget(target, startedAt, signal)),
+        ...(canMaintain ? [checkTools()] : []),
       ]);
-      if (!failed && !signal.aborted) {
+      if (!found.includes("error") && !signal.aborted) {
         const tools =
           canMaintain &&
           client.getQueryData<HelperUpdates>(["updates", "helpers"]);
         if (tools && tools.items.some((item) => item.status === "updated"))
           notice("Media tools updated");
-        else if (states.every((state) => state.status === "up-to-date"))
+        else if (found.every((status) => status === "up-to-date"))
           notice("Everything is up to date");
       }
     } finally {
@@ -593,13 +427,13 @@ function UpdateCenterSession({
   const setChannel = async (id: string, channel: UpdateChannel) => {
     if (runner.current || active || checkingRef.current) return;
     clearBatch();
-    if (id === "app") await localAction({ op: "channel", channel });
+    if (id === "app") await app.localAction({ op: "channel", channel });
     else {
       if (!canMaintain || !targets.some((target) => target.id === id))
         throw new Error("Choose a connected Couch app.");
       const next = await apiSend<UpdateState>(
         couch,
-        `/api/updates/channel${suffix(id)}`,
+        updatePath("/channel", id),
         {
           channel,
         }
