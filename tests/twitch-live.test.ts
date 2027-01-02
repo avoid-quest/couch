@@ -51,6 +51,8 @@ test("saved Twitch channels are asked about in one query and say whether they ar
     channel("live"),
     channel("asleep"),
     channel("turbo"),
+    { ...channel("video"), url: "https://www.twitch.tv/videos/123456" },
+    { ...channel("playing"), kind: "media" },
     {
       ...channel("other"),
       provider: "youtube",

@@ -259,6 +259,26 @@ test("capture preparation never grants another origin, frame, camera or app wind
   await expect(h.capture.sources()).rejects.toThrow("this computer's Couch");
 });
 
+test("a request that names no known kind of sharing gets nothing, and what was chosen before is gone", async () => {
+  const h = harness();
+  await h.capture.sources();
+  for (const unknown of [
+    "screen",
+    {},
+    { sourceId: screen.id, audio: true },
+    { kind: ["screen"], sourceId: screen.id },
+    { kind: "camera", sourceId: screen.id, audio: true },
+  ]) {
+    await h.capture.prepare({ kind: "screen", sourceId: screen.id });
+    expect(h.check("display-capture")).toBe(true);
+    await expect(h.capture.prepare(unknown)).rejects.toThrow(
+      new Error("Choose what to share.")
+    );
+    expect(h.check("display-capture")).toBe(false);
+    expect(await h.display()).toBeNull();
+  }
+});
+
 test("cancel, expiry and navigation revoke display selections", async () => {
   for (const revoke of [
     (h: ReturnType<typeof harness>) => h.capture.prepare(null),

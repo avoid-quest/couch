@@ -29,6 +29,7 @@ export function replaced(on: object, name: string, value: unknown) {
   const before = Object.getOwnPropertyDescriptor(on, name);
   Object.defineProperty(on, name, {
     configurable: true,
+    enumerable: true,
     writable: true,
     value,
   });

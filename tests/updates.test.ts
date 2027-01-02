@@ -21,7 +21,7 @@ import { NsisUpdater } from "electron-updater/out/NsisUpdater";
 import { swapScript, type Fetch } from "../app/app-update";
 import { createUpdates, type Options } from "../app/updater";
 import { isAppManifest } from "../src/shared/updates";
-import { present, standIn, statusOf } from "./values.fixture";
+import { present, replaced, standIn, statusOf } from "./values.fixture";
 
 const platform = present(Object.getOwnPropertyDescriptor(process, "platform"));
 const resourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
@@ -45,6 +45,8 @@ let temporary: string;
 let starts: string[][];
 let installs: number;
 let swaps: string[][];
+let swapOptions: SpawnOptions | undefined;
+let swapError: Error | null;
 let notices: string[];
 let answer: Fetch;
 const updaterEvents = new EventEmitter();
@@ -108,10 +110,12 @@ const start = (options: Partial<Options> = {}) => {
           if (args[0] === "is-active") throw new Error("inactive");
           if (args[0] === "start") starts.push(args);
         }),
-      start: (command, args) => {
+      start: (command, args, given) => {
         swaps.push([command, ...args.slice(2)]);
+        swapOptions = given;
         const helper = Object.assign(new EventEmitter(), { unref() {} });
-        process.nextTick(() => helper.emit("spawn"));
+        const [event, ...told] = swapError ? ["error", swapError] : ["spawn"];
+        process.nextTick(() => helper.emit(event, ...told));
         return helper;
       },
     }
@@ -128,6 +132,8 @@ beforeEach(() => {
   installs = 0;
   appQuits = 0;
   swaps = [];
+  swapOptions = undefined;
+  swapError = null;
   notices = [];
   answer = () => Promise.reject(new Error("Nothing was asked for here."));
   available = null;
@@ -158,7 +164,11 @@ afterEach(() => {
 
 const sha256 = (data: string) =>
   createHash("sha256").update(data).digest("hex");
-const appRelease = (files: Record<string, unknown>, asar = "new app") => {
+const appRelease = (
+  files: Record<string, unknown>,
+  asar = "new app",
+  version = "0.3.1"
+) => {
   Object.defineProperty(process, "platform", {
     configurable: true,
     value: "win32",
@@ -173,7 +183,7 @@ const appRelease = (files: Record<string, unknown>, asar = "new app") => {
       requests.push(url);
       if (url.endsWith(".app.json"))
         return Response.json({
-          version: "0.3.1",
+          version,
           asar: { sha256: sha256("new app"), size: 7 },
           files,
         });
@@ -300,16 +310,56 @@ test("an update's manifest counts only when it is whole", () => {
     expect(isAppManifest(broken)).toBe(false);
 });
 
-test("a damaged app.asar download is discarded", async () => {
-  appRelease({}, "tampered");
+test.each([
+  ["another length", "tampered"],
+  ["the right length but another content", "bad app"],
+])("an app.asar download of %s is discarded", async (_what, asar) => {
+  const requests = appRelease({}, asar);
   const updates = start();
   available = "0.3.1";
   await updates.check();
+  expect(requests).toHaveLength(2);
   expect(updates.state()).toMatchObject({ status: "error", available: null });
+  expect(existsSync(join(temporary, "app.next"))).toBe(false);
+  app.emit("quit", {}, 0);
+  expect(swaps).toEqual([]);
+});
+
+test("a manifest that names another version than the one offered installs nothing", async () => {
+  const requests = appRelease({}, "new app", "0.3.0");
+  const updates = start();
+  available = "0.3.1";
+  await updates.check();
+  expect(requests).toHaveLength(1);
+  expect(updates.state()).toMatchObject({ status: "error", available: null });
+  expect(downloads).toEqual([]);
   expect(existsSync(join(temporary, "app.next"))).toBe(false);
 });
 
+test("Couch stays open when the program that replaces app.asar can't start, and Update works again", async () => {
+  appRelease({});
+  const updates = start();
+  available = "0.3.1";
+  await updates.check();
+  swapError = new Error("spawn EPERM");
+  await updates.action({ op: "install", version: "0.3.1" });
+  await Bun.sleep(10);
+  expect(swaps).toHaveLength(1);
+  expect(appQuits).toBe(0);
+  expect(updates.state()).toMatchObject({
+    status: "ready",
+    available: "0.3.1",
+    error: "Couldn't install the update. Try again later.",
+  });
+  swapError = null;
+  await updates.action({ op: "install", version: "0.3.1" });
+  await Bun.sleep(10);
+  expect(swaps).toHaveLength(2);
+  expect(appQuits).toBe(1);
+});
+
 test("a pending app.asar installs when Couch quits, without starting it again", async () => {
+  using _shell = replaced(process.env, "ELECTRON_RUN_AS_NODE", "0");
   appRelease({});
   const updates = start();
   available = "0.3.1";
@@ -318,6 +368,11 @@ test("a pending app.asar installs when Couch quits, without starting it again", 
   expect(swaps).toEqual([
     [process.execPath, String(process.pid), temporary, ""],
   ]);
+  expect(swapOptions).toMatchObject({
+    env: { ELECTRON_RUN_AS_NODE: "1" },
+    detached: true,
+    stdio: "ignore",
+  });
 });
 
 test.each([
@@ -375,7 +430,7 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
   const relaunch = join(temporary, "relaunch.sh");
   writeFileSync(
     relaunch,
-    `#!/bin/sh\necho "node=$ELECTRON_RUN_AS_NODE" > "${started}"\n`,
+    `#!/bin/sh\necho "node=\${ELECTRON_RUN_AS_NODE-gone}" > "${started}"\n`,
     {
       mode: 0o755,
     }
@@ -413,7 +468,7 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
   if (!posix) return;
   const said = () => (existsSync(started) ? readFileSync(started, "utf8") : "");
   while (!said()) await Bun.sleep(20);
-  expect(said().trim()).toBe("node=");
+  expect(said().trim()).toBe("node=gone");
 }, 120_000);
 
 const windows = async (

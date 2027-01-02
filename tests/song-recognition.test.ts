@@ -114,6 +114,20 @@ test("provider bodies are bounded and private errors are kept out of responses",
   for (const request of [
     () => Promise.resolve(new Response("private provider response")),
     () => Promise.reject(new Error("private network address")),
+    () => Promise.resolve(new Response("private", { status: 500 })),
+    () => Promise.resolve(Response.json({ track: { title: ["private"] } })),
+    () =>
+      Promise.resolve(
+        Response.json({ matches: [{ id: "1" }], track: { title: ["private"] } })
+      ),
+    () =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start: (controller) => controller.error(new Error("private")),
+          })
+        )
+      ),
   ]) {
     try {
       await recognizeSong(sample, signal(), request);

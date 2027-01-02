@@ -16,6 +16,7 @@ import {
   useSearchGroups,
   whoMayLead,
 } from "../src/client/sections/find/search-groups";
+import { shapeOf } from "../src/client/sections/find/search-hits";
 import {
   collectionLabel,
   useSearchAction,
@@ -26,6 +27,7 @@ import {
   providerNames,
   type ProviderItem,
   isProviderId,
+  type ProviderId,
 } from "../src/shared/providers";
 import {
   radioMatches,
@@ -667,6 +669,30 @@ const leadOf = (query: string, without?: string[]) => {
   const lead = leadingHit(recordedHits(query, without), query);
   return lead && `${lead.title}, ${lead.source}`;
 };
+
+const shapes = (provider: ProviderId, url: string) =>
+  (["channel", "collection", "media"] as const).map((kind) =>
+    shapeOf(
+      standIn<SearchHit>({
+        source: providerNames[provider],
+        collection: collectionLabel(
+          standIn<ProviderItem>({ provider, kind, url })
+        ),
+      })
+    )
+  );
+test("a channel found online has a square picture, a Twitch category a poster and a video its own", () => {
+  expect(shapes("twitch", "https://www.twitch.tv/nprmusic")).toEqual([
+    "square",
+    "poster",
+    "video",
+  ]);
+  expect(shapes("youtube", "https://www.youtube.com/@nprmusic")).toEqual([
+    "square",
+    "video",
+    "video",
+  ]);
+});
 
 test("what leads is what people mean, on what the sources really answered", () => {
   expect(
