@@ -3,6 +3,7 @@ import { loadOpusDecoder } from "./live-opus";
 
 const scope = self;
 let feed: LiveFeed | undefined;
+// oxlint-disable-next-line unicorn/prefer-add-event-listener -- A worker has one listener, and this file is all there is in it.
 scope.onmessage = ({ data }: MessageEvent<ToFeed>) => {
   if (data.type === "start")
     feed = new LiveFeed(

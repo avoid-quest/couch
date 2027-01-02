@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- it runs for every packet that comes, and a check in place of each `!` would cost time there */
 export const sampleRate = 44_100;
 export const bytesPerSample = 4;
 const payloadType = 96;
@@ -98,6 +99,7 @@ export function createAudioIngress(
   };
   const sender = (timestamp: number, offset: number) => {
     const current = Math.round(((now() + offset) * sampleRate) / 1000),
+      // oxlint-disable-next-line unicorn/prefer-math-trunc -- wraps at 32 bits, as the timestamps of RTP do
       time = current + ((timestamp - current) | 0);
     return {
       time,
@@ -106,6 +108,7 @@ export function createAudioIngress(
     };
   };
 
+  // oxlint-disable-next-line complexity -- its steps belong together, and their order is the point
   const place = (packet: RtpPacket) => {
     const samples = packet.payload.length / bytesPerSample;
     const pipeline = packet.ssrc !== ssrc || packet.timed !== stamped,
@@ -134,6 +137,7 @@ export function createAudioIngress(
       senderEnd = undefined;
       strayedAt = undefined;
       unwrapped = packet.timestamp;
+      // oxlint-disable-next-line unicorn/prefer-math-trunc -- wraps at 32 bits, as the timestamps of RTP do
     } else unwrapped += (packet.timestamp - last) | 0;
     if (timed) unwrapped = time!.time;
     last = packet.timestamp;

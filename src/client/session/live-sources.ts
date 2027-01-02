@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- It runs for all the sound that plays, and a check in place of each `!` would cost time there. */
 import type { LiveChunk } from "@avoid.quest/media/sync";
 
 import { createLiveHider, type Place } from "./live-hider";
@@ -124,6 +125,7 @@ export function createLiveSources(
         hider.push(chunk, at);
         if (!keeps)
           for (const { buffer } of chunk.channels)
+            // oxlint-disable-next-line typescript/consistent-type-assertions -- This sound is never in shared memory, which the type leaves open.
             (buffer as ArrayBuffer).transfer?.(0);
       }
       plan(from, known - earliest < enough / 3 ? 0 : furthest, true);

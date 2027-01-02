@@ -194,6 +194,7 @@ export function createLiveAudio(
         if (!uploadId) void state.stop();
       };
       const wait = (requestId: number) =>
+        // oxlint-disable-next-line promise/avoid-new -- An error while it is set up has to refuse it as well.
         new Promise<AudioCaptureFormat | undefined>((resolve, reject) => {
           const timer = setTimeout(() => {
             waiting.delete(requestId);

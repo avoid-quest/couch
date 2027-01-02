@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- It runs for all the sound that plays, and a check in place of each `!` would cost time there. */
 import { createLiveTimeline } from "@avoid.quest/media/sync";
 
 import type { WorkletMessage } from "./live-feed";
@@ -30,6 +31,7 @@ registerProcessor(
     private feed: MessagePort | undefined;
     constructor() {
       super();
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Set like this, the port starts by itself.
       this.port.onmessage = ({
         data,
       }: MessageEvent<{
@@ -43,6 +45,7 @@ registerProcessor(
         this.timeline = timeline;
         this.feed = data.port;
         this.ring = data.ring && liveRingReader(data.ring, timeline);
+        // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Set like this, the port starts by itself.
         this.feed.onmessage = ({
           data: message,
         }: MessageEvent<WorkletMessage>) => {

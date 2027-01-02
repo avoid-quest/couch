@@ -306,7 +306,9 @@ export async function prepareNativeCapture(
           });
           let best = { rttUs: Infinity, offsetUs: 0 };
           for (let i = 0; i < 5; i++) {
+            // oxlint-disable-next-line no-await-in-loop -- Each reading of the clock follows the one before it, so that none is held up by another.
             const clientUs = await clock();
+            // oxlint-disable-next-line no-await-in-loop -- Each reading of the clock follows the one before it, so that none is held up by another.
             const serverUs = await new Promise<number>((resolve, reject) => {
               const finish = (error?: Error, value?: number) => {
                 clearTimeout(timer);
@@ -340,6 +342,7 @@ export async function prepareNativeCapture(
               connection.once("close", disconnected);
               connection.send(JSON.stringify({ type: "clock", clientUs }));
             });
+            // oxlint-disable-next-line no-await-in-loop -- Each reading of the clock follows the one before it, so that none is held up by another.
             const now = await clock(),
               rttUs = now - clientUs;
             if (rttUs < 0)

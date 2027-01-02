@@ -245,6 +245,7 @@ function startCore() {
     child,
     token,
     stopping: false,
+    // oxlint-disable-next-line promise/avoid-new -- It comes later, and something else waits for it.
     ready: new Promise<Ready>((done, reject) => {
       child.on("message", (message: CoreMessage) => {
         if (message.type === "ready") {
@@ -341,6 +342,7 @@ async function stopCore() {
   const current = core;
   if (!current) return;
   current.stopping = true;
+  // oxlint-disable-next-line promise/avoid-new -- It comes later, and something else waits for it.
   const exited = new Promise((done) => current.child.once("exit", done));
   current.child.postMessage({ type: "shutdown" } satisfies AppMessage);
   await Promise.race([exited, sleep(10_000)]);
@@ -419,6 +421,7 @@ const spki = (certificate: X509Certificate) =>
 function served(origin: string) {
   const { hostname, port: servedPort } = new URL(origin);
   const host = hostname.replace(/^\[|\]$/gu, "");
+  // oxlint-disable-next-line promise/avoid-new -- An error while it is set up has to refuse it as well.
   return new Promise<string>((done, reject) => {
     const socket = connectTls(
       {
@@ -487,8 +490,10 @@ async function load(newConnection = false) {
   let address = choice.address!;
   for (;;) {
     try {
+      // oxlint-disable-next-line no-await-in-loop -- The next try follows only when this one failed.
       return void (await loadCouch(
         window,
+        // oxlint-disable-next-line no-await-in-loop -- The next try follows only when this one failed.
         (address = await trust(address, false)),
         newConnection
       ));
@@ -505,11 +510,14 @@ async function load(newConnection = false) {
       );
       const reachable = new AbortController();
       let answered = false;
+      // oxlint-disable-next-line no-loop-func -- `answered` belongs to this try alone.
       void (async () => {
         while (!answered) {
+          // oxlint-disable-next-line no-await-in-loop -- It looks again only once some time has passed.
           await sleep(5_000);
           if (
             !answered &&
+            // oxlint-disable-next-line no-await-in-loop -- It looks again only once some time has passed.
             (await trust(address, false)
               .then((origin) =>
                 net.fetch(new URL("/api/connection", origin).href, {
@@ -525,6 +533,7 @@ async function load(newConnection = false) {
         }
       })();
       show();
+      // oxlint-disable-next-line no-await-in-loop -- The next try follows what the person chooses.
       const { response } = await dialog.showMessageBox(window, {
         type: "warning",
         message: `Can't reach ${new URL(address).host}`,
@@ -1152,6 +1161,7 @@ else {
         updates: () => updates.state(),
         checkForUpdates: () => void updates.check(),
         restartToUpdate: () =>
+          // oxlint-disable-next-line promise/no-nesting -- It goes on by itself, and nothing waits for it.
           void updates
             .action({ op: "install", version: updates.state().available }, 250)
             .catch(() => act("updates")),

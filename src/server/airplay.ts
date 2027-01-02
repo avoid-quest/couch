@@ -330,6 +330,7 @@ export function createAirPlay(options: {
         XDG_CACHE_HOME: join(directory, "cache"),
       },
     }));
+    // oxlint-disable-next-line promise/avoid-new -- it comes later, and something else waits for it
     exited = new Promise((resolve) => {
       spawned.once("close", () => resolve());
       spawned.once("error", () => resolve());

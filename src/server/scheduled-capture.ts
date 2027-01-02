@@ -322,6 +322,7 @@ export function createScheduledCapture(
     }
   };
   return {
+    // oxlint-disable-next-line complexity -- its steps belong together, and their order is the point
     write(packet: CaptureAudioPacket) {
       if (closed || error) return false;
       try {

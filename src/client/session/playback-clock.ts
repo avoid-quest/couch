@@ -45,6 +45,7 @@ function nextBoundary(
 export function usePlaybackClock(smooth = false) {
   const clock = useContext(PlaybackClockContext);
   const gate = useContext(SessionGateContext);
+  // oxlint-disable-next-line react/hook-use-state -- It only ticks, and nobody sets it to anything.
   const [count, tick] = useState(0);
   const chapters = gate?.state?.player.chapters;
   const current = gate?.state?.queue.find(
@@ -52,6 +53,7 @@ export function usePlaybackClock(smooth = false) {
   );
   const duration = clock.duration || current?.duration || 0;
   const hasGate = !!gate;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer follows the clock while something plays.
   useEffect(() => {
     if (!clock.rate) return;
     if (smooth) {
@@ -74,6 +76,7 @@ export function usePlaybackClock(smooth = false) {
     );
     const timer = setTimeout(() => tick((n) => n + 1), delay);
     return () => clearTimeout(timer);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each tick sets the timer for the next one.
   }, [clock, smooth, hasGate, duration, chapters, count]);
   return {
     playbackId: clock.playbackId,

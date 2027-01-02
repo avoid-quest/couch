@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- It runs for all the sound that plays, and a check in place of each `!` would cost time there. */
 import type { LiveTimeline } from "@avoid.quest/media/sync";
 
 import type { WorkletMessage } from "./live-feed";
@@ -55,6 +56,7 @@ export function liveRingWriter({ state, heads, samples }: LiveRing) {
       length = sound[0]?.length ?? 0,
       count = state[written]!;
     if (!length) return true;
+    // oxlint-disable-next-line unicorn/prefer-math-trunc -- It wraps at 32 bits, as the numbers in the shared memory do.
     if (((count - Atomics.load(state, taken)) | 0) + blocksOf(length) > blocks)
       return false;
     heads.set([epoch, frame, stampUs, length, message.offset], headOf(count));
@@ -80,6 +82,7 @@ export function onLiveRing({ state }: LiveRing, take: () => void) {
         reportError(error);
       }
       const now = Atomics.load(state, told);
+      // oxlint-disable-next-line no-await-in-loop -- It takes what is there, and then waits for more.
       await Atomics.waitAsync(state, told, now, now === count ? Infinity : 1)
         .value;
     }
@@ -146,6 +149,7 @@ export function liveRingReader(
       const head = headOf(count),
         length = heads[head + 3]!;
       if (heads[head] === reader.epoch) push(count, length, frame);
+      // oxlint-disable-next-line unicorn/prefer-math-trunc -- It wraps at 32 bits, as the numbers in the shared memory do.
       count = (count + blocksOf(length)) | 0;
     }
     Atomics.store(state, taken, count);

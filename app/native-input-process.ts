@@ -109,6 +109,7 @@ export function readNativeInput(
         );
     },
     command(action: LiveAudioAction): Promise<AudioCaptureFormat | undefined> {
+      // oxlint-disable-next-line complexity -- Its steps belong together, and their order is the point.
       const next = serial.then(async () => {
         if (stopped || signal.aborted)
           throw new Error("Audio capture was canceled.");

@@ -44,6 +44,7 @@ export function decodeCapturePacket(
     throw new Error("Invalid PCM upload frame.");
   const packet: CaptureAudioPacket = {
     generation,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- validateCapturePacket below refuses any other number
     channels: data.readUInt8(4) as 1 | 2,
     sampleRate: data.readUInt32LE(8),
     sequence: data.readUInt32LE(12),

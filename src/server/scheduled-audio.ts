@@ -1913,6 +1913,7 @@ export function createScheduledAudio(options: {
       return Promise.all(
         [...children].map(
           (child) =>
+            // oxlint-disable-next-line promise/avoid-new -- it comes later, and something else waits for it
             new Promise<void>((resolve) => child.once("close", () => resolve()))
         )
       ).then(() => {});

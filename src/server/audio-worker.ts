@@ -63,6 +63,7 @@ const port: Pick<MessagePort, "close" | "on"> & {
 const pending = new Map<number, (value: unknown) => void>();
 let requestId = 0;
 const request = (type: Asked["type"], data: Record<string, unknown> = {}) =>
+  // oxlint-disable-next-line promise/avoid-new -- an error while it is set up has to refuse it as well
   new Promise<unknown>((resolve) => {
     const id = ++requestId;
     pending.set(id, resolve);

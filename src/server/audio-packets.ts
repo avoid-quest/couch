@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- it runs for every packet that comes, and a check in place of each `!` would cost time there */
 export const ownMemory = (packet: Buffer) =>
   Buffer.from(new Uint8Array(packet).buffer);
 
