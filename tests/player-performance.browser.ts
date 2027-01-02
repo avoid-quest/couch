@@ -288,6 +288,15 @@ export async function runPlayerPerformance({
   }
 }
 
+const valueAt = (values: number[], p: number) =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length * p)] ?? 0;
+const spreadOf = (values: number[]) => ({
+  frames: values.length,
+  median: valueAt(values, 0.5),
+  p95: valueAt(values, 0.95),
+  max: Math.max(0, ...values),
+  over60HzFloor: values.filter((value) => value > 1000 / 60 + 1).length,
+});
 export async function prepareSeekPerformance(audioUrl?: string) {
   let phase = "setup",
     surface = "bar",
@@ -443,21 +452,12 @@ export async function prepareSeekPerformance(audioUrl?: string) {
         document.removeEventListener(name, capture);
       document.removeEventListener("pointermove", onMove);
       Element.prototype.getBoundingClientRect = originalRect;
-      const valueAt = (values: number[], p: number) =>
-        values.toSorted((a, b) => a - b)[Math.floor(values.length * p)] ?? 0;
-      const stats = (values: number[]) => ({
-        frames: values.length,
-        median: valueAt(values, 0.5),
-        p95: valueAt(values, 0.95),
-        max: Math.max(0, ...values),
-        over60HzFloor: values.filter((value) => value > 1000 / 60 + 1).length,
-      });
-      const all = stats(frames.map((painted) => painted.gap));
+      const all = spreadOf(frames.map((painted) => painted.gap));
       const phases = Object.fromEntries(
         [...new Set(frames.map((painted) => painted.phase))].map((name) => [
           name,
           {
-            ...stats(
+            ...spreadOf(
               frames
                 .filter((painted) => painted.phase === name)
                 .map((painted) => painted.gap)

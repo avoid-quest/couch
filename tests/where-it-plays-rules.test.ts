@@ -146,6 +146,20 @@ const live = (outputs: Output[], source: LiveSource) =>
     film: { liveSourceId: "s" },
     liveSources: [source],
   });
+const shownStatus = (shownAs: PlaybackSummary["status"]) =>
+  row(
+    session({
+      others: [
+        other({
+          id: "x",
+          title: "Song",
+          status: shownAs,
+          outputs: [both("tv")],
+        }),
+      ],
+    }),
+    "tv"
+  ).status;
 describe("Picture and Sound", () => {
   test("a station's Sound brings a lent screen along, so a video played next shows there", () => {
     const state = session({
@@ -295,22 +309,8 @@ describe("Picture and Sound", () => {
   });
 
   test("a device that waits paused elsewhere isn't playing", () => {
-    const status = (shownAs: PlaybackSummary["status"]) =>
-      row(
-        session({
-          others: [
-            other({
-              id: "x",
-              title: "Song",
-              status: shownAs,
-              outputs: [both("tv")],
-            }),
-          ],
-        }),
-        "tv"
-      ).status;
-    expect(status("playing")).toBe("Playing Song");
-    expect(status("paused")).toBe("Paused");
+    expect(shownStatus("playing")).toBe("Playing Song");
+    expect(shownStatus("paused")).toBe("Paused");
   });
 
   test("a held publisher's private output counts as its place in that playback", () => {
@@ -871,15 +871,15 @@ test("Bass and Treble say where they do nothing: in a Live, a share straight fro
   expect(noTone(session({ outputs: [], playbacks: [] }), "tv")).toBeUndefined();
 });
 
-test("a browser that can't mix keeps the compressor off only while one device plays alone", () => {
-  const state = (delivery: PlaybackSummary["delivery"]) => {
-    const now = session({ outputs: [both("tv")] });
-    return {
-      ...now,
-      player: { ...now.player, cantMix: true },
-      playbacks: [{ ...present(present(now.playbacks)[0]), delivery }],
-    };
+const withoutMix = (delivery: PlaybackSummary["delivery"]) => {
+  const now = session({ outputs: [both("tv")] });
+  return {
+    ...now,
+    player: { ...now.player, cantMix: true },
+    playbacks: [{ ...present(present(now.playbacks)[0]), delivery }],
   };
-  expect(cantMix(state("direct"))).toBe(true);
-  expect(cantMix(state("scheduled"))).toBe(false);
+};
+test("a browser that can't mix keeps the compressor off only while one device plays alone", () => {
+  expect(cantMix(withoutMix("direct"))).toBe(true);
+  expect(cantMix(withoutMix("scheduled"))).toBe(false);
 });

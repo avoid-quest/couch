@@ -23,22 +23,24 @@ test("a cover without sizes, or with another picture's, keeps its one address", 
   expect(coverAt(present(nts[0]).url, nts, 200)).toBe(present(nts[3]).url);
 });
 
+const itemWith = (images: SourceItem["images"]): SourceItem => ({
+  type: "media",
+  kind: "episode",
+  id: "bonobo",
+  source: "radio",
+  title: "Bonobo",
+  url: "https://www.nts.live/shows/bonobo/episodes/bonobo-24th-december-2026",
+  images,
+});
 test("an item and its place in history carry their cover's sizes, when there are several", () => {
-  const item = (images: SourceItem["images"]): SourceItem => ({
-    type: "media",
-    kind: "episode",
-    id: "bonobo",
-    source: "radio",
-    title: "Bonobo",
-    url: "https://www.nts.live/shows/bonobo/episodes/bonobo-24th-december-2026",
-    images,
-  });
-  expect(sourceMetadata(item(nts))).toMatchObject({
+  expect(sourceMetadata(itemWith(nts))).toMatchObject({
     thumbnail: present(nts[0]).url,
     images: nts,
   });
-  expect(sourceMetadata(item(nts.slice(0, 1)))).not.toHaveProperty("images");
-  const several = sourceItem("archives", item(nts));
+  expect(sourceMetadata(itemWith(nts.slice(0, 1)))).not.toHaveProperty(
+    "images"
+  );
+  const several = sourceItem("archives", itemWith(nts));
   expect(several).toMatchObject({
     thumbnail: present(nts[0]).url,
     images: nts,
@@ -49,7 +51,7 @@ test("an item and its place in history carry their cover's sizes, when there are
   });
   const one = sourceItem(
     "archives",
-    item([{ url: "https://pictures.example/one.jpg" }])
+    itemWith([{ url: "https://pictures.example/one.jpg" }])
   );
   expect(one.thumbnail).toBe("https://pictures.example/one.jpg");
   expect(one).not.toHaveProperty("images");

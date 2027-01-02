@@ -91,17 +91,17 @@ void test("a series has one place in Continue, where it was left last", async ()
   }
 });
 
+const ofRaiPlay = (name: string, url: string): QueueEntry => ({
+  ...film(name),
+  collection: { title: "Any", url: `https://www.raiplay.it${url}` },
+});
 void test("films from one RaiPlay collection each have their place, episodes of one programme share one", async () => {
   const { start, play, close } = house();
-  const of = (name: string, url: string): QueueEntry => ({
-    ...film(name),
-    collection: { title: "Any", url: `https://www.raiplay.it${url}` },
-  });
   try {
-    play(of("One", "/collezioni/films"), 700);
-    play(of("Two", "/collezioni/films"), 700);
-    play(of("Monday", "/programmi/daily/ContentSet-1.json"), 700);
-    play(of("Tuesday", "/programmi/daily"), 700);
+    play(ofRaiPlay("One", "/collezioni/films"), 700);
+    play(ofRaiPlay("Two", "/collezioni/films"), 700);
+    play(ofRaiPlay("Monday", "/programmi/daily/ContentSet-1.json"), 700);
+    play(ofRaiPlay("Tuesday", "/programmi/daily"), 700);
     assert.deepEqual(await start()(), ["Tuesday", "Two", "One"]);
   } finally {
     close();

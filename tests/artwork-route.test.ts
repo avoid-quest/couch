@@ -173,43 +173,45 @@ const cutShort = () =>
       headers: { "content-type": "image/webp" },
     }
   );
+const shownPicture = () =>
+  new Response("picture", { headers: { "content-type": "Image/WebP" } });
+const readSaved = async (
+  saved: string,
+  answers: Record<string, () => Response>
+) => {
+  const asked: string[] = [];
+  const { status } = await artworkResponse(
+    ask(saved),
+    paired,
+    (address) =>
+      currentPicture(address, () =>
+        Promise.resolve("https://streamingunity.now")
+      ),
+    ((address: string) =>
+      Promise.try(() => {
+        asked.push(address);
+        return (answers[address] ?? page)();
+      })) as typeof fetch,
+    createArtworkCache()
+  );
+  return [status, ...asked];
+};
 test("a saved picture is read from its address, or else from where it is by now", async () => {
   const video = "https://i.ytimg.com/vi/P60oN47lTrc/hq720";
   const old = "https://cdn.streamingcommunityz.old/images/a.webp";
   const moved = "https://cdn.streamingunity.now/images/a.webp";
-  const shownPicture = () =>
-    new Response("picture", { headers: { "content-type": "Image/WebP" } });
-  const read = async (
-    saved: string,
-    answers: Record<string, () => Response>
-  ) => {
-    const asked: string[] = [];
-    const { status } = await artworkResponse(
-      ask(saved),
-      paired,
-      (address) =>
-        currentPicture(address, () =>
-          Promise.resolve("https://streamingunity.now")
-        ),
-      ((address: string) =>
-        Promise.try(() => {
-          asked.push(address);
-          return (answers[address] ?? page)();
-        })) as typeof fetch,
-      createArtworkCache()
-    );
-    return [status, ...asked];
-  };
-  expect(await read(old, { [old]: shownPicture })).toEqual([200, old]);
-  expect(await read(old, { [moved]: shownPicture })).toEqual([200, old, moved]);
-  expect(await read(old, { [old]: cutShort, [moved]: shownPicture })).toEqual([
+  expect(await readSaved(old, { [old]: shownPicture })).toEqual([200, old]);
+  expect(await readSaved(old, { [moved]: shownPicture })).toEqual([
     200,
     old,
     moved,
   ]);
-  expect(await read(moved, {})).toEqual([502, moved]);
+  expect(
+    await readSaved(old, { [old]: cutShort, [moved]: shownPicture })
+  ).toEqual([200, old, moved]);
+  expect(await readSaved(moved, {})).toEqual([502, moved]);
   const trial = `${video}_custom_2.jpg?sqp=x&rs=y`;
-  expect(await read(trial, { [`${video}.jpg`]: shownPicture })).toEqual([
+  expect(await readSaved(trial, { [`${video}.jpg`]: shownPicture })).toEqual([
     200,
     trial,
     `${video}.jpg`,

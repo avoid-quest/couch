@@ -422,34 +422,34 @@ async function latestOf(
   return items;
 }
 
-test("a StreamingCommunity series' news are in its latest season, the last episode first, the same after its site moved", async () => {
-  const read = (origin: string) => {
-    const url = `${origin}/it/titles/42-show`;
-    const series = {
-      ...channel("show"),
-      provider: "streamingcommunity" as const,
-      url,
-    };
-    const season = (number: number): ProviderItem => ({
-      ...series,
-      id: `season-${number}`,
-      kind: "collection",
-      title: `Season ${number}`,
-      url: `${url}/season-${number}`,
-    });
-    const episodes = [1, 2].map((number) => ({
-      ...undated(`S02E0${number}`),
-      url: `${origin}/it/watch/42?e=20${number}`,
-      id: `${origin} ${number}`,
-    }));
-    return latestOf(series, {
-      [url]: [season(1), season(2)],
-      [season(2).url]: episodes,
-    });
+const readShow = (origin: string) => {
+  const url = `${origin}/it/titles/42-show`;
+  const series = {
+    ...channel("show"),
+    provider: "streamingcommunity" as const,
+    url,
   };
-  const before = await read("https://streamingcommunityz.rip");
+  const season = (number: number): ProviderItem => ({
+    ...series,
+    id: `season-${number}`,
+    kind: "collection",
+    title: `Season ${number}`,
+    url: `${url}/season-${number}`,
+  });
+  const episodes = [1, 2].map((number) => ({
+    ...undated(`S02E0${number}`),
+    url: `${origin}/it/watch/42?e=20${number}`,
+    id: `${origin} ${number}`,
+  }));
+  return latestOf(series, {
+    [url]: [season(1), season(2)],
+    [season(2).url]: episodes,
+  });
+};
+test("a StreamingCommunity series' news are in its latest season, the last episode first, the same after its site moved", async () => {
+  const before = await readShow("https://streamingcommunityz.rip");
   expect(before.map(({ title }) => title)).toEqual(["S02E02", "S02E01"]);
-  const after = await read("https://streamingcommunity.example");
+  const after = await readShow("https://streamingcommunity.example");
   expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
 });
 

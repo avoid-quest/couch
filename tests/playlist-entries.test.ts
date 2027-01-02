@@ -99,18 +99,22 @@ test("what plays starts a list or joins one, once, and what a device shares join
   }
 });
 
+const soundCloudSong = (id: string) => ({
+  id,
+  title: id,
+  source: `web:https://soundcloud.com/a/${id}`,
+});
 test("an evening is saved whole, named by the day it began, and can be named afterwards", async () => {
-  const song = (id: string) => ({
-    id,
-    title: id,
-    source: `web:https://soundcloud.com/a/${id}`,
-  });
-  const evening = [song("played"), song("playing"), song("waiting")];
+  const evening = [
+    soundCloudSong("played"),
+    soundCloudSong("playing"),
+    soundCloudSong("waiting"),
+  ];
   const playlists = createPlaylists({
     databasePath: ":memory:",
     onChange: () => {},
     queue: () => evening,
-    upNext: () => [song("waiting")],
+    upNext: () => [soundCloudSong("waiting")],
     loadQueue: () => {},
   });
   const send = async (path: string, body: unknown) => {
@@ -133,11 +137,11 @@ test("an evening is saved whole, named by the day it began, and can be named aft
   ]);
   const again = await send("", {});
   expect(again.id, "a second press").toBe(playlist.id);
-  evening.push(song("later"));
+  evening.push(soundCloudSong("later"));
   setSystemTime(new Date(2027, 0, 1, 4, 30));
   const night = await send("", {});
   expect(night.name).toBe("31 December 2");
-  evening.push(song("tomorrow"));
+  evening.push(soundCloudSong("tomorrow"));
   setSystemTime(new Date(2027, 0, 1, 12));
   const day = await send("", {});
   expect(day.name).toBe("1 January");

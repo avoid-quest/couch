@@ -350,12 +350,12 @@ void test("a slow station holds up nobody: the others' shows come first, and its
   }
 });
 
+const inHours = (offset: number) =>
+  `${new Date(Date.now() + offset * 3_600_000).toISOString().slice(0, 19)}Z`;
 void test("a station whose service got slow and broken keeps its coming shows, and is not asked in a loop", async () => {
   let reads = 0,
     looks = 0,
     broken = false;
-  const hour = (offset: number) =>
-    `${new Date(Date.now() + offset * 3_600_000).toISOString().slice(0, 19)}Z`;
   const ends = `${new Date(Date.now() + 1_500).toISOString().slice(0, 19)}Z`;
   const radio = createRadio({
     databasePath: ":memory:",
@@ -374,13 +374,13 @@ void test("a station whose service got slow and broken keeps its coming shows, a
             channel_name: "1",
             now: {
               broadcast_title: "Now",
-              start_timestamp: hour(-1),
+              start_timestamp: inHours(-1),
               end_timestamp: ends,
             },
             next: {
               broadcast_title: "Later",
-              start_timestamp: hour(1),
-              end_timestamp: hour(2),
+              start_timestamp: inHours(1),
+              end_timestamp: inHours(2),
             },
           },
         ],

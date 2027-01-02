@@ -313,15 +313,13 @@ test("a stream that stalls in its first tenth of a second makes no click as what
     }
 });
 
+const lateByStalls = (index: number) =>
+  Math.max(
+    0.3,
+    ...[600, 800].map((from) => (index < from ? 0 : 300 - (index - from) * 5))
+  );
 test("a second long stall within two seconds isn't waited for either", () => {
-  const lateMs = (index: number) =>
-      Math.max(
-        0.3,
-        ...[600, 800].map((from) =>
-          index < from ? 0 : 300 - (index - from) * 5
-        )
-      ),
-    { delayAt } = play(arrivals(1400, lateMs));
+  const { delayAt } = play(arrivals(1400, lateByStalls));
   for (const second of [4.5, 5, 6])
     expect(delayAt(second) - delayAt(2.9)).toBeWithin(-1, 10);
 });
@@ -367,17 +365,17 @@ test("bursts that aren't regular are waited for too", () => {
   }
 });
 
+const lateInWaves = (index: number) =>
+  index < 600
+    ? 250 - (((index + 1) * 5) % 250) + 0.3
+    : Math.max(
+        0.3,
+        ...[1400, 1600].map((from) =>
+          index < from ? 0 : 200 - (index - from) * 5
+        )
+      );
 test("once such air is calm again a stall isn't waited for", () => {
-  const lateMs = (index: number) =>
-      index < 600
-        ? 250 - (((index + 1) * 5) % 250) + 0.3
-        : Math.max(
-            0.3,
-            ...[1400, 1600].map((from) =>
-              index < from ? 0 : 200 - (index - from) * 5
-            )
-          ),
-    { delayAt } = play(arrivals(2200, lateMs));
+  const { delayAt } = play(arrivals(2200, lateInWaves));
   for (const second of [8.6, 9, 10])
     expect(delayAt(second) - delayAt(6.9)).toBeWithin(-2, 10);
 });
@@ -420,10 +418,10 @@ test("what Core left out is silence, after what's in hand, and what follows play
   }
 });
 
+const lateNowAndThen = (index: number) =>
+  index === 1500 ? 300 : index % 97 === 0 ? 28 : index % 41 === 0 ? 12 : 0.3;
 test("nothing clicks as it goes back, speeds up, leaves sound out, falls silent and comes back", () => {
-  const lateMs = (index: number) =>
-    index === 1500 ? 300 : index % 97 === 0 ? 28 : index % 41 === 0 ? 12 : 0.3;
-  const { sound, right, stats } = play(arrivals(3000, lateMs));
+  const { sound, right, stats } = play(arrivals(3000, lateNowAndThen));
   expect(stats.lost).toBe(1);
   expect(bend(sound)).toBeLessThan(2 * notesBend);
   expect(
@@ -697,10 +695,10 @@ test("a hit isn't heard again where a long stall dies away", () => {
     }
 });
 
+const highNote = (frame: number) =>
+  0.3 * Math.sin((2 * Math.PI * 3000 * frame) / 48_000);
 test("where nothing fits, it goes back without a click: the sound it leaves fades into the one it repeats", () => {
   const hider = createLiveHider(),
-    high = (frame: number) =>
-      0.3 * Math.sin((2 * Math.PI * 3000 * frame) / 48_000),
     stall = 200 * chunkFrames,
     sound = new Float32Array(stall + 20 * ms);
   for (let now = 0; now < sound.length; now += ms) {
@@ -710,7 +708,7 @@ test("where nothing fits, it goes back without a click: the sound it leaves fade
       if (now === stall)
         for (const [side, channel] of chunk.channels.entries())
           channel.set(
-            channel.map((_, i) => (side ? -0.5 : 1) * high(frame + i))
+            channel.map((_, i) => (side ? -0.5 : 1) * highNote(frame + i))
           );
       hider.push(chunk, now);
     }
@@ -718,7 +716,7 @@ test("where nothing fits, it goes back without a click: the sound it leaves fade
   }
   const from = stall + 10 * ms;
   expect(bend(sound, from)).toBeLessThan(
-    1.1 * bend(Array.from({ length: 480 }, (_, i) => high(i)))
+    1.1 * bend(Array.from({ length: 480 }, (_, i) => highNote(i)))
   );
 });
 
@@ -1013,10 +1011,10 @@ test("a page with enough in hand plays a chunk that waited in time, though it's 
   expect(Math.max(...delays) - Math.min(...delays)).toBeLessThan(1);
 });
 
+const lateAfterStall = (index: number) =>
+  Math.max(0.3, index < 800 ? 0 : 6000 - (index + 1) * 5);
 test("a page hides a stall as long as a worklet does, falls silent once, and rests until chunks come", () => {
-  const lateMs = (index: number) =>
-      Math.max(0.3, index < 800 ? 0 : 6000 - (index + 1) * 5),
-    { sound, wakes } = playSources(arrivals(1600, lateMs), () => 0),
+  const { sound, wakes } = playSources(arrivals(1600, lateAfterStall), () => 0),
     [silence, ...others] = silences(sound);
   expect(silence).toBeWithin(1900 - fadeMs, 1965 - fadeMs);
   expect(others).toEqual([]);
@@ -1124,13 +1122,13 @@ test("a page that's seen again hides that it's held up for 130 ms just after, an
   }
 });
 
+const laterMs = (seenAgain: number) => {
+  const { sound } = held({ 410: 130, 440: 130, 480: 290 }, seenAgain);
+  return delayOf(sound, 3.6 * 48_000) - delayOf(sound, 1.9 * 48_000);
+};
 test("what holds a page up again and again as it's seen again isn't waited for", () => {
-  const later = (seenAgain: number) => {
-    const { sound } = held({ 410: 130, 440: 130, 480: 290 }, seenAgain);
-    return delayOf(sound, 3.6 * 48_000) - delayOf(sound, 1.9 * 48_000);
-  };
-  expect(later(-1)).toBeGreaterThan(50);
-  expect(later(400)).toBeLessThan(20);
+  expect(laterMs(-1)).toBeGreaterThan(50);
+  expect(laterMs(400)).toBeLessThan(20);
 });
 
 test("chunks that keep coming in bursts as the page is seen again are waited for after three", () => {
@@ -1166,13 +1164,13 @@ test("a page held up for longer than it had planned plays nothing its buffers he
   }
 });
 
+const isLateEvery600 = (index: number) => index % 600 === 599;
 test("a page that works for longer than it had leaves no gap and no click where the new sound begins", () => {
-  const isLate = (index: number) => index % 600 === 599;
   for (const plansMs of [6, 20]) {
     const { sound, layers, late } = playSources(
-      arrivals(2000, (index) => (isLate(index) ? 18 : 0.3)),
+      arrivals(2000, (index) => (isLateEvery600(index) ? 18 : 0.3)),
       () => 0,
-      (index) => (isLate(index) ? [0, 0, plansMs] : [])
+      (index) => (isLateEvery600(index) ? [0, 0, plansMs] : [])
     );
     expect(late).toBe(0);
     expect(layers.every((count) => count === 1)).toBe(true);
@@ -1180,16 +1178,16 @@ test("a page that works for longer than it had leaves no gap and no click where 
   }
 });
 
+const isLateEvery100 = (index: number) => index % 100 === 99;
 test("a page that's slow to make a source leaves no hole between the last sound and the new one", () => {
-  const isLate = (index: number) => index % 100 === 99;
   for (const makesMs of [4, 6]) {
     const { sound, layers, late } = playSources(
-      arrivals(2000, (index) => (isLate(index) ? 18 : 0.3)),
+      arrivals(2000, (index) => (isLateEvery100(index) ? 18 : 0.3)),
       () => 0,
       undefined,
       -1,
       undefined,
-      (index) => (isLate(index) ? makesMs : 0)
+      (index) => (isLateEvery100(index) ? makesMs : 0)
     );
     expect(late).toBe(0);
     expect(layers.every((count) => count === 1)).toBe(true);
@@ -1215,17 +1213,17 @@ test("a page that holds the sound's graph right after it has planned leaves no h
     }
 });
 
+const beBrowser = (value: string) =>
+  Object.defineProperty(navigator, "userAgent", {
+    configurable: true,
+    value,
+  });
 test("Firefox plays the same from the page, though it takes what a buffer holds as it's set", async () => {
-  const { userAgent } = navigator,
-    be = (value: string) =>
-      Object.defineProperty(navigator, "userAgent", {
-        configurable: true,
-        value,
-      });
-  be("Firefox/146.0");
+  const { userAgent } = navigator;
+  beBrowser("Firefox/146.0");
   const path = `${import.meta.dir}/../src/client/session/live-sources?firefox`,
     { createLiveSources: firefox } = await import(path).finally(() =>
-      be(userAgent)
+      beBrowser(userAgent)
     ),
     chunks = arrivals(800, (index) => (index % 97 === 0 ? 28 : 0.3)),
     soundOf = (player?: typeof createLiveSources) =>

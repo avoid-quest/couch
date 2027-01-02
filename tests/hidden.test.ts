@@ -123,14 +123,14 @@ test("a removed device can't read or change what's hidden", async () => {
   }
 });
 
+const ruleOf = (kind: HiddenRule["kind"], value: string): HiddenRule => ({
+  id: value,
+  kind,
+  value,
+  label: value,
+  createdAt: 0,
+});
 test("an item rule hides that item; a word hides any title, subtitle, creator or collection mentioning it", () => {
-  const rule = (kind: HiddenRule["kind"], value: string): HiddenRule => ({
-    id: value,
-    kind,
-    value,
-    label: value,
-    createdAt: 0,
-  });
   const item = {
     provider: "raiplay",
     url: "https://www.raiplay.it/programmi/viva",
@@ -144,10 +144,10 @@ test("an item rule hides that item; a word hides any title, subtitle, creator or
     },
   };
   expect(matchesHidden([], item)).toBe(false);
-  expect(matchesHidden([rule("item", hiddenItemKey(item))], item)).toBe(true);
-  expect(matchesHidden([rule("word", "fiorello")], item)).toBe(true);
-  expect(matchesHidden([rule("word", "rai 2")], item)).toBe(true);
-  expect(matchesHidden([rule("word", "sanremo")], item)).toBe(false);
+  expect(matchesHidden([ruleOf("item", hiddenItemKey(item))], item)).toBe(true);
+  expect(matchesHidden([ruleOf("word", "fiorello")], item)).toBe(true);
+  expect(matchesHidden([ruleOf("word", "rai 2")], item)).toBe(true);
+  expect(matchesHidden([ruleOf("word", "sanremo")], item)).toBe(false);
 });
 
 test("a word rule matches the same on a device in any locale", async () => {

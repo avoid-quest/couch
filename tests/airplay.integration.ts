@@ -1545,6 +1545,44 @@ const alacFrame = Buffer.from(
   "IAAQAAACwAACDQoBYf6SAN//jAAkDwgBAAAAAAAAAA/4Baf+AWj/gFo+o+iBhAAAAAgccOgKMAAgpgAMAII4ygQtxYFmFqpK/D7PVMTpFotGcYZ5vWkKCdA7h0SVzrKqzMIZKmXn291aWSkZKTTVaGnHHXC6tzLXvXiAz9S0EtlE+U92lpK7wFSKIaSrJHMmIirhxopVdRl0jPTJV7+byer3eCtlRgpUCoQmdrAripmRhDPixuxkaDPj5Pc0WrsSsoU5x9DI0Gl1zc5qwpxTQU2po+kqms7RSKIDiVaRTQrvCGhk97bUhTR/wFf4",
   "base64"
 );
+const portsIn = (plist: Buffer) => {
+  const size = present(plist.at(-26)),
+    ref = present(plist.at(-25)),
+    table = Number(plist.readBigUInt64BE(plist.length - 8));
+  const int = (at: number, bytes: number) => plist.readUIntBE(at, bytes);
+  const object = (id: number): unknown => {
+    let at = int(table + id * size, size);
+    const marker = present(plist[at++]),
+      kind = marker >> 4;
+    let count = marker & 15;
+    if (count === 15 && kind !== 1) {
+      const bytes = 1 << (present(plist[at++]) & 15);
+      count = int(at, bytes);
+      at += bytes;
+    }
+    if (kind === 1) return int(at, 1 << count);
+    if (kind === 5) return plist.subarray(at, at + count).toString();
+    if (kind === 10)
+      return Array.from({ length: count }, (_, index) =>
+        object(int(at + index * ref, ref))
+      );
+    if (kind === 13)
+      return Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          object(int(at + index * ref, ref)),
+          object(int(at + (count + index) * ref, ref)),
+        ])
+      );
+    throw new Error(`unexpected binary plist object ${kind}`);
+  };
+  return present(
+    (
+      object(Number(plist.readBigUInt64BE(plist.length - 16))) as {
+        streams: { dataPort: number; controlPort: number }[];
+      }
+    ).streams[0]
+  );
+};
 void test(
   "the real UxPlay sets up sound only for a sender that answers with the code",
   { skip: !linux || !realUxPlay, timeout: 60_000 },
@@ -1632,44 +1670,6 @@ void test(
         uri = "rtsp://127.0.0.1/1";
       return `Digest username="AirPlay", realm="raop", nonce="${nonce}", uri="${uri}", response="${md5(`${md5(`AirPlay:raop:${password}`)}:${nonce}:${md5(`SETUP:${uri}`)}`)}"`;
     };
-    const ports = (plist: Buffer) => {
-      const size = present(plist.at(-26)),
-        ref = present(plist.at(-25)),
-        table = Number(plist.readBigUInt64BE(plist.length - 8));
-      const int = (at: number, bytes: number) => plist.readUIntBE(at, bytes);
-      const object = (id: number): unknown => {
-        let at = int(table + id * size, size);
-        const marker = present(plist[at++]),
-          kind = marker >> 4;
-        let count = marker & 15;
-        if (count === 15 && kind !== 1) {
-          const bytes = 1 << (present(plist[at++]) & 15);
-          count = int(at, bytes);
-          at += bytes;
-        }
-        if (kind === 1) return int(at, 1 << count);
-        if (kind === 5) return plist.subarray(at, at + count).toString();
-        if (kind === 10)
-          return Array.from({ length: count }, (_, index) =>
-            object(int(at + index * ref, ref))
-          );
-        if (kind === 13)
-          return Object.fromEntries(
-            Array.from({ length: count }, (_, index) => [
-              object(int(at + index * ref, ref)),
-              object(int(at + (count + index) * ref, ref)),
-            ])
-          );
-        throw new Error(`unexpected binary plist object ${kind}`);
-      };
-      return present(
-        (
-          object(Number(plist.readBigUInt64BE(plist.length - 16))) as {
-            streams: { dataPort: number; controlPort: number }[];
-          }
-        ).streams[0]
-      );
-    };
     const sync = async (stream: { controlPort: number }) => {
       const udp = createSocket("udp4");
       const isReady = Promise.withResolvers<void>();
@@ -1752,7 +1752,7 @@ void test(
     );
     const audio = await known.setup(setupAudio);
     assert.equal(audio.status, 200);
-    const stream = ports(audio.body);
+    const stream = portsIn(audio.body);
     await sync(stream);
     const elsewhere = Object.values(networkInterfaces())
       .flat()

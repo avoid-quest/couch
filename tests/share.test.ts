@@ -190,6 +190,19 @@ describe("who's watching", () => {
 });
 
 const on = (deviceId: string) => ({ deviceId, picture: true, sound: true });
+const sharedTo = (
+  id: string,
+  outputs: PlaybackSummary["outputs"],
+  extra = {}
+): PlaybackSummary => ({
+  id,
+  status: "playing",
+  mode: "direct",
+  plays: "screen",
+  liveSourceId: "s",
+  outputs,
+  ...extra,
+});
 describe("the devices of a running share", () => {
   const source: LiveSource = {
     id: "s",
@@ -199,20 +212,10 @@ describe("the devices of a running share", () => {
     audio: true,
     video: true,
   };
-  const shared = (
-    id: string,
-    outputs: PlaybackSummary["outputs"],
-    extra = {}
-  ): PlaybackSummary => ({
-    id,
-    status: "playing",
-    mode: "direct",
-    plays: "screen",
-    liveSourceId: "s",
-    outputs,
-    ...extra,
-  });
-  const film = { ...shared("film", [on("kitchen")]), liveSourceId: undefined };
+  const film = {
+    ...sharedTo("film", [on("kitchen")]),
+    liveSourceId: undefined,
+  };
   const house = (playbacks: PlaybackSummary[], devices: DeviceSummary[] = []) =>
     ({
       devices: [
@@ -242,7 +245,7 @@ describe("the devices of a running share", () => {
   };
 
   test("are those of its own playback, whatever the window looks at, without the one that shares", () => {
-    expect(switches(house([shared("share", [on("tv")])]))).toEqual([
+    expect(switches(house([sharedTo("share", [on("tv")])]))).toEqual([
       ["tv", true],
       ["kitchen", false],
       ["phone", false],
@@ -254,8 +257,8 @@ describe("the devices of a running share", () => {
 
   test("are on in every playback that plays it, and leave the one they are in", () => {
     const state = house([
-      shared("one", [on("tv")]),
-      shared("two", [on("phone")]),
+      sharedTo("one", [on("tv")]),
+      sharedTo("two", [on("phone")]),
     ]);
     expect(Object.fromEntries(switches(state))).toEqual({
       tv: true,
@@ -276,13 +279,13 @@ describe("the devices of a running share", () => {
 
   test("play on once one is back after the last one left, since Core paused it", () => {
     expect(
-      press(house([shared("share", [], { status: "paused" })]), "tv").at(-1)
+      press(house([sharedTo("share", [], { status: "paused" })]), "tv").at(-1)
     ).toEqual({
       type: "pause",
       playbackId: "share",
       paused: false,
     });
-    const paused = house([shared("share", [on("tv")], { status: "paused" })]);
+    const paused = house([sharedTo("share", [on("tv")], { status: "paused" })]);
     expect(press(paused, "phone").map((action) => action.type)).toEqual([
       "output",
     ]);
@@ -293,14 +296,14 @@ describe("the devices of a running share", () => {
     const unmute: Action = { type: "mute", deviceId: "tv", muted: false };
     expect(press(house([], [muted]), "tv")).toContainEqual(unmute);
     expect(
-      press(house([shared("share", [on("phone")])], [muted]), "tv")
+      press(house([sharedTo("share", [on("phone")])], [muted]), "tv")
     ).toContainEqual(unmute);
   });
 
   test("can't join one that somebody plays privately", () => {
     const closed = device("tv", { sharing: { audio: false, video: false } });
     const { rows } = shareRows(
-      house([shared("share", [on("tv")], { private: true })], [closed]),
+      house([sharedTo("share", [on("tv")], { private: true })], [closed]),
       source,
       "here"
     );
@@ -314,6 +317,18 @@ describe("the devices of a running share", () => {
   });
 });
 
+const sharedScreen = (
+  id: string,
+  extra: Partial<PlaybackSummary>
+): PlaybackSummary => ({
+  id,
+  status: "playing",
+  mode: "direct",
+  plays: "screen",
+  liveSourceId: "s",
+  outputs: [],
+  ...extra,
+});
 test("a private viewer locks only its own switch, also after the last other one left", () => {
   const source: LiveSource = {
     id: "s",
@@ -323,18 +338,6 @@ test("a private viewer locks only its own switch, also after the last other one 
     audio: true,
     video: true,
   };
-  const shared = (
-    id: string,
-    extra: Partial<PlaybackSummary>
-  ): PlaybackSummary => ({
-    id,
-    status: "playing",
-    mode: "direct",
-    plays: "screen",
-    liveSourceId: "s",
-    outputs: [],
-    ...extra,
-  });
   const state = {
     devices: [
       device("here"),
@@ -344,11 +347,11 @@ test("a private viewer locks only its own switch, also after the last other one 
     queue: [],
     liveSources: [source],
     playbacks: [
-      shared("closed", {
+      sharedScreen("closed", {
         private: true,
         outputs: [{ deviceId: "phone", picture: true, sound: true }],
       }),
-      shared("left", { status: "paused" }),
+      sharedScreen("left", { status: "paused" }),
     ],
   } as unknown as ClientSessionState;
   const { rows, playbacks } = shareRows(state, source, "here");

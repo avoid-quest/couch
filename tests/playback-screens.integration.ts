@@ -27,6 +27,10 @@ import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const kinds = (tracks: MediaTrack[] | undefined) =>
   tracks?.map((track) => track.kind).toSorted() ?? [];
+const loadsIn = (messages: WholeMessage[]) =>
+  messages.filter(
+    (message) => message.type === "player" && message.command.type === "load"
+  ).length;
 void test(
   "a screen still loading doesn't take the picture out of a Synced Playback",
   { timeout: 20_000 },
@@ -104,11 +108,6 @@ void test(
         },
       };
     };
-    const loads = (messages: WholeMessage[]) =>
-      messages.filter(
-        (message) =>
-          message.type === "player" && message.command.type === "load"
-      ).length;
     try {
       const tv = await connect(tvId),
         laptop = await connect(laptopId);
@@ -124,7 +123,7 @@ void test(
           deviceId: tvId,
         })
       );
-      await until(() => loads(tv.messages) === 1);
+      await until(() => loadsIn(tv.messages) === 1);
       const playbackId = present(tv.state.player.playbackId);
       const picture: MediaTrack[] = [
         {
@@ -153,7 +152,7 @@ void test(
           picture: true,
         })
       );
-      await until(() => loads(laptop.messages) === 1);
+      await until(() => loadsIn(laptop.messages) === 1);
       tv.report({ playbackId, status: "paused", tracks: picture });
       await until(() => kinds(tv.state.player.tracks).includes("video"));
       laptop.report({ playbackId, status: "loading", tracks: [] });

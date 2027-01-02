@@ -96,40 +96,40 @@ test("a Live is there to join whoever else listens, and to come back to once thi
   expect(found([], own("microphone"))).toEqual(["gig"]);
 });
 
-test("a group has one name, in the bar as on Play: this device's, else where Play goes, else the picture's", () => {
-  const playsNow = (
-    outputs: Output[],
-    playsOn = "here",
-    off: string[] = []
-  ) => {
-    const state = {
-      devices: ["kitchen", "tv", "here"].map((id) => ({
-        id,
-        name: `The ${id}`,
-        online: !off.includes(id),
-      })),
-      playsOn: { deviceId: playsOn },
-      playbacks: [{ id: "film", mode: "relaxed", status: "playing", outputs }],
-    } as ClientSessionState;
-    const name = (ids: string[]) => placeName(state, ids, "here", "this phone");
-    return {
-      bar: name(placeOf(state, { outputs }, "here")),
-      play: name(playPlace(state, "here")),
-    };
+const playsNowOn = (
+  outputs: Output[],
+  playsOn = "here",
+  off: string[] = []
+) => {
+  const state = {
+    devices: ["kitchen", "tv", "here"].map((id) => ({
+      id,
+      name: `The ${id}`,
+      online: !off.includes(id),
+    })),
+    playsOn: { deviceId: playsOn },
+    playbacks: [{ id: "film", mode: "relaxed", status: "playing", outputs }],
+  } as ClientSessionState;
+  const name = (ids: string[]) => placeName(state, ids, "here", "this phone");
+  return {
+    bar: name(placeOf(state, { outputs }, "here")),
+    play: name(playPlace(state, "here")),
   };
+};
+test("a group has one name, in the bar as on Play: this device's, else where Play goes, else the picture's", () => {
   const group = [output("kitchen"), output("tv", true)];
-  expect(playsNow(group).bar).toBe("The tv + 1");
-  expect(playsNow(group, "kitchen")).toEqual({
+  expect(playsNowOn(group).bar).toBe("The tv + 1");
+  expect(playsNowOn(group, "kitchen")).toEqual({
     bar: "The kitchen + 1",
     play: "The kitchen + 1",
   });
-  expect(playsNow([...group, output("here")], "tv")).toEqual({
+  expect(playsNowOn([...group, output("here")], "tv")).toEqual({
     bar: "this phone + 2",
     play: "this phone + 2",
   });
-  expect(playsNow(group, "tv", ["kitchen"])).toEqual({
+  expect(playsNowOn(group, "tv", ["kitchen"])).toEqual({
     bar: "The tv",
     play: "The tv",
   });
-  expect(playsNow(group, "here", ["kitchen", "tv"]).bar).toBe("The tv + 1");
+  expect(playsNowOn(group, "here", ["kitchen", "tv"]).bar).toBe("The tv + 1");
 });

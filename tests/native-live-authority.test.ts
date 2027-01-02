@@ -29,6 +29,7 @@ const format = {
   channels: 2,
   native: { requestedFrames: 120, reportedFrames: 256 },
 };
+const granted = () => Promise.resolve();
 function harness() {
   const owner = Object.assign(new EventEmitter(), {
     mainFrame: { url: "http://localhost:4100/", detached: false },
@@ -36,7 +37,7 @@ function harness() {
     send: () => {},
   });
   const calls = { consumed: 0, spawned: 0, stopped: 0, commands: 0 };
-  let grant = () => Promise.resolve();
+  let grant = granted;
   let signal: AbortSignal | undefined;
   const module = { exports: {} as typeof import("../app/live-audio") };
   runInNewContext(code, {
@@ -130,7 +131,7 @@ test("native preparation requires microphone authority and consumes it before sp
   await expect(h.live.action(selection)).rejects.toThrow("Microphone denied");
   expect(h.calls.spawned).toBe(0);
   expect(h.calls.consumed).toBe(0);
-  h.grant(() => Promise.resolve());
+  h.grant(granted);
   expect(await h.live.action(selection)).toEqual(format);
   expect(h.calls.consumed).toBe(1);
   expect(h.calls.spawned).toBe(1);

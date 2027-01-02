@@ -10,7 +10,7 @@ import { playbackCapabilities } from "../src/client/components/PlaybackTransport
 import { resultRefused } from "./hub-authority.fixture";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { present, listening } from "./values.fixture";
+import { present, listening, nothing } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
 const isListening = (client: { messages: WholeMessage[] }) => {
@@ -292,7 +292,7 @@ void test(
 
 const heldFilm = async () => {
   let answer = Promise.resolve(),
-    open = () => {},
+    open = nothing,
     asked = 0;
   const server = createServer((_request, response) => {
     asked++;

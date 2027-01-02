@@ -9,6 +9,11 @@ import type { WebMediaSource } from "../src/server/web-media";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
 import { present, statusOf } from "./values.fixture";
 
+const webEntry = (id: string) => ({
+  id,
+  title: id,
+  source: `web:https://media.example/${id}.mp4`,
+});
 void test("only explicit starts request a new picture presentation", async () => {
   const store = openStore(":memory:");
   let state: SessionState | undefined;
@@ -26,21 +31,16 @@ void test("only explicit starts request a new picture presentation", async () =>
     }
   );
   const actor = { deviceId: "phone", name: "Phone" };
-  const entry = (id: string) => ({
-    id,
-    title: id,
-    source: `web:https://media.example/${id}.mp4`,
-  });
   try {
     void session.command(
-      { type: "enqueue", entry: entry("one"), playNow: true },
+      { type: "enqueue", entry: webEntry("one"), playNow: true },
       undefined,
       actor
     );
     const first = now().presentationId;
     assert.ok(first);
     void session.command(
-      { type: "enqueue", entry: entry("two"), playNow: false },
+      { type: "enqueue", entry: webEntry("two"), playNow: false },
       undefined,
       actor
     );
@@ -63,7 +63,7 @@ void test("only explicit starts request a new picture presentation", async () =>
       "explicit replay opens its picture again"
     );
     void session.command(
-      { type: "enqueue", entry: entry("three"), playNow: false },
+      { type: "enqueue", entry: webEntry("three"), playNow: false },
       undefined,
       actor
     );
@@ -611,15 +611,10 @@ void test("starting an async source from idle skips stop, while replacing active
       },
     }
   );
-  const entry = (id: string) => ({
-    id,
-    title: id,
-    source: `web:https://media.example/${id}.mp4`,
-  });
   try {
     void session.command({
       type: "enqueue",
-      entry: entry("one"),
+      entry: webEntry("one"),
       playNow: true,
     });
     assert.deepEqual(
@@ -643,7 +638,7 @@ void test("starting an async source from idle skips stop, while replacing active
     commands.length = 0;
     void session.command({
       type: "enqueue",
-      entry: entry("two"),
+      entry: webEntry("two"),
       playNow: true,
     });
     assert.deepEqual(
@@ -665,7 +660,7 @@ void test("starting an async source from idle skips stop, while replacing active
     commands.length = 0;
     void session.command({
       type: "enqueue",
-      entry: entry("three"),
+      entry: webEntry("three"),
       playNow: true,
     });
     assert.deepEqual(

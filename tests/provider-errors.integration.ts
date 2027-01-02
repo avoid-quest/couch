@@ -120,6 +120,11 @@ for (const declared of [false, true])
     assert.equal(cancelled, true);
   });
 
+const webEntry = (id: string) => ({
+  id,
+  title: id,
+  source: `web:https://media.example/${id}`,
+});
 for (const lasting of [true, false])
   void test(`a source that ${lasting ? "can't play here is marked lasting" : "failed otherwise can be tried again"}, until the next item`, async () => {
     const store = openStore(":memory:");
@@ -150,21 +155,16 @@ for (const lasting of [true, false])
       assert.equal(session.state.player.status, status);
     };
     try {
-      const entry = (id: string) => ({
-        id,
-        title: id,
-        source: `web:https://media.example/${id}`,
-      });
       void session.command({
         type: "enqueue",
-        entry: entry("one"),
+        entry: webEntry("one"),
         playNow: true,
       });
       await settled("error");
       assert.equal(!!session.state.player.lasting, lasting);
       void session.command({
         type: "enqueue",
-        entry: entry("two"),
+        entry: webEntry("two"),
         playNow: true,
       });
       await settled("loading");

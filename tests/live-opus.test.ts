@@ -56,11 +56,11 @@ async function encode(
   });
 }
 
+const noteAt = (frame: number) =>
+  0.5 * Math.sin((2 * Math.PI * 440 * frame) / 48_000);
 test("Live's Opus packets come out as the sound that went in, each at once and on its own side", async () => {
-  const note = (frame: number) =>
-      0.5 * Math.sin((2 * Math.PI * 440 * frame) / 48_000),
-    packets = await encode(100, (frame, channel) =>
-      channel ? 0 : note(frame)
+  const packets = await encode(100, (frame, channel) =>
+      channel ? 0 : noteAt(frame)
     ),
     decoder = await loadOpusDecoder(),
     sides = [new Float32Array(100 * frames), new Float32Array(100 * frames)];
@@ -74,7 +74,7 @@ test("Live's Opus packets come out as the sound that went in, each at once and o
   for (let frame = 4800; frame < 100 * frames; frame++)
     off = Math.max(
       off,
-      Math.abs(present(present(sides[0])[frame]) - note(frame - behind))
+      Math.abs(present(present(sides[0])[frame]) - noteAt(frame - behind))
     );
   expect(off).toBeLessThan(0.02);
   expect(Math.max(...present(sides[1]).subarray(4800))).toBeLessThan(0.02);

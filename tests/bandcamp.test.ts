@@ -340,6 +340,30 @@ const collected = (
   item_art_id: 3_758_392_852,
   ...(tracks === undefined ? {} : { num_streamable_tracks: tracks }),
 });
+const fanAlbumPage = (albumUrl: string, count = 2) => {
+  const slug = present(albumUrl.split("/").at(-1));
+  return tralbumHtml({
+    ogUrl: albumUrl,
+    jsonLd: {
+      name: `${slug} & co`,
+      byArtist: { name: "label" },
+      image: ARTWORK,
+    },
+    tralbum: {
+      id: 500,
+      artist: "label",
+      url: albumUrl,
+      trackinfo: Array.from({ length: count }, (_, index) => ({
+        id: 5_000 + index,
+        track_num: index + 1,
+        title: `${slug} ${index + 1}`,
+        title_link: `/track/${slug}-song-${index + 1}`,
+        duration: 120,
+        file: { "mp3-128": STREAM },
+      })),
+    },
+  });
+};
 test("Bandcamp fan pages browse in one GET, page with POST API, and Play all expands albums concurrently", async () => {
   const blob = {
     fan_data: { fan_id: 957_304, name: "Bimbo in Lacrime", username: "fan" },
@@ -360,30 +384,6 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     },
   };
   const calls: { url: string; method: string; body?: string }[] = [];
-  const albumPage = (albumUrl: string, count = 2) => {
-    const slug = present(albumUrl.split("/").at(-1));
-    return tralbumHtml({
-      ogUrl: albumUrl,
-      jsonLd: {
-        name: `${slug} & co`,
-        byArtist: { name: "label" },
-        image: ARTWORK,
-      },
-      tralbum: {
-        id: 500,
-        artist: "label",
-        url: albumUrl,
-        trackinfo: Array.from({ length: count }, (_, index) => ({
-          id: 5_000 + index,
-          track_num: index + 1,
-          title: `${slug} ${index + 1}`,
-          title_link: `/track/${slug}-song-${index + 1}`,
-          duration: 120,
-          file: { "mp3-128": STREAM },
-        })),
-      },
-    });
-  };
 
   catalogueTransport.fetch = (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.try(() => {
@@ -414,7 +414,7 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
       if (url === "https://label.bandcamp.com/album/removed")
         return new Response("Not found", { status: 404 });
       if (url.startsWith("https://label.bandcamp.com/album/"))
-        return new Response(albumPage(url));
+        return new Response(fanAlbumPage(url));
       return new Response("Not found", { status: 404 });
     });
 

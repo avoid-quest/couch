@@ -15,6 +15,7 @@ import {
   nativeInputChannelOptions,
   nativeInputChannelPreference,
 } from "../src/shared/audio-settings";
+import { nothing } from "./values.fixture";
 
 test("a native input's blocks fill Live's 5 ms Opus frame exactly, also where 128 was saved before", () => {
   expect(240 % nativeInputBufferFrames(defaultNativeInputBuffer)).toBe(0);
@@ -161,7 +162,7 @@ test("an input that can't do the chosen rate says so, where the browser gives no
   );
   let refused = new DOMException("", "OverconstrainedError");
   let ask!: (command: object) => void;
-  let answer: (value: { error?: string }) => void = () => {};
+  let answer: (value: { error?: string }) => void = nothing;
   globals.window = {
     couchAudioCapture: {
       onCommand: (listener: typeof ask) => void (ask = listener),

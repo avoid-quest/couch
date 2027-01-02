@@ -274,6 +274,22 @@ void test(
   }
 );
 
+const createBuffer = (channels: number, length: number, sampleRate: number) => {
+  const data = Array.from({ length: channels }, () => new Float32Array(length));
+  return {
+    numberOfChannels: channels,
+    length,
+    sampleRate,
+    duration: length / sampleRate,
+    getChannelData: (channel: number) => data[channel],
+  };
+};
+const createBufferSource = () => ({
+  playbackRate: {},
+  connect() {},
+  start() {},
+  stop() {},
+});
 function playedBySdk(chunks: { at: number; frames: number }[]) {
   const scheduler = new AudioScheduler({
     stateManager: {
@@ -289,29 +305,6 @@ function playedBySdk(chunks: { at: number; frames: number }[]) {
         us - present(chunks[0]).at + (performance.now() + 100) * 1000,
     },
   } as never);
-  const createBuffer = (
-    channels: number,
-    length: number,
-    sampleRate: number
-  ) => {
-    const data = Array.from(
-      { length: channels },
-      () => new Float32Array(length)
-    );
-    return {
-      numberOfChannels: channels,
-      length,
-      sampleRate,
-      duration: length / sampleRate,
-      getChannelData: (channel: number) => data[channel],
-    };
-  };
-  const createBufferSource = () => ({
-    playbackRate: {},
-    connect() {},
-    start() {},
-    stop() {},
-  });
   Object.assign(scheduler, {
     audioContext: {
       state: "running",
@@ -820,6 +813,24 @@ void test(
   }
 );
 
+const pcmListener = (id: string, heard: number[]) => {
+  const client = new SendspinClient(id, id, [Roles.PLAYER], {
+    playerSupport: {
+      supported_formats: [
+        {
+          codec: AudioCodec.PCM,
+          sample_rate: 48000,
+          channels: 2,
+          bit_depth: 16,
+        },
+      ],
+      buffer_capacity: 1 << 20,
+      supported_commands: [],
+    },
+  });
+  client.addAudioChunkListener((timestamp) => heard.push(timestamp));
+  return client;
+};
 void test(
   "a stalled Live listener resumes at playable audio",
   { timeout: 20_000 },
@@ -843,26 +854,8 @@ void test(
     });
     await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const player = (id: string, heard: number[]) => {
-      const client = new SendspinClient(id, id, [Roles.PLAYER], {
-        playerSupport: {
-          supported_formats: [
-            {
-              codec: AudioCodec.PCM,
-              sample_rate: 48000,
-              channels: 2,
-              bit_depth: 16,
-            },
-          ],
-          buffer_capacity: 1 << 20,
-          supported_commands: [],
-        },
-      });
-      client.addAudioChunkListener((timestamp) => heard.push(timestamp));
-      return client;
-    };
-    const healthy = player("healthy", frames),
-      stalled = player("stalled", stalledFrames);
+    const healthy = pcmListener("healthy", frames),
+      stalled = pcmListener("stalled", stalledFrames);
     await healthy.connect(url);
     await stalled.connect(url);
     await healthy.sendPlayerState({
@@ -1485,6 +1478,21 @@ void test(
   }
 );
 
+const listenerWith = (id: string, capacity: number) =>
+  new SendspinClient(id, id, [Roles.PLAYER], {
+    playerSupport: {
+      supported_formats: [
+        {
+          codec: AudioCodec.PCM,
+          sample_rate: 48000,
+          channels: 2,
+          bit_depth: 16,
+        },
+      ],
+      buffer_capacity: capacity,
+      supported_commands: [],
+    },
+  });
 void test(
   "a speaker Core holds back or doesn't hear from for most of 5 s reports stalled",
   { timeout: 30_000 },
@@ -1504,25 +1512,10 @@ void test(
     await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const frames: number[] = [];
-    const player = (id: string, capacity: number) =>
-      new SendspinClient(id, id, [Roles.PLAYER], {
-        playerSupport: {
-          supported_formats: [
-            {
-              codec: AudioCodec.PCM,
-              sample_rate: 48000,
-              channels: 2,
-              bit_depth: 16,
-            },
-          ],
-          buffer_capacity: capacity,
-          supported_commands: [],
-        },
-      });
-    const healthy = player("healthy", 1 << 20),
-      full = player("full", 512),
-      frozen = player("frozen", 1 << 20),
-      muted = player("muted", 1 << 20);
+    const healthy = listenerWith("healthy", 1 << 20),
+      full = listenerWith("full", 512),
+      frozen = listenerWith("frozen", 1 << 20),
+      muted = listenerWith("muted", 1 << 20);
     healthy.addAudioChunkListener((timestamp) => frames.push(timestamp));
     for (const client of [healthy, full, frozen, muted]) {
       await client.connect(url);

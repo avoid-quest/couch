@@ -12,6 +12,8 @@ import { present, standIn } from "./values.fixture";
 
 await loadDeviceId();
 
+const saidBy = (name: string) =>
+  shown("slider", name)?.getAttribute("aria-valuetext");
 async function open(
   extra: Partial<DeviceSummary>,
   {
@@ -55,14 +57,12 @@ async function open(
     />
   );
   const page = await draw(part({}));
-  const said = (name: string) =>
-    shown("slider", name)?.getAttribute("aria-valuetext");
   return {
     page,
     sent,
-    said,
+    said: saidBy,
     becomes: (name: string, value: string) =>
-      until(() => said(name) === value, `${name} at ${value}`),
+      until(() => saidBy(name) === value, `${name} at ${value}`),
     answer: (ok: boolean) => present(answers.shift()).resolve(ok),
     has: (changes: Partial<DeviceSummary>) =>
       page.change({ part: part(changes) }),

@@ -38,13 +38,13 @@ const picture = (isBar: (x: number, y: number) => boolean) =>
       ? [0, 0, 0, 255]
       : [120, 110, 60, 255]
   ).flat();
+const shapeOf = (isBar: (x: number, y: number) => boolean) =>
+  shapeWithin(16 / 9, cropOf(picture(isBar), 64));
 test("a film between black bars has the shape of its picture, and a dark one keeps its own", () => {
-  const shape = (isBar: (x: number, y: number) => boolean) =>
-    shapeWithin(16 / 9, cropOf(picture(isBar), 64));
-  expect(shape((x) => x < 8 || x > 55)).toBeCloseTo(4 / 3, 1);
-  expect(shape((_, y) => y < 8 || y > 55)).toBeCloseTo(2.4, 1);
-  expect(shape((x) => x < 8)).toBe(16 / 9);
-  expect(shape((x) => x < 24 || x > 40)).toBe(16 / 9);
+  expect(shapeOf((x) => x < 8 || x > 55)).toBeCloseTo(4 / 3, 1);
+  expect(shapeOf((_, y) => y < 8 || y > 55)).toBeCloseTo(2.4, 1);
+  expect(shapeOf((x) => x < 8)).toBe(16 / 9);
+  expect(shapeOf((x) => x < 24 || x > 40)).toBe(16 / 9);
 });
 
 test("a read that failed isn't kept as no light: the next showing reads the picture again", async () => {
