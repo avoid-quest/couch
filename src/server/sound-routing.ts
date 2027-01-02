@@ -364,9 +364,9 @@ export function createSoundRouting(options: Options) {
                 "Nothing is connected there. Choose others.",
                 503
               );
-            // oxlint-disable-next-line no-await-in-loop -- looks again until the sound plays there
+            // oxlint-disable-next-line no-await-in-loop -- looks again until the card's output is there
             await sleep(50);
-            // oxlint-disable-next-line no-await-in-loop -- looks again until the sound plays there
+            // oxlint-disable-next-line no-await-in-loop -- looks again until the card's output is there
             updated = await backend.inventory();
           }
           authorize();

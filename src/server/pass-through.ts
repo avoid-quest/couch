@@ -272,7 +272,7 @@ async function probe(
         if (
           response.ok &&
           url === relay.source &&
-          // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and other kinds of content would count
+          // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign belong to a word, and application/ogg would end elsewhere
           /^(?:audio\/|application\/ogg\b)/i.test(type)
         )
           relay.mimeType = type;

@@ -109,7 +109,7 @@ async function latest(name: Helper): Promise<Release> {
 }
 
 function run(path: string, args: string[]): Promise<string | null> {
-  // oxlint-disable-next-line promise/avoid-new -- an error while it is set up has to refuse it as well
+  // oxlint-disable-next-line promise/avoid-new -- execFile answers by a callback, and whatever goes wrong is null
   return new Promise((done) => {
     try {
       execFile(path, args, { timeout: 60_000 }, (failure, stdout) =>

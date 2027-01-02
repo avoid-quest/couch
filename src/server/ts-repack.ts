@@ -133,7 +133,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
       ).catch(() => "");
       if (playlist.includes("#EXTINF:")) {
         repack.listed = true;
-        // oxlint-disable-next-line no-await-in-loop -- looks again until the first part is there
+        // oxlint-disable-next-line no-await-in-loop -- asked once, as the loop ends here
         return `${await origin()}/${repack.token}/stream.m3u8`;
       }
       // oxlint-disable-next-line no-await-in-loop -- looks again until the first part is there
