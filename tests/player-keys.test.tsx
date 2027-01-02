@@ -117,7 +117,7 @@ const onTv = (
 async function open(state: ClientSessionState) {
   const sent: Action[] = [];
   const queueOpened = mock(nothing);
-  const web = network(() => undefined);
+  const web = network();
   const page = await draw(
     <PlaybackClockContext
       value={{

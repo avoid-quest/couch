@@ -1,6 +1,7 @@
 import "./dom.fixture";
 import { spyOn } from "bun:test";
 
+import type { PreviewStoryboard } from "@avoid.quest/sources";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -15,6 +16,7 @@ import { ShellContext } from "../src/client/sections/shell/shell-context";
 import { SessionGateContext } from "../src/client/session/gate-context";
 import { createQueries } from "../src/client/session/queries";
 import type { SessionGateValue } from "../src/client/session/session-context";
+import type { LiveAudioSettings } from "../src/shared/audio-settings";
 import type { ForLaterItem } from "../src/shared/for-later";
 import { defaultHomeRows, type HomeRow } from "../src/shared/home";
 import type {
@@ -54,6 +56,9 @@ type Core = {
   "GET /api/playlists": { playlists: SavedPlaylistSummary[]; places: Places };
   "POST /api/playlists": { playlist: SavedPlaylist };
   "POST /api/saved/remove": { removed: number };
+  "GET /api/playback-preview": PreviewStoryboard | undefined;
+  "GET /api/settings/live-audio": LiveAudioSettings;
+  "POST /api/settings/live-audio": LiveAudioSettings;
 };
 type Answers = { [Path in keyof Core]?: () => Core[Path] };
 const nothingSaved: Answers = {

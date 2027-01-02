@@ -65,7 +65,7 @@ async function open(
   part: (run: (action: Action) => Promise<boolean>) => ReactNode
 ) {
   const sent: Action[] = [];
-  const web = network(() => undefined);
+  const web = network({ "GET /api/playback-preview": () => undefined });
   const run = (action: Action) => Promise.resolve(sent.push(action) > 0);
   const page = await draw(
     <PlaybackClockContext

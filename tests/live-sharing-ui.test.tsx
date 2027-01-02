@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { LiveSettings } from "../src/client/sections/share/LiveInput";
 import { withoutRenaming } from "../src/client/sections/share/LiveMetadata";
 import type { LiveSharing } from "../src/client/session/live";
+import type { LiveAudioSettings } from "../src/shared/audio-settings";
 import { draw, find, network, press, until } from "./drawn.fixture";
 import { standIn } from "./values.fixture";
 
@@ -22,11 +23,14 @@ const sharing = standIn<LiveSharing>({
 });
 
 test("a settings save sends only its change, merged into the settings current when it is sent", async () => {
-  let kept = { codec: "auto", more: "before" };
-  using web = network(({ path, method }) => {
-    if (path !== "/api/settings/live-audio") return undefined;
-    if (method === "POST") kept = { codec: "pcm", more: "after" };
-    return kept;
+  const answered = { codec: "pcm", more: "after" } as const;
+  let kept: LiveAudioSettings & { more: string } = {
+    codec: "auto",
+    more: "before",
+  };
+  using web = network({
+    "GET /api/settings/live-audio": () => kept,
+    "POST /api/settings/live-audio": () => (kept = answered),
   });
   await using page = await draw(<LiveSettings sharing={sharing} />);
   const codec = await find("combobox", "Codec");
@@ -38,11 +42,8 @@ test("a settings save sends only its change, merged into the settings current wh
   await press(codec);
   await press(await find("option", "Opus"));
   await shows("PCM");
-  expect(web.sent()).toEqual([
-    [
-      "/api/settings/live-audio",
-      { settings: { codec: "opus", more: "meanwhile" } },
-    ],
+  expect(web.sent("POST /api/settings/live-audio")).toEqual([
+    { settings: { codec: "opus", more: "meanwhile" } },
   ]);
 });
 
