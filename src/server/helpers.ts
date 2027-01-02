@@ -59,7 +59,7 @@ async function github(
     }>;
   };
   const asset = release.assets
-    .filter((asset) => pick(asset.name))
+    .filter((candidate) => pick(candidate.name))
     .sort((a, b) => b.name.localeCompare(a.name, "en", { numeric: true }))[0];
   if (!asset?.digest?.startsWith("sha256:"))
     throw new Error(`${repo} has no verifiable build for this system`);
@@ -108,13 +108,13 @@ async function latest(name: Helper): Promise<Release> {
 }
 
 function run(path: string, args: string[]): Promise<string | null> {
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     try {
-      execFile(path, args, { timeout: 60_000 }, (error, stdout) =>
-        resolve(error ? null : stdout.trim().split("\n")[0]!)
+      execFile(path, args, { timeout: 60_000 }, (failure, stdout) =>
+        done(failure ? null : stdout.trim().split("\n")[0]!)
       );
     } catch {
-      resolve(null);
+      done(null);
     }
   });
 }
@@ -122,9 +122,9 @@ function run(path: string, args: string[]): Promise<string | null> {
 const version = (name: Helper, path: string) =>
   run(path, [name === "ffmpeg" ? "-version" : "--version"]);
 const tar = (file: string, directory: string) =>
-  new Promise<void>((resolve, reject) =>
-    execFile("tar", ["-xzf", file, "-C", directory], (error) =>
-      error ? reject(error) : resolve()
+  new Promise<void>((done, reject) =>
+    execFile("tar", ["-xzf", file, "-C", directory], (failure) =>
+      failure ? reject(failure) : done()
     )
   );
 
@@ -262,7 +262,7 @@ async function install(name: Helper, release: Release) {
   const path = await executable(partial, name);
   if (!path) throw new Error(`the ${name} download has no program`);
   await verify(name, path);
-  if ([...inUse.keys()].some((path) => path.startsWith(target + sep)))
+  if ([...inUse.keys()].some((busy) => busy.startsWith(target + sep)))
     throw new Error(
       `${name} ${release.version} is still in use. Try again when nothing plays.`
     );
@@ -288,8 +288,8 @@ async function select(name: Helper, choice: Choice, copies: Copy[] | null) {
   await updateStatus(root, (status) => {
     const copiesOf = (status.managed[name] ??= {});
     if (copies)
-      for (const version of Object.keys(copiesOf))
-        if (!kept.has(version)) delete copiesOf[version];
+      for (const old of Object.keys(copiesOf))
+        if (!kept.has(old)) delete copiesOf[old];
     const copy =
       choice.origin === "managed"
         ? (copiesOf[choice.version] ??= { sha256: null, installedAt: null })
@@ -365,10 +365,10 @@ async function check(name: Helper, update = false): Promise<Choice> {
       },
       copies
     );
-  } catch (error) {
+  } catch (reason) {
     const failure = {
       latest: current?.version,
-      error: (error as Error).message,
+      error: (reason as Error).message,
     };
     const fallback: Choice | null = copy
       ? { ...copy, origin: "managed", ...failure }
@@ -376,10 +376,10 @@ async function check(name: Helper, update = false): Promise<Choice> {
         ? { origin: "system", path: system, version: systemVersion, ...failure }
         : null;
     console.error(
-      `Couch helpers: couldn't download ${name}: ${(error as Error).message}${fallback ? `; using ${fallback.path}` : ""}`
+      `Couch helpers: couldn't download ${name}: ${(reason as Error).message}${fallback ? `; using ${fallback.path}` : ""}`
     );
     if (fallback) return select(name, fallback, copies);
-    if (update || (name === "mpv" && !assets?.[1])) throw error;
+    if (update || (name === "mpv" && !assets?.[1])) throw reason;
     throw new Error(
       `Couch couldn't download ${name}. Check the internet connection and try again.`
     );
@@ -388,21 +388,21 @@ async function check(name: Helper, update = false): Promise<Choice> {
 
 const chosen = new Map<Helper, Promise<string>>();
 
-function queueCheck(name: Helper, run: () => Promise<string>) {
+function queueCheck(name: Helper, look: () => Promise<string>) {
   const previous =
     chosen.get(name)?.then(
       (path) => path,
       () => ""
     ) ?? Promise.resolve("");
   const next = previous.then((before) =>
-    run().then((path) => {
+    look().then((path) => {
       if (path !== before) console.error(`Couch helpers: ${name} is ${path}`);
       return path;
     })
   );
-  next.catch((error: Error) => {
+  next.catch((reason: Error) => {
     if (chosen.get(name) === next) chosen.delete(name);
-    console.error(`Couch helpers: ${error.message}`);
+    console.error(`Couch helpers: ${reason.message}`);
   });
   chosen.set(name, next);
   return next;
@@ -486,8 +486,8 @@ export function startHelpers(directory: string) {
   setInterval(all, 24 * 60 * 60 * 1000).unref();
 }
 
-export async function useHelper(name: Helper) {
-  const use = (path: string) => {
+export async function takeHelper(name: Helper) {
+  const hold = (path: string) => {
     let released = false;
     inUse.set(path, (inUse.get(path) ?? 0) + 1);
     return {
@@ -501,7 +501,7 @@ export async function useHelper(name: Helper) {
       },
     };
   };
-  const selected = use(await (chosen.get(name) ?? checkHelper(name)));
+  const selected = hold(await (chosen.get(name) ?? checkHelper(name)));
   if (
     await access(selected.path, constants.X_OK).then(
       () => true,
@@ -510,11 +510,11 @@ export async function useHelper(name: Helper) {
   )
     return selected;
   selected.release();
-  return use(await checkHelper(name));
+  return hold(await checkHelper(name));
 }
 
 export async function helper(name: Helper): Promise<string> {
-  const { path, release } = await useHelper(name);
+  const { path, release } = await takeHelper(name);
   release();
   return path;
 }

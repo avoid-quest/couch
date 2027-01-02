@@ -40,10 +40,10 @@ async function startRelay(
         5000
       );
       let output = "";
-      const finish = (error?: Error, port?: number) => {
+      const finish = (error?: Error, found?: number) => {
         clearTimeout(timeout);
         if (error) reject(error);
-        else resolve(port!);
+        else resolve(found!);
       };
       child.once("error", () =>
         finish(
@@ -63,10 +63,10 @@ async function startRelay(
         }
         if (!output.includes("\n")) return;
         try {
-          const { port } = JSON.parse(output.split("\n")[0]!);
-          if (!Number.isInteger(port) || port < 1 || port > 65535)
+          const { port: told } = JSON.parse(output.split("\n")[0]!);
+          if (!Number.isInteger(told) || told < 1 || told > 65535)
             throw new Error();
-          finish(undefined, port);
+          finish(undefined, told);
         } catch {
           finish(new Error("The bundled relay returned an invalid response."));
         }

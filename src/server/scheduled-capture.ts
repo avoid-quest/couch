@@ -275,10 +275,10 @@ export function createScheduledCapture(
         if (child !== process) return;
         try {
           packets(data);
-        } catch (error) {
+        } catch (reason) {
           fail(
-            error instanceof Error
-              ? error.message
+            reason instanceof Error
+              ? reason.message
               : "The capture encoder sent a broken stream."
           );
         }

@@ -146,21 +146,7 @@
     "app/capture.ts",
     "app/live-audio.ts",
     "app/main.ts",
-    "app/native-capture.ts",
-    "src/server/fx.ts",
-    "src/server/helpers.ts",
-    "src/server/hub.ts",
-    "src/server/live-input.ts",
-    "src/server/live-relay.ts",
-    "src/server/pass-through.ts",
-    "src/server/scheduled-audio.ts",
-    "src/server/scheduled-capture.ts",
-    "src/server/sendspin.ts",
-    "src/server/session.ts",
-    "src/server/sound-pulse.ts",
-    "src/server/sound-routing.ts",
-    "src/server/sound.ts",
-    "src/server/source-preparation.ts"
+    "app/native-capture.ts"
   ],
   "no-use-before-define": [
     "app/main.ts",
@@ -232,24 +218,13 @@
     "app/capture.ts",
     "app/main.ts",
     "app/native-capture.ts",
-    "app/native-input-process.ts",
-    "src/server/audio-worker.ts",
-    "src/server/helpers.ts",
-    "src/server/hub.ts",
-    "src/server/scheduled-audio.ts",
-    "src/server/sound-pulse.ts"
+    "app/native-input-process.ts"
   ],
   "react/exhaustive-effect-dependencies": [
     "src/client/session/playback-clock.ts"
   ],
   "react/hook-use-state": [
     "src/client/session/playback-clock.ts"
-  ],
-  "react/rules-of-hooks": [
-    "src/server/helpers.ts",
-    "src/server/live-stream.ts",
-    "src/server/scheduled-audio.ts",
-    "src/server/ts-repack.ts"
   ],
   "react/todo": [
     "src/client/sections/find/SearchOnlineResults.tsx",

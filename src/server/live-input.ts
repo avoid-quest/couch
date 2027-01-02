@@ -81,17 +81,17 @@ export function createLiveInputs<Socket>(options: {
       announcing = undefined;
       const changed = [...announcements];
       announcements.clear();
-      for (const sourceId of changed) {
-        const publication = sources.get(sourceId);
+      for (const changedId of changed) {
+        const publication = sources.get(changedId);
         const own = [...peers.values()].filter(
-          (peer) => peer.sourceId === sourceId
+          (peer) => peer.sourceId === changedId
         );
         if (publication && !own.some((peer) => peer.forwarded))
           closeUplink(publication);
         if (publication?.owner)
           options.send(publication.owner, {
             type: "livePeers",
-            sourceId,
+            sourceId: changedId,
             upload: !!publication.uploadId,
             uploadId: publication.uploadId,
             peers: [

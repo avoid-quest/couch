@@ -484,7 +484,7 @@ export function createSession(
   ) => {
     assertAdmitted();
     const entry = state.queue.find(
-      (entry) => entry.id === entryId && entry.source === source
+      (item) => item.id === entryId && item.source === source
     );
     if (!entry) return;
     const { title, ...details } = metadata;
@@ -522,7 +522,7 @@ export function createSession(
     };
     if (JSON.stringify(next) === JSON.stringify(entry)) return;
     saveQueue(
-      Queue.update(queue, (entry) => (entry.id === entryId ? next : entry))
+      Queue.update(queue, (item) => (item.id === entryId ? next : item))
     );
     persistProgress(() => progress.enrichEntry(next));
     broadcast();
@@ -786,9 +786,7 @@ export function createSession(
     playedBy = state.playedBy
   ) => {
     if (!admitted()) return false;
-    const entry = state.queue.find(
-      (entry) => entry.id === state.currentEntryId
-    );
+    const entry = state.queue.find((item) => item.id === state.currentEntryId);
     if (!isRadio(entry)) return false;
     resolution?.abort();
     qualityResolution?.abort();
@@ -1151,9 +1149,7 @@ export function createSession(
     authorize: () => void
   ) => {
     currentPlayback(action.playbackId);
-    const entry = state.queue.find(
-      (entry) => entry.id === state.currentEntryId
-    );
+    const entry = state.queue.find((item) => item.id === state.currentEntryId);
     if (
       audioOnly ||
       !supportsCurrentVideoQuality(entry, state.player) ||
@@ -1440,7 +1436,7 @@ export function createSession(
       )
         return;
       const entry = state.queue.find(
-        (entry) => entry.id === state.currentEntryId
+        (item) => item.id === state.currentEntryId
       );
       const live = loaded.radio || entry?.endless;
       if (retry && status === "error" && entry && progressContext) {
@@ -1898,7 +1894,7 @@ export function createSession(
           break;
         }
         case "clearUpNext": {
-          const waiting = Queue.upNext(queue).map((entry) => entry.id);
+          const waiting = Queue.upNext(queue).map((item) => item.id);
           if (!waiting.length) break;
           const { queue: rest, removed } = checked(
             Queue.remove(queue, waiting)
@@ -1920,7 +1916,7 @@ export function createSession(
         case "unqueue": {
           const taken = new Set(action.entryIds);
           const waiting = Queue.upNext(queue)
-            .map((entry) => entry.id)
+            .map((item) => item.id)
             .filter((id) => taken.has(id));
           if (!waiting.length) throw new Error(TOO_LATE);
           saveQueue(checked(Queue.remove(queue, waiting)).queue);
@@ -1942,7 +1938,7 @@ export function createSession(
             Queue.playNow(withAutoplay(), action.entryId)
           );
           const picked = !queue.entries.some(
-            (entry) => entry.id === action.entryId
+            (item) => item.id === action.entryId
           );
           play(
             action.entryId,
@@ -2037,7 +2033,7 @@ export function createSession(
           send(action);
           if (action.kind === "audio") {
             const track = state.player.tracks!.find(
-              (track) => track.kind === "audio" && track.index === action.index
+              (one) => one.kind === "audio" && one.index === action.index
             )!;
             audioSelection = {
               index: track.index,
@@ -2304,9 +2300,8 @@ export function createSession(
       if (ended) {
         const manual =
           state.queue[
-            state.queue.findIndex(
-              (entry) => entry.id === state.currentEntryId
-            ) + 1
+            state.queue.findIndex((item) => item.id === state.currentEntryId) +
+              1
           ];
         try {
           if (manual || !earlyEnd || isNextReady) {

@@ -85,7 +85,7 @@ export function createSoundRouting(options: Options) {
   };
   const output = (inventory: SoundInventory, name = selected) =>
     inventory.outputs.find(
-      (output) => output.id === name && output.availability !== "unavailable"
+      (one) => one.id === name && one.availability !== "unavailable"
     );
   const lost = (message: string) => {
     if (closed) return;
@@ -100,7 +100,7 @@ export function createSoundRouting(options: Options) {
   const profileFor = (inventory: SoundInventory, name: string) => {
     const card = output(inventory, name)?.card;
     const profile = inventory.profiles?.find(
-      (profile) => profile.card === card && profile.active
+      (one) => one.card === card && one.active
     );
     return profile
       ? {
@@ -351,9 +351,9 @@ export function createSoundRouting(options: Options) {
                 profile.active
             ) ||
             !updated.outputs.some(
-              (output) =>
-                output.card === requested.card &&
-                output.availability !== "unavailable"
+              (one) =>
+                one.card === requested.card &&
+                one.availability !== "unavailable"
             )
           ) {
             if (closed || Date.now() >= deadline)
@@ -366,9 +366,8 @@ export function createSoundRouting(options: Options) {
           }
           authorize();
           const sink = updated.outputs.find(
-            (output) =>
-              output.card === requested.card &&
-              output.availability !== "unavailable"
+            (one) =>
+              one.card === requested.card && one.availability !== "unavailable"
           )!;
           await select(sink.id, updated, authorize);
         } catch (error) {
