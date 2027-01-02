@@ -139,116 +139,88 @@ function sameRecording(kept: Copyable, hit: Copyable) {
     sameLength(kept.duration, hit.duration)
   );
 }
+type Kept<T> = { hit: T; page?: string; pages: string[]; titles: string[] };
+
+function indexOf<T>() {
+  const filed = new Map<string, Kept<T>[]>();
+  const under = (key: string) => filed.get(key) ?? [];
+  return {
+    under,
+    file: (key: string, entry: Kept<T>) => {
+      const entries = under(key);
+      if (!entries.includes(entry)) filed.set(key, [...entries, entry]);
+    },
+    unfile: (key: string, entry: Kept<T>) =>
+      filed.set(
+        key,
+        under(key).filter((other) => other !== entry)
+      ),
+  };
+}
+
+const withCopies = <T extends Copyable>(hit: T, copies: T[]): T => ({
+  ...hit,
+  also: [
+    ...new Set([
+      ...(hit.also ?? []),
+      ...copies.flatMap((copy) => [...(copy.also ?? []), copy.source]),
+    ]),
+  ].filter((source) => source !== hit.source),
+  copies: [
+    ...(hit.copies ?? []),
+    ...copies.flatMap((copy) => [
+      ...(copy.copies ?? []),
+      ...(copy.url ? [copy.url] : []),
+    ]),
+  ],
+});
+
 export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
-  type Kept = { hit: T; page?: string; pages: string[]; titles: string[] };
-  const kept = new Set<Kept>();
-  const byPage = new Map<string, Kept[]>(),
-    byTitle = new Map<string, Kept[]>();
-  const file = (index: Map<string, Kept[]>, key: string, entry: Kept) => {
-    const entries = index.get(key);
-    if (!entries) index.set(key, [entry]);
-    else if (!entries.includes(entry)) entries.push(entry);
-  };
-  const unfile = (index: Map<string, Kept[]>, key: string, entry: Kept) => {
-    const entries = index.get(key);
-    if (!entries) return;
-    const at = entries.indexOf(entry);
-    if (at >= 0) entries.splice(at, 1);
-  };
+  const kept = new Set<Kept<T>>();
+  const pages = indexOf<T>();
+  const titles = indexOf<T>();
   for (const hit of hits) {
     const page = pageKey(hit.url);
     const title = wordsOf(hit).titleText;
-    let copies: string[] | undefined;
-    if (hit.copies?.length) {
-      copies = [];
-      for (const copy of hit.copies) {
-        const key = pageKey(copy);
-        if (key) copies.push(key);
+    const copies = (hit.copies ?? []).flatMap((copy) => pageKey(copy) || []);
+    const elsewhere = (key: string) =>
+      pages.under(key).filter((other) => other.hit.source !== hit.source);
+    const named = copies.flatMap((copy) =>
+      elsewhere(copy).filter((other) => other.page === copy)
+    );
+    const [same, ...others] = new Set([
+      ...(page ? elsewhere(page) : []),
+      ...named,
+      ...titles.under(title).filter((other) => sameRecording(other.hit, hit)),
+    ]);
+    const entry = same ?? { hit, page, pages: [], titles: [] };
+    if (same) {
+      const all = [same.hit, ...others.map((other) => other.hit), hit];
+      const first = named.length && !same.hit.held ? hit : same.hit;
+      if (first === hit) same.page = page;
+      same.hit = withCopies(
+        first,
+        all.filter((each) => each !== first)
+      );
+    }
+    for (const other of others) {
+      kept.delete(other);
+      for (const key of other.titles) titles.unfile(key, other);
+      for (const key of other.pages) {
+        pages.unfile(key, other);
+        pages.file(key, entry);
       }
+      entry.pages.push(...other.pages);
     }
-    let matched: Kept[] | undefined;
-    let hasNaming = false;
-    const addMatch = (candidate: Kept) => {
-      if (!matched) matched = [candidate];
-      else if (!matched.includes(candidate)) matched.push(candidate);
-    };
-    if (page) {
-      const pageBucket = byPage.get(page);
-      if (pageBucket) {
-        for (const candidate of pageBucket) {
-          if (candidate.hit.source !== hit.source) addMatch(candidate);
-        }
-      }
+    kept.add(entry);
+    for (const key of page ? [...copies, page] : copies) {
+      entry.pages.push(key);
+      pages.file(key, entry);
     }
-    if (copies?.length) {
-      for (const copy of copies) {
-        const copyBucket = byPage.get(copy);
-        if (!copyBucket) continue;
-        for (const candidate of copyBucket) {
-          if (candidate.hit.source !== hit.source && candidate.page === copy) {
-            hasNaming = true;
-            addMatch(candidate);
-          }
-        }
-      }
-    }
-    const titleBucket = byTitle.get(title);
-    if (titleBucket) {
-      for (const candidate of titleBucket) {
-        if (sameRecording(candidate.hit, hit)) addMatch(candidate);
-      }
-    }
-    const entry = matched?.[0];
-    const target = entry ?? { hit, page, pages: [], titles: [] };
-    if (entry && matched) {
-      const others = matched.slice(1);
-      const all = [entry.hit, ...others.map((other) => other.hit), hit];
-      const first = hasNaming && !entry.hit.held ? hit : entry.hit;
-      const folded = all.filter((each) => each !== first);
-      entry.hit = {
-        ...first,
-        also: [
-          ...new Set([
-            ...(first.also ?? []),
-            ...folded.flatMap((copy) => [...(copy.also ?? []), copy.source]),
-          ]),
-        ].filter((source) => source !== first.source),
-        copies: [
-          ...(first.copies ?? []),
-          ...folded.flatMap((copy) => [
-            ...(copy.copies ?? []),
-            ...(copy.url ? [copy.url] : []),
-          ]),
-        ],
-      };
-      if (first === hit) entry.page = page;
-      for (const other of others) {
-        kept.delete(other);
-        for (const key of other.pages) {
-          unfile(byPage, key, other);
-          file(byPage, key, entry);
-        }
-        for (const key of other.titles) unfile(byTitle, key, other);
-        entry.pages.push(...other.pages);
-      }
-    }
-    kept.add(target);
-    if (copies) {
-      for (const key of copies) {
-        target.pages.push(key);
-        file(byPage, key, target);
-      }
-    }
-    if (page) {
-      target.pages.push(page);
-      file(byPage, page, target);
-    }
-    target.titles.push(title);
-    file(byTitle, title, target);
+    entry.titles.push(title);
+    titles.file(title, entry);
   }
-  const result: T[] = [];
-  for (const entry of kept) result.push(entry.hit);
-  return result;
+  return Array.from(kept, ({ hit }) => hit);
 }
 
 export const answering = <Hit>(
@@ -257,123 +229,61 @@ export const answering = <Hit>(
   answered: boolean
 ) => (answered && !hits.some(close) ? () => true : close);
 
+const wordsIn = (title: Named | string) =>
+  typeof title === "string" ? searchWords(title) : wordsOf(title).title;
+
 type Compare = (part: string, word: string, index: number) => boolean;
 function answers(
   words: string[],
   matches: Compare,
   equals: Compare = (part, word) => part === word
 ) {
-  const has = (parts: string[], word: string, index: number) => {
-    for (let i = 0; i < parts.length; i++) {
-      if (matches(parts[i] ?? "", word, index)) return true;
-    }
-    return false;
-  };
-  const titleStrength = (title: string[]) => {
-    if (!words.length) return 0;
-    if (title.length === words.length) {
-      let allEqual = true;
-      for (let i = 0; i < words.length; i++) {
-        if (!equals(title[i] ?? "", words[i] ?? "", i)) {
-          allEqual = false;
-          break;
-        }
-      }
-      if (allEqual) return 3;
-    }
-    let found = 0;
-    for (let i = 0; i < words.length; i++) {
-      if (has(title, words[i] ?? "", i)) found++;
-    }
-    return found === words.length ? 2 : found ? 1 : 0;
-  };
-  const strength = (hit: Named | string) =>
-    titleStrength(
-      typeof hit === "string" ? searchWords(hit) : wordsOf(hit).title
+  const isIn = (parts: string[], word: string, index: number) =>
+    parts.some((part) => matches(part, word, index));
+  const readsFrom = (start: number, parts: string[], compare = matches) =>
+    parts.every((part, at) =>
+      compare(part, words[start + at] ?? "", start + at)
     );
-  const reads = (parts: string[]) => {
-    if (parts.length !== words.length) return false;
-    for (let i = 0; i < words.length; i++) {
-      if (!matches(parts[i] ?? "", words[i] ?? "", i)) return false;
-    }
-    return true;
+  const reads = (parts: string[], compare = matches) =>
+    parts.length === words.length && readsFrom(0, parts, compare);
+  const strength = (hit: Named | string) => {
+    const title = wordsIn(hit);
+    if (!words.length) return 0;
+    if (reads(title, equals)) return 3;
+    const found = words.filter((word, at) => isIn(title, word, at)).length;
+    return found === words.length ? 2 : Math.min(found, 1);
   };
+  const isBoth = (one: string[], other: string[]) =>
+    readsFrom(0, one) && readsFrom(one.length, other);
   const credited = (hit: Named) => {
     const { title, artist } = wordsOf(hit);
-    const aLen = artist.length;
-    const tLen = title.length;
-    if (!aLen || !tLen || words.length <= tLen) return false;
-    if (aLen + tLen === words.length) {
-      let artistFirst = true;
-      for (let i = 0; i < aLen; i++) {
-        if (!matches(artist[i] ?? "", words[i] ?? "", i)) {
-          artistFirst = false;
-          break;
-        }
-      }
-      if (artistFirst) {
-        for (let i = 0; i < tLen; i++) {
-          if (!matches(title[i] ?? "", words[aLen + i] ?? "", aLen + i)) {
-            artistFirst = false;
-            break;
-          }
-        }
-        if (artistFirst) return true;
-      }
-      let titleFirst = true;
-      for (let i = 0; i < tLen; i++) {
-        if (!matches(title[i] ?? "", words[i] ?? "", i)) {
-          titleFirst = false;
-          break;
-        }
-      }
-      if (titleFirst) {
-        for (let i = 0; i < aLen; i++) {
-          if (!matches(artist[i] ?? "", words[tLen + i] ?? "", tLen + i)) {
-            titleFirst = false;
-            break;
-          }
-        }
-        if (titleFirst) return true;
-      }
-    }
-    for (let i = 0; i < aLen; i++) {
-      if (!words.includes(artist[i] ?? "")) return false;
-    }
-    let restIndex = 0;
-    for (let i = 0; i < words.length; i++) {
-      const word = words[i] ?? "";
-      if (artist.includes(word)) continue;
-      if (restIndex >= tLen || !matches(title[restIndex] ?? "", word, i))
-        return false;
-      restIndex++;
-    }
-    return restIndex === tLen;
+    if (!artist.length || !title.length || words.length <= title.length)
+      return false;
+    if (
+      artist.length + title.length === words.length &&
+      (isBoth(artist, title) || isBoth(title, artist))
+    )
+      return true;
+    if (!artist.every((word) => words.includes(word))) return false;
+    const rest = [...words.entries()].filter(
+      ([, word]) => !artist.includes(word)
+    );
+    return (
+      rest.length === title.length &&
+      rest.every(([index, word], at) => matches(title[at] ?? "", word, index))
+    );
   };
   const by = (hit: Named) => reads(wordsOf(hit).artist);
   const close = (hit: Named) => {
-    if (!words.length) return true;
-    const hitWords = wordsOf(hit);
-    if (hit.kind === "Radio") {
-      let inTitle = true;
-      for (let i = 0; i < words.length; i++) {
-        if (!hitWords.titleText.includes(words[i] ?? "")) {
-          inTitle = false;
-          break;
-        }
-      }
-      if (inTitle) return true;
-    }
-    for (let i = 0; i < words.length; i++) {
-      if (!has(hitWords.all, words[i] ?? "", i)) return false;
-    }
-    return true;
+    const { titleText, all } = wordsOf(hit);
+    return (
+      (hit.kind === "Radio" &&
+        words.every((word) => titleText.includes(word))) ||
+      words.every((word, at) => isIn(all, word, at))
+    );
   };
   return {
-    isName: (title: Named | string) =>
-      reads(
-        typeof title === "string" ? searchWords(title) : wordsOf(title).title
-      ),
+    isName: (title: Named | string) => reads(wordsIn(title)),
     strength,
     credited,
     by,
