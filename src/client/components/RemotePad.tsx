@@ -23,6 +23,10 @@ const quarters = {
   left: "inset-y-0 left-0 h-auto w-1/2 justify-start [clip-path:polygon(0_0,0_100%,100%_50%)] [mask-image:radial-gradient(circle_farthest-side_at_100%_50%,transparent_44%,black_44.5%)]",
 };
 
+const quarter =
+  // oxlint-disable-next-line shadcn/no-restyle, shadcn/no-arbitrary-values -- A quarter of the round pad, which lights up under the finger.
+  "dark:active:bg-foreground/15 absolute rounded-none p-[9%] [&_svg:not([class*='size-'])]:size-7";
+
 export function RemotePad({
   connected,
   onNavigate,
@@ -66,10 +70,8 @@ export function RemotePad({
       aria-label={`TV ${direction}`}
       disabled={!connected}
       onClick={() => navigate(direction)}
-      className={cn(
-        "dark:active:bg-foreground/15 absolute rounded-none p-[9%] [&_svg:not([class*='size-'])]:size-7",
-        quarters[direction]
-      )}
+      // oxlint-disable-next-line shadcn/require-static-classes -- Each quarter is cut from another side.
+      className={cn(quarter, quarters[direction])}
     >
       {icon}
     </Button>
@@ -127,6 +129,7 @@ export function RemotePad({
             if (ok.current?.release() ?? true) navigate("select");
             ok.current = null;
           }}
+          // oxlint-disable-next-line shadcn/no-restyle, shadcn/no-arbitrary-values -- OK is the round middle of the pad.
           className="absolute inset-[31%] h-auto rounded-full"
         >
           OK

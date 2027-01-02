@@ -50,6 +50,7 @@ export function IdentifySong({
                 <Spinner
                   aria-hidden="true"
                   role="presentation"
+                  // oxlint-disable-next-line shadcn/no-restyle -- Less motion stills it; kit's keeps turning.
                   className="motion-reduce:animate-none"
                 />
               ) : (

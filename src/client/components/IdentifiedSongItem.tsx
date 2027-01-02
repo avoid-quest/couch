@@ -25,7 +25,8 @@ function Song({
         thumbnail={track?.artworkUrl}
         title={title}
         whole
-        className="aspect-square size-14 rounded-sm"
+        corners="sm"
+        className="aspect-square size-14"
       />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span
@@ -84,6 +85,7 @@ export function IdentifiedSongItem({
     <div className="flex min-w-0 items-center gap-3">
       <Item
         size="sm"
+        // oxlint-disable-next-line shadcn/no-restyle -- The song lines up with the words around it, without the edge and room of an Item.
         className="min-w-0 flex-1 flex-nowrap gap-3 rounded-sm border-0 p-0 text-left"
         render={
           track ? (

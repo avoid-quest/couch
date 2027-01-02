@@ -86,6 +86,7 @@ export function LivePage({
           )}
         </div>
       </header>
+      {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- The sign is never wider than 18rem, or 8 on a phone held sideways. */}
       <div className="m-auto grid w-full max-w-4xl items-center gap-8 px-(--gutter) py-8 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:gap-14 [@media(max-height:500px)]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [@media(max-height:500px)]:gap-8 [@media(max-height:500px)]:py-2">
         <LiveMark className="w-full rounded-lg max-sm:mx-auto max-sm:w-3/5" />
         <div className="grid min-w-0 gap-6">

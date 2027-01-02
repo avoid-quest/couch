@@ -1,15 +1,14 @@
-import { Button } from "@avoid.quest/ui";
 import { Check } from "lucide-react";
 
 import { DeviceName } from "@/components/DeviceName";
 import { usePlayOn } from "@/components/PlayOn";
-import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import type { Row } from "@/session/where-it-plays";
 
 import { DeviceList } from "./DeviceList";
 import { RemoteLink } from "./DeviceRow";
-import { nameOf, pageLine, type MixerProps } from "./parts";
+import { PageLine } from "./PageLine";
+import { nameOf, type MixerProps } from "./parts";
 
 export function PlaceList({
   state,
@@ -32,11 +31,10 @@ export function PlaceList({
             isChosen = device.id === chosen;
           return (
             <div data-nav-row className="flex items-center gap-1">
-              <Button
-                variant="ghost"
+              <PageLine
                 aria-pressed={isChosen}
                 data-chosen={isChosen || undefined}
-                className={cn(pageLine, "min-w-0 flex-1 whitespace-normal")}
+                className="min-w-0 flex-1 whitespace-normal"
                 disabled={
                   !connected ||
                   !device.online ||
@@ -52,7 +50,7 @@ export function PlaceList({
                 {isChosen && (
                   <Check aria-hidden="true" className="size-5 shrink-0" />
                 )}
-              </Button>
+              </PageLine>
               <RemoteLink device={device} />
             </div>
           );

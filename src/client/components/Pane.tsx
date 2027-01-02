@@ -106,7 +106,7 @@ export function Pane({
         side="bottom"
         showCloseButton={head === "own"}
         {...content}
-        className="mx-auto w-full max-w-xl overflow-hidden rounded-t-lg"
+        className="mx-auto w-full max-w-xl overflow-hidden"
       >
         <div className="flex min-h-0 flex-col">
           {head ? (

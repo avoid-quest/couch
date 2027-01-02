@@ -29,7 +29,9 @@ export function ShelfHeading({
       {href && (
         <ButtonLink
           variant="ghost"
-          className="text-muted-foreground -my-1 px-2"
+          tone="muted"
+          ends="tight"
+          className="-my-1"
           id={`shelf-${title.toLowerCase().replace(/\W+/gu, "-")}`}
           aria-label={`All of ${title}`}
           href={detailHref(href)}

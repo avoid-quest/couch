@@ -379,7 +379,8 @@ export function ShareForm({
             <Button
               type="button"
               variant="link"
-              className="touch:min-h-11 h-auto p-0 text-xs"
+              size="inline"
+              className="touch:my-0 touch:min-h-11"
               onClick={() =>
                 void couchApp
                   ?.openCaptureSettings?.(kind.capture)
@@ -476,17 +477,16 @@ export function ShareForm({
                   <ToggleGroupItem
                     key={device.id}
                     value={device.id}
-                    className={cn(
-                      "min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full gap-1.5 whitespace-normal",
-                      !chosen.includes(device) && "text-muted-foreground"
-                    )}
+                    tone={chosen.includes(device) ? "default" : "muted"}
+                    // oxlint-disable-next-line shadcn/no-restyle -- Filled whether chosen or not, as its check says it; kit fills only what is chosen.
+                    className="min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full whitespace-normal"
                     disabled={!takes(device)}
                     title={takes(device) ? undefined : "Private"}
                   >
                     {chosen.includes(device) ? (
-                      <Check aria-hidden="true" />
+                      <Check aria-hidden="true" className="mr-0.5" />
                     ) : (
-                      <DeviceIcon device={device} />
+                      <DeviceIcon device={device} className="mr-0.5" />
                     )}
                     <span
                       className={cn(

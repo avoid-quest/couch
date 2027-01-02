@@ -54,12 +54,14 @@ function Choices({
           <li key={row.id} className="min-w-0">
             <Button
               variant="ghost"
-              className="text-foreground grid h-auto w-full justify-stretch p-2 text-left whitespace-normal"
+              tone="strong"
+              ends="tight"
+              className="grid h-auto w-full justify-stretch text-left whitespace-normal"
               aria-label={`Add ${rowName(row)}`}
               onClick={() => onAdd(row)}
             >
-              <RowPreview className="h-24">{preview(row)}</RowPreview>
-              <span className="text-body flex min-w-0 items-center gap-2 font-medium">
+              <RowPreview className="mt-2 h-24">{preview(row)}</RowPreview>
+              <span className="text-body mb-2 flex min-w-0 items-center gap-2 font-medium">
                 <Plus aria-hidden="true" className="size-4 shrink-0" />
                 <span className="truncate">{rowName(row)}</span>
               </span>
@@ -120,7 +122,7 @@ export function AddToHome({
       <SheetContent
         side="bottom"
         finalFocus={false}
-        className="overflow-y-auto rounded-t-lg"
+        className="overflow-y-auto"
       >
         <div className="pb-foot flex flex-col gap-4 px-(--gutter) pt-4">
           <SheetTitle>{title}</SheetTitle>

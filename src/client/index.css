@@ -42,6 +42,9 @@
   #root {
     zoom: var(--interface-scale);
   }
+  .group\/button[data-size="inline"] {
+    margin: 1px;
+  }
   .group\/button[data-variant="ghost"],
   :is([data-slot="toggle"], [data-slot="toggle-group-item"]):not(
     [aria-pressed="true"]
@@ -451,6 +454,10 @@ body.tv-presentation {
 ) {
   outline: var(--focus-width, 2px) solid var(--ring);
   outline-offset: 2px;
+}
+.group\/button[data-size="inline"] {
+  --radius: 0.25rem;
+  outline-offset: 3px;
 }
 .tv-presentation {
   --focus-width: 0.1875rem;

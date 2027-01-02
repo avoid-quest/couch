@@ -28,6 +28,3 @@ export type View =
   | { device: string; from: "devices" | "sound" };
 export const parentOf = (view: View): View =>
   typeof view === "object" ? view.from : "devices";
-
-export const pageLine =
-  "h-auto min-h-11 w-full justify-start gap-3 rounded-md px-1 text-left text-body font-normal";

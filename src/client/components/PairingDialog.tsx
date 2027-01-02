@@ -76,6 +76,7 @@ export function PairingDialog({
         </LayerHeader>
         <div className="mt-4 min-w-0">
           {connected && url ? (
+            // oxlint-disable-next-line shadcn/no-arbitrary-values -- The words take what the code beside them leaves.
             <div className="grid min-w-0 items-center gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="grid min-w-0 gap-4">
                 <p className="text-body">

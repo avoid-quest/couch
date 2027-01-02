@@ -44,6 +44,7 @@ export function BigTitle({
       tabIndex={-1}
       title={title}
       className={cn(
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- Room for the tails of its letters, which the cut after three lines would take.
         "text-on-media line-clamp-3 pb-[.08em] font-semibold text-balance wrap-anywhere outline-none",
         isLong ? "text-page" : "text-display"
       )}

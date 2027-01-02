@@ -82,7 +82,8 @@ export const menuParts: Parts = {
       closeOnClick={!stays}
       className={
         strong
-          ? "bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground mt-2 min-h-(--control-height-lg) justify-center"
+          ? // oxlint-disable-next-line shadcn/no-restyle -- Play is the white button here, too, and a menu has no such line in kit.
+            "bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground mt-2 min-h-(--control-height-lg) justify-center"
           : undefined
       }
       onClick={onPress}
@@ -94,8 +95,10 @@ export const menuParts: Parts = {
       checked={checked}
       onCheckedChange={onChange}
       className={cn(
+        // oxlint-disable-next-line shadcn/no-restyle -- The check stands at the left, so its room at the right is free.
         "min-w-0 flex-1 pr-1.5",
         ownMark,
+        // oxlint-disable-next-line shadcn/no-restyle -- What is off is grey; a line to check has no tone in kit.
         !checked && "text-muted-foreground"
       )}
     >
@@ -103,6 +106,7 @@ export const menuParts: Parts = {
         aria-hidden="true"
         tabIndex={-1}
         checked={checked}
+        // oxlint-disable-next-line shadcn/no-restyle -- The line colours all in it while it has the focus; the check stays black on white.
         className="[&_*]:text-primary-foreground! pointer-events-none"
       />
       {children}
@@ -115,8 +119,10 @@ export const menuParts: Parts = {
       checked={pressed}
       onCheckedChange={onChange}
       className={cn(
+        // oxlint-disable-next-line shadcn/no-restyle -- Only a sign stands in it, in the middle.
         "touch:min-w-11 grid min-w-(--control-height) place-items-center p-0",
         ownMark,
+        // oxlint-disable-next-line shadcn/no-restyle -- What is off is grey; a line to check has no tone in kit.
         !pressed && "text-muted-foreground"
       )}
     >
@@ -125,6 +131,7 @@ export const menuParts: Parts = {
   ),
 };
 const sheetRow =
+  // oxlint-disable-next-line shadcn/no-restyle -- A line of a list from below, as wide as it and as high as its words.
   "h-auto min-h-11 w-full justify-start px-2.5 py-1.5 text-left whitespace-normal";
 export const sheetParts: Parts = {
   Group: ({ label, head, children }) => (
@@ -143,6 +150,7 @@ export const sheetParts: Parts = {
       data-step={step}
       variant={strong ? "default" : "ghost"}
       className={
+        // oxlint-disable-next-line shadcn/no-restyle -- The button that closes the list stands there.
         strong ? "mt-3 w-full" : cn(sheetRow, step === "back" && "pr-14")
       }
       onClick={onPress}
@@ -167,7 +175,7 @@ export const sheetParts: Parts = {
       aria-label={label}
       title={title}
       aria-pressed={pressed}
-      className={cn(!pressed && "text-muted-foreground")}
+      tone={pressed ? "default" : "muted"}
       onClick={onChange}
     >
       {children}

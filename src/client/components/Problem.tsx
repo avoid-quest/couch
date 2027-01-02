@@ -56,7 +56,8 @@ export function Problem({
           <Button
             type="button"
             variant="link"
-            className="touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5 relative h-auto p-0 text-xs"
+            size="inline"
+            className="touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
             onClick={() => void onRetry()}
           >
             {TRY_AGAIN}

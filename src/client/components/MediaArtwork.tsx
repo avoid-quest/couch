@@ -43,14 +43,18 @@ function Cover({
       }}
     >
       {Sign ? (
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- The sign grows with its cover.
         <Sign className="m-auto size-[40cqi] max-h-1/2" />
       ) : collection ? (
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- The sign grows with its cover.
         <Folder className="text-on-media/70 m-auto size-[max(1rem,20cqi)]" />
       ) : (
         <>
+          {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- The title is the cover, so its size and room grow with it. */}
           <span className="m-[7cqi] mt-auto line-clamp-4 h-fit pb-[.12em] text-[max(.75rem,12cqi)] leading-[.98] font-semibold text-balance break-words @max-[6rem]:hidden">
             {title.replace(/[/?&]/gu, "$&\u200b")}
           </span>
+          {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- The letter fills its cover, whatever its size. */}
           <span className="m-auto hidden text-[45cqi] leading-none font-semibold @max-[6rem]:block">
             {title.match(/[\p{L}\p{N}]/u)?.[0]?.toLocaleUpperCase()}
           </span>
@@ -69,6 +73,7 @@ export function MediaArtwork({
   bare = false,
   whole = false,
   priority = false,
+  corners = "none",
   className,
 }: {
   thumbnail?: string;
@@ -79,6 +84,7 @@ export function MediaArtwork({
   bare?: boolean;
   whole?: boolean;
   priority?: boolean;
+  corners?: ComponentProps<typeof Artwork>["corners"];
   className?: string;
 }) {
   const credentials = useContext(SessionGateContext)?.credentials;
@@ -111,6 +117,7 @@ export function MediaArtwork({
       fit={whole ? "contain" : "cover"}
       triesAgain
       priority={priority}
+      corners={corners}
       onError={(failed) => {
         if (failed === read) setViaCore({ src, url: null });
         else if (!known && !failed.startsWith("blob:"))
@@ -122,7 +129,8 @@ export function MediaArtwork({
         )
       }
       className={cn(
-        "@container aspect-video w-full rounded-none",
+        "@container aspect-video w-full",
+        // oxlint-disable-next-line shadcn/no-restyle -- A cover without a title shows what it stands on.
         bare && "bg-transparent",
         className
       )}

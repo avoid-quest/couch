@@ -81,7 +81,9 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   return (
     <ButtonLink
       variant="ghost"
-      className="text-muted-foreground touch:min-h-11 shrink-0 px-2"
+      tone="muted"
+      ends="tight"
+      className="touch:min-h-11 shrink-0"
       aria-label={`Remote for ${device.name}`}
       render={<Link to="/remote" search={{ tv: device.id }} />}
     >
@@ -117,7 +119,8 @@ function Parts({
           pressed={picture.on}
           disabled={!connected || !picture.enabled}
           onPressedChange={() => void change(picture.action)}
-          className={cn(part, !picture.on && "text-muted-foreground")}
+          tone={picture.on ? "default" : "muted"}
+          className={part}
         >
           {picture.on ? (
             <Monitor aria-hidden="true" />
@@ -141,7 +144,8 @@ function Parts({
               : sound.action
           )
         }
-        className={cn(part, !isHeard && "text-muted-foreground")}
+        tone={isHeard ? "default" : "muted"}
+        className={part}
       >
         {isHeard ? (
           <Volume2 aria-hidden="true" />

@@ -17,6 +17,7 @@ import { hitSources, resultMeta } from "./search-hits";
 import type { SearchHit } from "./SearchOnlineResults";
 
 const layout =
+  // oxlint-disable-next-line shadcn/no-arbitrary-values -- The words take what the cover beside them leaves.
   "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-4 md:min-h-52 md:content-center md:gap-x-8 md:gap-y-4";
 
 const phoneText = "max-md:min-h-27";
@@ -43,6 +44,7 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
       <CoverFrame
         {...coverOf(hit)}
         aria-hidden="true"
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- On a phone a wide cover leaves the words more than half.
         className="cover-h-24 md:cover-h-52 relative rounded-md max-md:[--cover-w:36vw] md:row-span-2"
       >
         <HitArt hit={hit} />

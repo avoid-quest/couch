@@ -1,4 +1,4 @@
-import { Button, lazyPart } from "@avoid.quest/ui";
+import { lazyPart } from "@avoid.quest/ui";
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
@@ -14,13 +14,8 @@ import type { Action } from "../../../shared/protocol";
 import { DeviceList } from "./DeviceList";
 import { Device, Here, InSync } from "./DeviceRow";
 import { Groups } from "./Groups";
-import {
-  pageLine,
-  parentOf,
-  rowName,
-  type MixerProps,
-  type View,
-} from "./parts";
+import { PageLine } from "./PageLine";
+import { parentOf, rowName, type MixerProps, type View } from "./parts";
 import { PlaceList } from "./PlaceList";
 
 const SoundPage = lazyPart(() =>
@@ -178,10 +173,8 @@ export function Mixer({
         </DeviceList>
         <div className="mt-2 grid border-t pt-2">
           {inSync !== undefined && <InSync {...props} inSync={inSync} />}
-          <Button
-            variant="ghost"
+          <PageLine
             data-opens="sound"
-            className={pageLine}
             onPointerEnter={SoundPage.preload}
             onFocus={SoundPage.preload}
             onClick={() => onView("sound")}
@@ -195,7 +188,7 @@ export function Mixer({
               aria-hidden="true"
               className="text-muted-foreground size-4.5"
             />
-          </Button>
+          </PageLine>
         </div>
       </div>
       {view === "sound" && (

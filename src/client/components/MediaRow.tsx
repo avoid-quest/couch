@@ -12,6 +12,9 @@ import { useRelatedMenu, type Related } from "./MediaContext";
 import { usePlayOn } from "./PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 
+// oxlint-disable-next-line shadcn/no-restyle -- A row reaches 12 px past the column it stands in, on both sides.
+const room = "min-h-15 px-3 pointer-coarse:min-h-15";
+
 export const rowList = "-mx-3 grid content-start gap-0.5";
 
 export function MediaList({ className, ...props }: ComponentProps<"ul">) {
@@ -92,11 +95,8 @@ export function MediaRow({
         lights(pictureIn(event.currentTarget)).onPointerMove();
       }}
       onFocus={(event) => lights(pictureIn(event.currentTarget)).onFocus()}
-      className={cn(
-        "min-h-15 px-3 pointer-coarse:min-h-15",
-        options.item.className,
-        className
-      )}
+      // oxlint-disable-next-line shadcn/require-static-classes -- Its menu says what a long press leaves alone.
+      className={cn(room, options.item.className, className)}
       title={title}
       subtitle={meta}
       meta={value}
