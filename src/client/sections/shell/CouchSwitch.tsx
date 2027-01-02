@@ -65,13 +65,18 @@ export function CouchSwitch({
             inline ? (
               <Button
                 variant="link"
-                className="text-foreground h-auto p-0 underline"
+                size="inline"
+                tone="strong"
+                // oxlint-disable-next-line shadcn/no-restyle -- Beside an address it is always underlined; kit's links are only while one points at them.
+                className="underline"
                 aria-label="Change Couch"
               />
             ) : (
               <Button
                 variant="ghost"
-                className="text-foreground -ml-3 min-w-0 shrink px-3"
+                tone="strong"
+                // oxlint-disable-next-line shadcn/no-restyle -- Its sign starts where the page under it does.
+                className="-ml-3 min-w-0 shrink px-3"
                 aria-label={`${name}: ${status}`}
               />
             )
@@ -89,55 +94,65 @@ export function CouchSwitch({
         <PopoverContent
           ref={panel}
           align="start"
-          className="w-96 gap-2 [&_[data-slot=field]]:grid-cols-1"
+          alignOffset={inline ? -1 : 0}
+          sideOffset={inline ? 5 : 4}
+          flush
+          className="w-96"
           initialFocus={panel}
         >
-          {open && (
-            <LoadBoundary title="Couch options didn't load">
-              <CouchChoice
-                credentials={credentials}
-                installationName={installationName}
-              />
-            </LoadBoundary>
-          )}
-          {!inline && !isDesktop && mayShare() && (
-            <ShareButton className="text-foreground w-full justify-start">
-              <ScreenShare aria-hidden="true" />
-              Share screen or sound
-            </ShareButton>
-          )}
-          {canPair && (
-            <Button
-              variant="ghost"
-              className="text-foreground w-full justify-start"
-              onPointerEnter={PairingDialog.preload}
-              onFocus={PairingDialog.preload}
-              onClick={() => {
-                setOpen(false);
-                setPairingMounted(true);
-                setPairing(true);
-              }}
-            >
-              <Plus aria-hidden="true" />
-              Pair a device
-            </Button>
-          )}
-          {onShortcuts && (
-            <Button
-              variant="ghost"
-              className="text-foreground w-full justify-start"
-              onClick={() => {
-                setOpen(false);
-                onShortcuts(trigger.current);
-              }}
-            >
-              <Keyboard aria-hidden="true" />
-              Keyboard shortcuts
-              <kbd aria-hidden="true" className="text-muted-foreground ml-auto">
-                ?
-              </kbd>
-            </Button>
-          )}
+          <div className="flex flex-col gap-2 p-2.5">
+            {open && (
+              <LoadBoundary title="Couch options didn't load">
+                <CouchChoice
+                  credentials={credentials}
+                  installationName={installationName}
+                />
+              </LoadBoundary>
+            )}
+            {!inline && !isDesktop && mayShare() && (
+              <ShareButton tone="strong" className="w-full justify-start">
+                <ScreenShare aria-hidden="true" />
+                Share screen or sound
+              </ShareButton>
+            )}
+            {canPair && (
+              <Button
+                variant="ghost"
+                tone="strong"
+                className="w-full justify-start"
+                onPointerEnter={PairingDialog.preload}
+                onFocus={PairingDialog.preload}
+                onClick={() => {
+                  setOpen(false);
+                  setPairingMounted(true);
+                  setPairing(true);
+                }}
+              >
+                <Plus aria-hidden="true" />
+                Pair a device
+              </Button>
+            )}
+            {onShortcuts && (
+              <Button
+                variant="ghost"
+                tone="strong"
+                className="w-full justify-start"
+                onClick={() => {
+                  setOpen(false);
+                  onShortcuts(trigger.current);
+                }}
+              >
+                <Keyboard aria-hidden="true" />
+                Keyboard shortcuts
+                <kbd
+                  aria-hidden="true"
+                  className="text-muted-foreground ml-auto"
+                >
+                  ?
+                </kbd>
+              </Button>
+            )}
+          </div>
         </PopoverContent>
       </Popover>
       {canPair && pairingMounted && (

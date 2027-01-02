@@ -81,6 +81,7 @@ export function WelcomeStage({
   const picture = playback ? (
     <Artwork
       {...artwork}
+      // oxlint-disable-next-line shadcn/no-arbitrary-values -- On a phone it leaves the buttons below it in sight, and beside the words it may be higher.
       className="max-w-full rounded-lg shadow-(--object-shadow) [--art-height:42svh] lg:[--art-height:56svh]"
     />
   ) : undefined;

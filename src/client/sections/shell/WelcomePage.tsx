@@ -154,14 +154,16 @@ function Stations({ state }: { state: ClientSessionState }) {
             <li key={station.id}>
               <Button
                 variant="ghost"
+                tone="strong"
                 autoFocus={!index && !isTouch()}
                 data-page-first={!index || undefined}
                 aria-label={`Play ${station.name}`}
-                className="text-foreground h-auto w-full justify-start px-2.5 py-2 text-left whitespace-normal"
+                // oxlint-disable-next-line shadcn/no-restyle -- Its picture starts where the words above it do.
+                className="h-auto w-full justify-start px-2.5 text-left whitespace-normal"
                 disabled={!connected || play.isPending}
                 onClick={() => play.mutate(station)}
               >
-                <span className="size-16 shrink-0 overflow-hidden rounded-md">
+                <span className="my-2 size-16 shrink-0 overflow-hidden rounded-md">
                   <MediaArtwork
                     thumbnail={picture ?? station.logoUrl}
                     title={station.name}
@@ -169,7 +171,7 @@ function Stations({ state }: { state: ClientSessionState }) {
                     className="aspect-square"
                   />
                 </span>
-                <span className="grid min-w-0 gap-0.5">
+                <span className="my-2 grid min-w-0 gap-0.5">
                   <span className="text-body font-medium">{station.name}</span>
                   <span className="text-meta text-muted-foreground line-clamp-2">
                     {onAir.meta(station)}
@@ -206,11 +208,13 @@ function OwnName() {
     return (
       <Button
         variant="ghost"
-        className="text-muted-foreground -ml-4.5 h-auto max-w-[calc(100%+1.125rem)] py-1.5 text-left whitespace-normal"
+        tone="muted"
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- As wide as its line, with what it reaches to the left of it.
+        className="-ml-4.5 h-auto max-w-[calc(100%+1.125rem)] text-left whitespace-normal"
         disabled={!name}
         onClick={() => setDraft(name)}
       >
-        This is {name}
+        <span className="my-1.5">This is {name}</span>
         <PencilIcon aria-hidden="true" />
         <span className="sr-only">Change its name</span>
       </Button>
@@ -251,7 +255,7 @@ function LetOthersPlay() {
       saveLocalDeviceSharing({ audio: on, video: on }),
   });
   return (
-    <Field orientation="horizontal" data-tv-local-only className="gap-4">
+    <Field orientation="horizontal" data-tv-local-only>
       <FieldContent>
         <FieldLabel htmlFor="let-others-play">Let others play here</FieldLabel>
         <FieldDescription>
@@ -261,6 +265,7 @@ function LetOthersPlay() {
       </FieldContent>
       <Switch
         id="let-others-play"
+        className="ml-2"
         checked={isOn}
         disabled={save.isPending}
         onCheckedChange={(on) => save.mutate(on)}

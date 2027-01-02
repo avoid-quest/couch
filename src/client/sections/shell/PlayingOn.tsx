@@ -75,6 +75,7 @@ function DeviceRow({
     <li
       data-nav-row
       aria-label={name}
+      // oxlint-disable-next-line shadcn/no-arbitrary-values -- Names and volumes start at the same place in every line.
       className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-3"
     >
       <DeviceIcon device={device} className="size-5" />
@@ -171,13 +172,16 @@ export function PlayingOn({
         <div className="flex items-center gap-4">
           <Artwork
             {...artwork}
+            // oxlint-disable-next-line shadcn/no-arbitrary-values -- On a phone the cover stands beside the title, 4rem high.
             className="max-w-28 rounded-md [--art-height:4rem] lg:hidden"
           />
-          <div className="min-w-0 flex-1">
+          <div className="grid min-w-0 flex-1">
             {isSeen(playback, own) ? (
               <Button
                 variant="link"
-                className="text-foreground h-auto w-full justify-start p-0 whitespace-normal"
+                size="inline"
+                tone="strong"
+                className="justify-start"
                 aria-label={`Open player: ${title}`}
                 onClick={() => openPlayer()}
               >

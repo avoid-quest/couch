@@ -91,27 +91,10 @@
     "src/client/session/update-center.tsx"
   ],
   "shadcn/no-arbitrary-values": [
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/KeyboardShortcutsDialog.tsx",
-    "src/client/sections/shell/Onboarding.tsx",
-    "src/client/sections/shell/PaletteResults.tsx",
-    "src/client/sections/shell/PlayingNow.tsx",
-    "src/client/sections/shell/PlayingOn.tsx",
-    "src/client/sections/shell/TvPairing.tsx",
-    "src/client/sections/shell/WelcomePage.tsx",
-    "src/client/sections/shell/WelcomeStage.tsx",
     "src/client/sections/updates/ReleaseNotes.tsx",
     "src/client/sections/updates/UpdateReview.tsx"
   ],
   "shadcn/no-restyle": [
-    "src/client/sections/shell/CouchSwitch.tsx",
-    "src/client/sections/shell/FirstRun.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/HereSearch.tsx",
-    "src/client/sections/shell/PlayingNow.tsx",
-    "src/client/sections/shell/PlayingOn.tsx",
-    "src/client/sections/shell/SearchFieldParts.tsx",
-    "src/client/sections/shell/WelcomePage.tsx",
     "src/client/sections/updates/ReleaseNotes.tsx",
     "src/client/sections/updates/UpdateCue.tsx",
     "src/client/sections/updates/UpdateReview.tsx"

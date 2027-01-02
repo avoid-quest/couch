@@ -23,9 +23,7 @@ function Small(props: {
   onClick: () => void;
   children: ReactNode;
 }) {
-  return (
-    <Button variant="ghost" className="text-muted-foreground" {...props} />
-  );
+  return <Button variant="ghost" tone="muted" {...props} />;
 }
 
 function CouchName({
@@ -48,12 +46,9 @@ function CouchName({
         save();
       }}
     >
-      <Field orientation="horizontal" className="flex-wrap gap-3">
-        <FieldLabel
-          htmlFor="couch-name"
-          className="text-muted-foreground flex-none!"
-        >
-          This Couch is called
+      <Field orientation="horizontal" className="w-fit flex-wrap">
+        <FieldLabel htmlFor="couch-name">
+          <span className="text-muted-foreground">This Couch is called</span>
         </FieldLabel>
         <Input
           id="couch-name"

@@ -36,6 +36,7 @@ export function HereSearch({
         }}
       >
         <InputGroup>
+          {/* oxlint-disable-next-line shadcn/no-restyle -- The tag is as far from the edge as from the top. */}
           <InputGroupAddon className="shrink-0 pl-1.5">
             <SearchToken
               label={label}

@@ -226,7 +226,7 @@ export function PlayingNowButton() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        render={<Button variant="ghost" className="shrink-0 px-2" />}
+        render={<Button variant="ghost" ends="tight" />}
         aria-label={`Playing now: ${count}`}
         title="Playing now"
       >
@@ -252,9 +252,13 @@ export function PlayingNowButton() {
       <PopoverContent
         align="end"
         aria-label="Playing now"
-        className="max-h-(--available-height) w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto px-5"
+        flush
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- As wide as its rows need, and never as wide as the window.
+        className="max-h-(--available-height) w-[min(27.5rem,calc(100vw-2rem))]"
       >
-        <PlayingNow titled={false} />
+        <div className="px-5 py-2.5">
+          <PlayingNow titled={false} />
+        </div>
       </PopoverContent>
     </Popover>
   );
