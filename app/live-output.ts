@@ -63,10 +63,13 @@ function threadsOf(proc: string, pid: string): Thread[] {
 }
 
 function whyUsualOutput({ proc, runSync }: LinuxSystem) {
+  const user = process.getuid?.();
+  if (user === undefined)
+    throw new Error("Live's output needs to know whose programs run.");
   const mine = readdirSync(proc).filter(
     (pid) =>
       /^\d+$/u.test(pid) &&
-      attempt(() => statSync(join(proc, pid)).uid) === process.getuid!()
+      attempt(() => statSync(join(proc, pid)).uid) === user
   );
   for (const server of ["pipewire", "pipewire-pulse"]) {
     const loops = mine
@@ -108,7 +111,7 @@ async function comeFirst(
       })
     );
   } catch (error) {
-    return `rtkit refused: ${error instanceof Error ? error.message.trim().split("\n").at(-1) : error}`;
+    return `rtkit refused: ${error instanceof Error ? error.message.trim().split("\n").at(-1) : String(error)}`;
   }
   return undefined;
 }
@@ -126,6 +129,7 @@ export function createLiveOutput(
   let said: string | undefined;
   const say = (why: string | undefined) => {
     const line = `Live's output: ${why ? `512 frames, as ${why}` : `${frames} frames`}`;
+    // oxlint-disable-next-line no-console -- The app's log is what it prints, and main.ts writes that to couch.log.
     if (line !== said) console.log(line);
     said = line;
   };
