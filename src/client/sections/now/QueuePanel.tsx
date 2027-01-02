@@ -59,7 +59,7 @@ import { useFocusOfGoneRows } from "./useFocusOfGoneRows";
 
 const rowsAtOnce = 50;
 const rowsClass = "-mx-2.5 row-menus-always";
-const column = "grid min-w-0 grid-cols-[minmax(0,1fr)]";
+const column = "grid min-w-0 grid-cols-1";
 
 type Props = {
   state: ClientSessionState | null;
@@ -142,9 +142,9 @@ const QueueRow = memo(function QueueRow({
       {...sorted}
       {...options.item}
       data-nav-row
+      data-side-row
       data-queue-entry-id={onPlay ? entry.id : undefined}
       className={cn(
-        "side-row",
         quiet && "text-muted-foreground",
         options.item.className,
         className
@@ -375,8 +375,8 @@ function Autoplay({
         <h3 className="text-muted-foreground min-w-0 truncate text-sm">
           {autoplay.enabled ? `Then from ${autoplay.contextTitle}` : ""}
         </h3>
-        <Label htmlFor={id} className="touch:min-h-11 text-sm font-normal">
-          Autoplay
+        <Label htmlFor={id} className="touch:min-h-11">
+          <span className="text-sm">Autoplay</span>
           <Switch
             size="sm"
             id={id}
@@ -417,12 +417,7 @@ function Played({
   return (
     <Collapsible className={cn(column, "gap-2")}>
       <CollapsibleTrigger
-        render={
-          <Button
-            variant="ghost"
-            className="-mx-2.5 justify-between text-base"
-          />
-        }
+        render={<Button variant="ghost" className="-mx-2.5 justify-between" />}
       >
         Played
         <ChevronDown aria-hidden="true" />

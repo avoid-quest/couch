@@ -1151,7 +1151,7 @@ html:has(body.tv-presentation),
 .player-top[data-player-top="hidden"] {
   pointer-events: none;
 }
-.player-video video::-webkit-media-text-track-container {
+[data-player-surface] video::-webkit-media-text-track-container {
   transition: translate 0.2s var(--ease-out);
 }
 .player-page:has(> [data-player-band="shown"])
@@ -1159,7 +1159,7 @@ html:has(body.tv-presentation),
   translate: 0 calc(-1 * var(--bottom-bar, 0px));
 }
 @media (prefers-reduced-motion: reduce) {
-  .player-video video::-webkit-media-text-track-container {
+  [data-player-surface] video::-webkit-media-text-track-container {
     transition: none;
   }
 }
@@ -1228,7 +1228,7 @@ html:has(body.tv-presentation),
   }
 }
 
-.side-row [data-slot="media-row-title"] {
+[data-side-row] [data-slot="media-row-title"] {
   display: -webkit-box;
   overflow-wrap: anywhere;
   overflow: hidden;
@@ -1236,7 +1236,7 @@ html:has(body.tv-presentation),
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.side-row[data-active] {
+[data-side-row][data-active] {
   background: var(--fill);
 }
 html:has([data-slot="sheet-content"][data-beside])
@@ -1245,22 +1245,22 @@ html:has([data-slot="sheet-content"][data-beside])
 }
 html:has(.player-page[data-osd])
   :is([data-slot="popover-content"], [data-slot="sheet-content"][data-beside]),
-.player-page[data-osd] .player-next-up {
+.player-page[data-osd] [data-next-up] {
   background: var(--player-surface);
   box-shadow: none;
 }
 
-.player-next-up {
+[data-next-up] {
   position: absolute;
   z-index: 20;
   right: var(--gutter);
   bottom: calc(var(--bottom-bar, 0px) + 8px);
   @apply motion-safe:transition-[bottom];
 }
-html:has([data-slot="popover-content"]) .player-next-up {
+html:has([data-slot="popover-content"]) [data-next-up] {
   visibility: hidden;
 }
-.player-status {
+[data-player-status="over"] {
   position: absolute;
   inset: 0;
   z-index: 10;

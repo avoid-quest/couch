@@ -31,11 +31,9 @@ export function CantPlay({
   const [what, rest] = whyParts(why);
   return (
     <Unplayable
-      data-player-status
-      className={cn(osd && "player-status")}
+      data-player-status={osd ? "over" : ""}
       isOverPicture={osd}
       title={what}
-      titleClassName={osd ? "text-page" : "text-heading"}
       advice={
         rest ??
         (onRetry

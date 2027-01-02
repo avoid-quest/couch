@@ -84,7 +84,7 @@ export function PlayerInfo({
       ref={region}
       id="player-info"
       data-player-info
-      className="motion-safe:animate-in motion-safe:fade-in-0 absolute inset-x-0 bottom-0 z-30 grid max-h-full gap-3 overflow-y-auto bg-linear-to-t from-black/95 from-55% to-transparent px-(--gutter) pt-24 pb-10 duration-200"
+      className="motion-safe:animate-in motion-safe:fade-in-0 from-media/95 absolute inset-x-0 bottom-0 z-30 grid max-h-full gap-3 overflow-y-auto bg-linear-to-t from-55% to-transparent px-(--gutter) pt-24 pb-10 duration-200"
     >
       {title && (
         <h2 className="text-page min-w-0 font-semibold text-balance wrap-anywhere sm:max-w-[62%]">

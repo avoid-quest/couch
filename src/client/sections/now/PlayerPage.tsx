@@ -152,7 +152,7 @@ function Identifying({
     current?.source,
   ]);
   return (
-    <div className="absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg bg-black/70 px-3 empty:hidden">
+    <div className="bg-media/70 absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg px-3 empty:hidden">
       <IdentifySong
         key={key}
         credentials={credentials}
@@ -303,7 +303,7 @@ export function PlayerPage({
       ref={root}
       className={cn(
         "player-page beside-sheet fixed inset-0 isolate overflow-hidden",
-        !artworkStage && "bg-black",
+        !artworkStage && "bg-media",
         !shown && "cursor-none [&_*]:cursor-none"
       )}
       data-page="Now"

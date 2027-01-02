@@ -189,7 +189,7 @@ app.whenReady().then(async () => {
         await evaluate('window.prepareVideo(' + JSON.stringify(mode) + ').then(fixture => { window.fixture = fixture; })');
         if (${process.argv.includes("--trace")}) await contentTracing.startRecording({ included_categories: ['media', 'webrtc', 'disabled-by-default-webrtc', 'cc', 'viz'], recording_mode: 'record-until-full', trace_buffer_size_in_kb: 32768 });
         if (${diagnostics} && source) await source.webContents.executeJavaScript('window.sourceProbe.prepare()');
-        if (${process.argv.includes("--bare")}) await evaluate("(() => { const parent = document.createElement('div'); parent.style.cssText = 'position:fixed;inset:0;background:black'; document.body.append(parent); parent.append(document.querySelector('.player-video video')); document.getElementById('fixture').style.display = 'none'; })()");
+        if (${process.argv.includes("--bare")}) await evaluate("(() => { const parent = document.createElement('div'); parent.style.cssText = 'position:fixed;inset:0;background:black'; document.body.append(parent); parent.append(document.querySelector('[data-player-surface] video')); document.getElementById('fixture').style.display = 'none'; })()");
         await wait(${warmup} * 1000);
         const timeline = mode === 'controls' ? await evaluate("(() => { document.querySelector('[data-player-surface]').dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); const box = document.querySelector('[data-player-band] [data-slot=seek-bar]').getBoundingClientRect(); return { x: box.x, y: box.y + box.height / 2, width: box.width }; })()") : null;
         if (${diagnostics} && source) await source.webContents.executeJavaScript('window.sourceProbe.begin()');

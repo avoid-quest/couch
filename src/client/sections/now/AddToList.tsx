@@ -78,7 +78,7 @@ export function AddToList({
             <li key={id}>
               <Button
                 variant="ghost"
-                className="h-11 w-full justify-between gap-3 font-normal"
+                className="h-11 w-full justify-between"
                 disabled={!connected || add.isPending}
                 onClick={() =>
                   add.mutate({

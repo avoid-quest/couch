@@ -19,8 +19,7 @@ import type { ClientSessionState } from "@/session/session";
 
 import type { Action } from "../../shared/protocol";
 
-export const playbackMenuRow =
-  "h-11 w-full justify-start gap-3 px-2 font-normal";
+export const playbackMenuRow = "h-11 w-full justify-start px-2";
 
 const PlaybackMenu = lazyPart(() =>
   import("@/components/PlaybackSettings").then((loaded) => ({
