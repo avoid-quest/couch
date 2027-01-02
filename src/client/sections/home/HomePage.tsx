@@ -1,23 +1,18 @@
 import { Button, lazyPart } from "@avoid.quest/ui";
 import { getRouteApi } from "@tanstack/react-router";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { PageHeader } from "@/components/PageHeader";
 import { DidntLoad } from "@/components/Problem";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
 
-import {
-  defaultHomeRows,
-  isHomePage,
-  type HomeRow,
-} from "../../../shared/home";
+import { isHomePage, type HomeRow } from "../../../shared/home";
 import type { PlayOutput } from "../../../shared/play-on";
 import { providerForUrl } from "../../../shared/providers";
 import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
 import { useContinue } from "./continue";
 import { useFilledRows } from "./filled-rows";
-import { ChannelsRow, PasteLink, useNothingYet } from "./FirstVisit";
 import { arrangeHome, useHomeRows } from "./home-rows";
 import {
   LiveTvRow,
@@ -47,10 +42,6 @@ const PageShelf = lazyPart(() =>
   import("./PageShelf").then((loaded) => ({ default: loaded.PageShelf }))
 );
 const route = getRouteApi("/");
-const untouched = defaultHomeRows
-  .filter((row) => row.shown)
-  .map((row) => row.id)
-  .join();
 
 export function HomePage() {
   const { edit } = route.useSearch();
@@ -62,19 +53,9 @@ export function HomePage() {
     visible.some((row) => row.id === "continue")
   );
   const isFilled = useFilledRows(visible, continued);
-  const nothingYet = useNothingYet();
-  const [isFirstVisit, setIsFirstVisit] = useState(false);
-  if (
-    !isFirstVisit &&
-    !edit &&
-    home.data &&
-    nothingYet &&
-    visible.map((row) => row.id).join() === untouched
-  )
-    setIsFirstVisit(true);
   const { rows: shown, lead } = edit
     ? { rows: visible, lead: undefined }
-    : arrangeHome(visible, isFilled, isFirstVisit);
+    : arrangeHome(visible, isFilled);
   const firstSource = shown.find(
     (row) =>
       sourceHomes.some((source) => source === row.id) &&
@@ -136,8 +117,6 @@ export function HomePage() {
             <Fragment key={item.id}>
               {row(item)}
               {item.id === lead && <PlayingNow />}
-              {isFirstVisit && item.id === "radio" && <ChannelsRow />}
-              {isFirstVisit && item.id === "new" && <PasteLink />}
             </Fragment>
           ))}
           {home.data && (

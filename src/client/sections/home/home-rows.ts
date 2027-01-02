@@ -119,17 +119,10 @@ export function useKeptOrder<T>(
 
 export function arrangeHome(
   rows: readonly HomeRow[],
-  isFilled: (id: HomeRow["id"]) => boolean | undefined,
-  isFirstVisit: boolean
+  isFilled: (id: HomeRow["id"]) => boolean | undefined
 ) {
-  const first: HomeRow["id"][] = isFirstVisit ? ["radio", "new"] : [];
-  const placeOf = ({ id }: HomeRow) =>
-    first.includes(id) ? first.indexOf(id) : first.length;
-  const arranged = rows.toSorted((a, b) => placeOf(a) - placeOf(b));
   return {
-    rows: arranged,
-    lead: arranged.find(
-      ({ id }) => first.includes(id) || isFilled(id) !== false
-    )?.id,
+    rows,
+    lead: rows.find(({ id }) => isFilled(id) !== false)?.id,
   };
 }

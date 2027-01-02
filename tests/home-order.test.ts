@@ -37,24 +37,12 @@ test("the first row that has something leads Home, and one that isn't known yet 
     id,
     shown: true,
   }));
-  const lead = (
-    filled: Record<string, boolean | undefined>,
-    isFirstVisit = false
-  ) => arrangeHome(rows, (id) => filled[id], isFirstVisit).lead;
+  const lead = (filled: Record<string, boolean | undefined>) =>
+    arrangeHome(rows, (id) => filled[id]).lead;
   expect(lead({ continue: true, new: true, radio: true })).toBe("continue");
   expect(lead({ continue: false, new: true, radio: true })).toBe("new");
   expect(lead({ continue: undefined, new: true, radio: true })).toBe(
     "continue"
   );
   expect(lead({ continue: false, new: false, radio: false })).toBeUndefined();
-});
-
-test("on a first visit something to play leads, and what one follows comes under it", () => {
-  const rows = (["continue", "later", "new", "radio"] as const).map((id) => ({
-    id,
-    shown: true,
-  }));
-  const home = arrangeHome(rows, () => undefined, true);
-  expect(home.lead).toBe("radio");
-  expect(ids(home.rows)).toEqual(["radio", "new", "continue", "later"]);
 });
