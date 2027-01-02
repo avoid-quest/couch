@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import {
   BrowserWindow,
   desktopCapturer,
@@ -9,11 +10,8 @@ import {
   type WebFrameMain,
 } from "electron";
 
-import type {
-  CaptureKind,
-  CaptureSelection,
-  CaptureSource,
-} from "../src/shared/capture";
+import type { CaptureKind, CaptureSource } from "../src/shared/capture";
+import { oneOf } from "../src/shared/one-of";
 
 const settings: Partial<
   Record<
@@ -38,20 +36,54 @@ const settings: Partial<
     ],
   },
 };
+const isKind = oneOf<CaptureKind>(["system-audio", "screen", "microphone"]);
 const media = (kind: unknown) => {
-  if (kind !== "system-audio" && kind !== "screen" && kind !== "microphone")
-    throw new Error("Choose what to share.");
+  if (!isKind(kind)) throw new Error("Choose what to share.");
   return kind === "microphone" ? "microphone" : "screen";
 };
 
 const originOf = (url: string | null) => {
+  if (url === null) return null;
   try {
-    const { origin } = new URL(url!);
+    const { origin } = new URL(url);
     return origin === "null" ? null : origin;
   } catch {
     return null;
   }
 };
+
+const systemAudio = () =>
+  process.platform === "win32" ||
+  (process.platform === "darwin" &&
+    (() => {
+      const [major = 0, minor = 0] = process
+        .getSystemVersion()
+        .split(".")
+        .map(Number);
+      return major > 14 || (major === 14 && minor >= 2);
+    })());
+
+function choiceOf(selection: unknown) {
+  if (!Predicate.isObject(selection)) throw new Error("Choose what to share.");
+  const { kind, audio, sourceId } = selection;
+  if (
+    !isKind(kind) ||
+    (audio !== undefined && typeof audio !== "boolean") ||
+    (kind === "system-audio" && audio === false)
+  )
+    throw new Error("Choose what to share.");
+  if (
+    (kind === "system-audio" || (kind === "screen" && audio)) &&
+    !systemAudio()
+  )
+    throw new Error(
+      (process.platform === "darwin"
+        ? "Sharing this computer's sound needs macOS 14.2 or later."
+        : "This computer can't share its sound.") +
+        " Share the picture without it, or choose an audio input."
+    );
+  return { kind, audio, sourceId };
+}
 
 export function createCapture(
   contents: () => WebContents | null,
@@ -110,16 +142,6 @@ export function createCapture(
     pending && pending.expires > Date.now() && current(pending)
       ? pending
       : null;
-  const systemAudio = () =>
-    process.platform === "win32" ||
-    (process.platform === "darwin" &&
-      (() => {
-        const [major = 0, minor = 0] = process
-          .getSystemVersion()
-          .split(".")
-          .map(Number);
-        return major > 14 || (major === 14 && minor >= 2);
-      })());
   const revoke = () => {
     clearDelegated();
     generation++;
@@ -134,18 +156,18 @@ export function createCapture(
   const ask = async (message: string, detail: string) => {
     const { signal } = (asking = new AbortController());
     try {
-      const { response } = await dialog.showMessageBox(
-        BrowserWindow.fromWebContents(contents()!)!,
-        {
-          type: "question",
-          message,
-          detail: `This window shows that Couch's own page. ${detail}`,
-          buttons: ["Don't Allow", "Allow"],
-          defaultId: 0,
-          cancelId: 0,
-          signal,
-        }
-      );
+      const page = contents(),
+        window = page && BrowserWindow.fromWebContents(page);
+      if (!window) throw new Error("Couch has no window to ask in.");
+      const { response } = await dialog.showMessageBox(window, {
+        type: "question",
+        message,
+        detail: `This window shows that Couch's own page. ${detail}`,
+        buttons: ["Don't Allow", "Allow"],
+        defaultId: 0,
+        cancelId: 0,
+        signal,
+      });
       return response === 1;
     } finally {
       if (asking?.signal === signal) asking = null;
@@ -246,13 +268,17 @@ export function createCapture(
       });
       if (request !== generation || frame !== owner())
         throw new Error("This Couch changed meanwhile. Choose it again.");
-      sources = found.map(({ id, name }) => ({
-        id,
-        name,
-        kind: id.startsWith("screen:") ? "screen" : "window",
-      }));
-      return found.map(({ thumbnail }, index) => ({
-        ...sources[index]!,
+      const shown = found.map(({ id, name, thumbnail }) => {
+        const source: CaptureSource = {
+          id,
+          name,
+          kind: id.startsWith("screen:") ? "screen" : "window",
+        };
+        return { source, thumbnail };
+      });
+      sources = shown.map(({ source }) => source);
+      return shown.map(({ source, thumbnail }) => ({
+        ...source,
         ...(pictures && thumbnail && !thumbnail.isEmpty()
           ? { thumbnail: thumbnail.toDataURL() }
           : {}),
@@ -263,33 +289,9 @@ export function createCapture(
       const request = generation;
       const frame = owner();
       if (selection === null) return;
-      if (
-        !selection ||
-        typeof selection !== "object" ||
-        !("kind" in selection) ||
-        typeof selection.kind !== "string" ||
-        !["system-audio", "screen", "microphone"].includes(selection.kind)
-      )
-        throw new Error("Choose what to share.");
-      const choice = selection as CaptureSelection;
-      if (
-        (choice.audio !== undefined && typeof choice.audio !== "boolean") ||
-        (choice.kind === "system-audio" && choice.audio === false)
-      ) {
-        throw new Error("Choose what to share.");
-      }
-      if (
-        (choice.kind === "system-audio" ||
-          (choice.kind === "screen" && choice.audio)) &&
-        !systemAudio()
-      )
-        throw new Error(
-          (process.platform === "darwin"
-            ? "Sharing this computer's sound needs macOS 14.2 or later."
-            : "This computer can't share its sound.") +
-            " Share the picture without it, or choose an audio input."
-        );
-      const requesting = origin()!;
+      const choice = choiceOf(selection);
+      const requesting = origin();
+      if (!requesting) throw new Error("Couch has no address to share from.");
       if (choice.kind === "microphone" && requesting !== localOrigin) {
         const allowed = await ask(
           `Allow ${requesting} to use this computer's microphone?`,
@@ -333,6 +335,7 @@ export function createCapture(
     },
     install() {
       session.defaultSession.setPermissionRequestHandler(
+        // oxlint-disable-next-line complexity -- What a page may do is decided here as a whole, so that nobody misses a part of it.
         (requester, permission, allow, details) => {
           const local = trusted(
             requester,
@@ -395,7 +398,7 @@ export function createCapture(
       );
       session.defaultSession.setDisplayMediaRequestHandler(
         (request, answer) => {
-          const deny = () => answer(null!);
+          const deny = () => answer(null);
           const grant = prepared();
           const page = contents();
           const source = grant?.source;
