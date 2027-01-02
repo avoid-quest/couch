@@ -101,7 +101,7 @@ const bluetoothAddress = (card?: Card) => {
   const value =
     card?.properties?.["api.bluez5.address"] ??
     card?.properties?.["device.string"];
-  return value && /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(value)
+  return value && /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/iu.test(value)
     ? { bluetoothAddress: value.toUpperCase() }
     : {};
 };
@@ -264,11 +264,11 @@ export function pulseSound(): SoundBackend {
 function appProcesses() {
   const pids = new Set([String(process.ppid)]);
   for (const entry of readdirSync("/proc").filter((name) =>
-    /^\d+$/.test(name)
+    /^\d+$/u.test(name)
   )) {
     try {
       const [, name, parent] =
-        /^\d+ \((.*)\) \S+ (\d+)/s.exec(
+        /^\d+ \((?<name>.*)\) \S+ (?<parent>\d+)/su.exec(
           readFileSync(`/proc/${entry}/stat`, "utf8")
         ) ?? [];
       if (

@@ -1043,7 +1043,7 @@ export function createLiveSession(options: {
         surface: current.surface,
         since: current.since,
         relay: options.iceServers.some((server) =>
-          [server.urls].flat().some((url) => /^turns?:/.test(url))
+          [server.urls].flat().some((url) => /^turns?:/u.test(url))
         ),
         muted: current.nativeAudioId
           ? !!current.nativeMuted

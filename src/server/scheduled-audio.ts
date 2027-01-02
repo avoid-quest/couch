@@ -705,7 +705,7 @@ export function createScheduledAudio(options: {
       try {
         const headers = new Headers(current.headers);
         if (
-          /^https?:/.test(inputUrl) &&
+          /^https?:/u.test(inputUrl) &&
           new URL(inputUrl).origin !== new URL(credentialOrigin).origin
         )
           stripCrossOriginHeaders(headers);
@@ -843,7 +843,7 @@ export function createScheduledAudio(options: {
             ],
           };
         if (
-          /^https?:/.test(source) &&
+          /^https?:/u.test(source) &&
           new URL(source).origin !== new URL(credentialOrigin).origin
         )
           stripCrossOriginHeaders(headers);
@@ -1019,7 +1019,7 @@ export function createScheduledAudio(options: {
               !current.radio &&
               !current.audioSource &&
               source === inputUrl &&
-              /Stream specifier '\S*a:0' in filtergraph description .* matches no streams/.test(
+              /Stream specifier '\S*a:0' in filtergraph description .* matches no streams/u.test(
                 line
               )
             ) {
@@ -1029,7 +1029,7 @@ export function createScheduledAudio(options: {
             if (
               !current.live &&
               !current.radio &&
-              /Segment \d+ of playlist \d+ failed too many times, skipping/.test(
+              /Segment \d+ of playlist \d+ failed too many times, skipping/u.test(
                 line
               )
             ) {
@@ -1040,16 +1040,18 @@ export function createScheduledAudio(options: {
             }
             if (line.includes("Parsed_ashowinfo")) {
               const first =
-                !next.anchored && /\bn:\s*0\s.*?pts_time:(-?[\d.]+)/.exec(line);
+                !next.anchored &&
+                /\bn:\s*0\s.*?pts_time:(?<startSec>-?[\d.]+)/u.exec(line);
               if (first) {
                 next.start = Number(first[1]);
                 next.anchored = true;
               }
               continue;
             }
-            const duration = /Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/.exec(
-              line
-            );
+            const duration =
+              /Duration: (?<hours>\d+):(?<minutes>\d\d):(?<seconds>\d\d(?:\.\d+)?)/u.exec(
+                line
+              );
             if (duration && state.duration === null && !live)
               state = {
                 ...state,

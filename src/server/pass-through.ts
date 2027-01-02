@@ -90,10 +90,10 @@ type Renewed = {
 };
 
 const playlistAge = (text: string) => {
-  if (/^#EXT-X-(?:STREAM-INF:|MEDIA:|ENDLIST|PLAYLIST-TYPE:VOD)/m.test(text))
+  if (/^#EXT-X-(?:STREAM-INF:|MEDIA:|ENDLIST|PLAYLIST-TYPE:VOD)/mu.test(text))
     return Infinity;
   const target = Number(
-    /^#EXT-X-TARGETDURATION:(\d+(?:\.\d+)?)/m.exec(text)?.[1]
+    /^#EXT-X-TARGETDURATION:(?<seconds>\d+(?:\.\d+)?)/mu.exec(text)?.[1]
   );
   return target > 0 ? target * 500 : 0;
 };
@@ -105,18 +105,18 @@ const linkExpiry = (url: string) => {
   const named = [
     address.searchParams.get("expire"),
     address.searchParams.get("expires"),
-    /\/expire\/(\d+)(?:\/|$)/.exec(address.pathname)?.[1],
+    /\/expire\/(?<expires>\d+)(?:\/|$)/u.exec(address.pathname)?.[1],
     ...[...address.searchParams.values()].map(
-      (value) => /"expires"\s*:\s*(\d+)/.exec(value)?.[1]
+      (value) => /"expires"\s*:\s*(?<expires>\d+)/u.exec(value)?.[1]
     ),
-  ].find((value) => !!value && /^\d{9,11}$/.test(value));
+  ].find((value) => !!value && /^\d{9,11}$/u.test(value));
   return named ? Number(named) * 1000 : undefined;
 };
 const renewAhead = 60_000;
 const variantsOf = (text: string, base: string) => {
-  const lines = text.split(/\r?\n/).map((line) => line.trim());
+  const lines = text.split(/\r?\n/u).map((line) => line.trim());
   return lines.flatMap((line, index) => {
-    const tag = /^#EXT-X-(STREAM-INF|MEDIA|I-FRAME-STREAM-INF):/.exec(
+    const tag = /^#EXT-X-(?<tag>STREAM-INF|MEDIA|I-FRAME-STREAM-INF):/u.exec(
       line
     )?.[1];
     if (!tag) return [];
@@ -125,14 +125,14 @@ const variantsOf = (text: string, base: string) => {
         ? lines[index + 1] && !lines[index + 1]!.startsWith("#")
           ? lines[index + 1]
           : undefined
-        : /[:,]URI="([^"]+)"/.exec(line)?.[1];
+        : /[:,]URI="(?<uri>[^"]+)"/u.exec(line)?.[1];
     const url = uri && URL.parse(uri, base)?.href;
     return url
       ? [
           {
             tag,
             key: line.replace(
-              /([:,])(?:URI|BANDWIDTH|AVERAGE-BANDWIDTH)=("[^"]*"|[^,]*)/g,
+              /(?<separator>[:,])(?:URI|BANDWIDTH|AVERAGE-BANDWIDTH)=(?:"[^"]*"|[^,]*)/gu,
               "$1"
             ),
             url,
@@ -153,8 +153,8 @@ const hiccup = 1000;
 const asksAgainWithin = 12_000;
 
 const playlistType = (type: string | null, url: string) =>
-  /mpegurl/i.test(type ?? "") || /\.m3u8$/i.test(new URL(url).pathname);
-const playlistTag = /^#EXT-X-(?:MEDIA|I-FRAME-STREAM-INF|RENDITION-REPORT):/;
+  /mpegurl/iu.test(type ?? "") || /\.m3u8$/iu.test(new URL(url).pathname);
+const playlistTag = /^#EXT-X-(?:MEDIA|I-FRAME-STREAM-INF|RENDITION-REPORT):/u;
 const forwarded = [
   "content-type",
   "content-length",
@@ -167,7 +167,8 @@ const forwarded = [
 const mediaExtension = (url: string) => {
   try {
     return (
-      /\.(aac|ac3|eac3|flac|m4a|m4s|m4v|mp3|mp4|mpeg|mpg|mts|m2ts|ts|ogg|opus|oga|ogv|wav|webm|vtt|srt|key|m3u8)$/i
+      // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and other endings would pass
+      /\.(?<extension>aac|ac3|eac3|flac|m4a|m4s|m4v|mp3|mp4|mpeg|mpg|mts|m2ts|ts|ogg|opus|oga|ogv|wav|webm|vtt|srt|key|m3u8)$/i
         .exec(new URL(url).pathname)?.[1]
         ?.toLowerCase() ?? "ts"
     );
@@ -178,7 +179,7 @@ const mediaExtension = (url: string) => {
 
 const capVariants = (lines: string[], maxHeight: number) => {
   const height = (line: string) =>
-    Number(/RESOLUTION=\d+x(\d+)/.exec(line)?.[1] ?? 0);
+    Number(/RESOLUTION=\d+x(?<height>\d+)/u.exec(line)?.[1] ?? 0);
   const variants = lines.filter((line) =>
     line.startsWith("#EXT-X-STREAM-INF:")
   );
@@ -235,7 +236,7 @@ async function sniffPlaylist(
   Object.defineProperty(replay, "url", { value: response.url });
   return {
     response: replay,
-    playlist: /^\uFEFF?#EXTM3U/.test(prefix.toString("utf8")),
+    playlist: /^\uFEFF?#EXTM3U/u.test(prefix.toString("utf8")),
   };
 }
 
@@ -269,6 +270,7 @@ async function probe(
         if (
           response.ok &&
           url === relay.source &&
+          // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and other kinds of content would count
           /^(?:audio\/|application\/ogg\b)/i.test(type)
         )
           relay.mimeType = type;
@@ -355,9 +357,9 @@ export function createPassThrough(
   const linesPerTurn = 32;
   const resourcesOf = async (text: string, base: string) => {
     const named = text
-      .split(/\r?\n/)
+      .split(/\r?\n/u)
       .filter(
-        (line) => !line.startsWith("#") || /^#EXT-X-(?:MAP|KEY):/.test(line)
+        (line) => !line.startsWith("#") || /^#EXT-X-(?:MAP|KEY):/u.test(line)
       );
     const resources: string[] = [];
     for (let at = 0; at < named.length; at += linesPerTurn) {
@@ -453,7 +455,7 @@ export function createPassThrough(
         const type = response.headers.get("content-type") ?? "";
         const named = playlistType(type, answer.url);
         const sniffed =
-          named || /^\s*(?:audio|video|image)\//i.test(type)
+          named || /^\s*(?:audio|video|image)\//iu.test(type)
             ? { response, playlist: named }
             : await sniffPlaylist(response);
         if (!sniffed.playlist) {
@@ -648,22 +650,22 @@ export function createPassThrough(
     asked: string
   ) {
     await playlistTurn();
-    let lines = text.split(/\r?\n/);
+    let lines = text.split(/\r?\n/u);
     await playlistTurn();
     const master = lines.some((line) =>
-      /^#EXT-X-(?:STREAM-INF|MEDIA):/.test(line)
+      /^#EXT-X-(?:STREAM-INF|MEDIA):/u.test(line)
     );
     if (master && relay.hlsMaxHeight)
       lines = capVariants(lines, relay.hlsMaxHeight);
     if (
       relay.publicNetwork &&
-      (/#EXT-X-(?:DEFINE|CONTENT-STEERING):/.test(text) || text.includes("{$"))
+      (/#EXT-X-(?:DEFINE|CONTENT-STEERING):/u.test(text) || text.includes("{$"))
     )
       throw new Error("This playlist uses unsupported external destinations.");
     const absolute = (uri: string) => {
       try {
         const url = new URL(uri, base);
-        if (/^https?:$/.test(url.protocol) && !url.username && !url.password)
+        if (/^https?:$/u.test(url.protocol) && !url.username && !url.password)
           return url.href;
       } catch {}
       if (relay.publicNetwork)
@@ -707,18 +709,18 @@ export function createPassThrough(
     };
     const rewritten = (raw: string) => {
       const line = raw.trim();
-      if (relay.publicNetwork && /[\r\0\u2028\u2029]/.test(line))
+      if (relay.publicNetwork && /[\r\0\u2028\u2029]/u.test(line))
         throw new Error("This playlist contains an unsupported line break.");
       if (!line.startsWith("#")) return line ? to(line, master) : line;
       if (
         relay.publicNetwork &&
-        /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/, ""))
+        /[:,]\s*[\w-]*URI\s*=/u.test(line.replace(/(?:[:,]URI=)"[^"]+"/u, ""))
       )
         throw new Error(
           "This playlist contains an unsupported destination attribute."
         );
       return line.replace(
-        /([:,]URI=)"([^"]+)"/g,
+        /(?<name>[:,]URI=)"(?<uri>[^"]+)"/gu,
         (_, name: string, uri: string) =>
           `${name}"${to(uri, playlistTag.test(line), isSubtitles || line.includes("TYPE=SUBTITLES"))}"`
       );
@@ -805,7 +807,7 @@ export function createPassThrough(
     direct(playbackId: string, sources: Array<string | undefined>) {
       return sources.some((source) => {
         const address = source ? URL.parse(source) : null;
-        if (!address || !/^https?:$/.test(address.protocol)) return false;
+        if (!address || !/^https?:$/u.test(address.protocol)) return false;
         if (!address.pathname.startsWith("/api/relay/")) return true;
         return !!relayOf(playbackId, source!)?.segments.answered;
       });
@@ -1002,7 +1004,7 @@ export function createPassThrough(
           range:
             sentRange === null
               ? null
-              : /^bytes=\d{0,16}-\d{0,16}$/.test(sentRange)
+              : /^bytes=\d{0,16}-\d{0,16}$/u.test(sentRange)
                 ? sentRange
                 : "other",
           headers: mediaHeaders(context?.headers ?? sentHeaders),
@@ -1018,7 +1020,7 @@ export function createPassThrough(
         const selection = url === relay.source ? relay.hlsSelection : undefined;
         if (selection)
           text = `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="${selection.audio}"\n#EXT-X-STREAM-INF:BANDWIDTH=${selection.bandwidth},AUDIO="audio"\n${selection.video}\n`;
-        if (relay.publicNetwork && !/^\uFEFF?#EXTM3U\r?\n/.test(text))
+        if (relay.publicNetwork && !/^\uFEFF?#EXTM3U\r?\n/u.test(text))
           throw new Error("Invalid HLS playlist.");
         return rewrite(text, base, destination, url);
       };

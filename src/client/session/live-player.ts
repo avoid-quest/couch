@@ -22,7 +22,7 @@ import { createLiveSources } from "./live-sources";
 import workletUrl from "./live-worklet.ts?worker&url";
 import { couchApp } from "./native-context";
 
-const linuxChromium = /X11; Linux.*Chrome\//;
+const linuxChromium = /X11; Linux.*Chrome\//u;
 
 const sdkKeys = [
   "sendspin-identity-sk",
@@ -36,8 +36,9 @@ const sdkKeys = [
 
 const userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent;
 const heardStamps = !(
-  /Firefox/i.test(userAgent) ||
-  (/Safari/i.test(userAgent) && !/Chrome|Chromium|Edg|OPR/i.test(userAgent))
+  /Firefox/iu.test(userAgent) ||
+  // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and another name would pass as Safari
+  (/Safari/i.test(userAgent) && !/Chrome|Chromium|Edg|OPR/iu.test(userAgent))
 );
 const readingMs = 17;
 const windowMs = 1000;

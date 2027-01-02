@@ -115,11 +115,12 @@ async function playlist(
   const type =
     response?.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
   const advertised =
-    /mpegurl/i.test(type) ||
-    /\.m3u8$/i.test(new URL(response?.url || url).pathname);
+    /mpegurl/iu.test(type) ||
+    /\.m3u8$/iu.test(new URL(response?.url || url).pathname);
   if (
     !response?.ok ||
     (!advertised &&
+      // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and other kinds of content would pass
       (!/^(?:application\/octet-stream|text\/plain)?$/i.test(type) ||
         Number(response.headers.get("content-length")) > playlistLimit))
   ) {
@@ -149,23 +150,24 @@ async function playlist(
     new Response(body, { headers: response.headers }),
     signal
   );
-  if (!/^#EXTM3U\r?\n/.test(text)) return null;
+  if (!/^#EXTM3U\r?\n/u.test(text)) return null;
   return {
     url: response.url || url,
-    lines: text.split(/\r?\n/).map((line) => line.trim()),
+    lines: text.split(/\r?\n/u).map((line) => line.trim()),
   };
 }
 
 const attribute = (line: string, name: string) =>
-  new RegExp(`(?:[:,])${name}=(?:"([^"]*)"|([^,]*))`)
+  new RegExp(`(?:[:,])${name}=(?:"([^"]*)"|([^,]*))`, "u")
     .exec(line)
     ?.slice(1)
     .find((value) => value !== undefined);
 const audioCodec = (codec: string) =>
+  // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and other codecs would pass
   /^(?:mp4a(?:\.|$)|ac-3$|ec-3$|opus$|flac$|vorbis$)/i.test(codec.trim());
 const reference = (uri: string, base: string) => {
   const url = new URL(uri, base);
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password)
+  if (!/^https?:$/u.test(url.protocol) || url.username || url.password)
     throw new Error("This playlist contains an unsupported destination.");
   return url.href;
 };
@@ -185,7 +187,7 @@ export async function audioInput(
 
 function pictureStart(lines: string[]) {
   const target = Number(
-    /^#EXT-X-TARGETDURATION:(\d+)$/.exec(
+    /^#EXT-X-TARGETDURATION:(?<seconds>\d+)$/u.exec(
       lines.find((line) => line.startsWith("#EXT-X-TARGETDURATION:")) ?? ""
     )?.[1]
   );
@@ -324,7 +326,7 @@ function selectAudio(
   if (!smallestFallback && renditions.length > 1) {
     if (
       !groups.length ||
-      /#EXT-X-(?:DEFINE|CONTENT-STEERING):|\{\$/.test(lines.join("\n"))
+      /#EXT-X-(?:DEFINE|CONTENT-STEERING):|\{\$/u.test(lines.join("\n"))
     )
       return {
         source: url,
@@ -342,7 +344,7 @@ function selectAudio(
         (one) => attribute(one.info, "AUDIO") === audioGroup
       )!;
       const bandwidth = attribute(variant.info, "BANDWIDTH");
-      if (!bandwidth || !/^\d+$/.test(bandwidth))
+      if (!bandwidth || !/^\d+$/u.test(bandwidth))
         return {
           source: url,
           hls: true,
@@ -361,7 +363,7 @@ function selectAudio(
       );
     }
     const globals = lines.filter((line) =>
-      /^#EXT-X-(?:VERSION:|INDEPENDENT-SEGMENTS$|SESSION-KEY:)/.test(line)
+      /^#EXT-X-(?:VERSION:|INDEPENDENT-SEGMENTS$|SESSION-KEY:)/u.test(line)
     );
     return {
       source: url,
@@ -440,7 +442,7 @@ async function liveHls(
     ? {
         url: context.audioManifest.url,
         lines: context.audioManifest.text
-          .split(/\r?\n/)
+          .split(/\r?\n/u)
           .map((line) => line.trim()),
       }
     : await read(url);
@@ -484,12 +486,12 @@ export async function prepareSource<T extends Media>(
   const separate = media.audioSource ?? media.hlsSelection?.audio;
   if (separate) {
     const credentialOrigin = media.credentialOrigin ?? media.source;
-    let hls = !!media.hlsSelection || /\.m3u8(?:[?#]|$)/i.test(separate);
+    let hls = !!media.hlsSelection || /\.m3u8(?:[?#]|$)/iu.test(separate);
     if (
       !hls &&
       media.hls &&
-      /^https?:/.test(separate) &&
-      !/\.[^/]+$/.test(new URL(separate).pathname)
+      /^https?:/u.test(separate) &&
+      !/\.[^/]+$/u.test(new URL(separate).pathname)
     ) {
       const headers = new Headers(media.headers);
       if (new URL(separate).origin !== new URL(credentialOrigin).origin)
@@ -513,7 +515,7 @@ export async function prepareSource<T extends Media>(
       hls: hls || undefined,
     };
   }
-  if (!/^https?:/.test(media.source)) return media;
+  if (!/^https?:/u.test(media.source)) return media;
   const { audioStream: _audioStream, ...audio } = await audioInput(
     media.source,
     media.headers ?? {},

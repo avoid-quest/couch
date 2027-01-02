@@ -49,7 +49,7 @@ function pactlSubscribe(
   child.once("spawn", onEvent);
   createInterface({ input: child.stdout })
     .on("line", (line) => {
-      if (/on (sink|source|card|server) #/.test(line)) onEvent();
+      if (/on (?:sink|source|card|server) #/u.test(line)) onEvent();
     })
     .once("close", exit);
   return { stop: () => child.kill() };

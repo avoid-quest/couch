@@ -320,7 +320,7 @@ export function createLiveStreams(options: {
         !stream?.directory ||
         stream.ended ||
         !["av", "audio", "video"].includes(rendition) ||
-        !/^(?:stream\.m3u8|segment-\d{9,}\.ts)$/.test(file)
+        !/^(?:stream\.m3u8|segment-\d{9,}\.ts)$/u.test(file)
       )
         return new Response(null, { status: 404 });
       const body = await readFile(

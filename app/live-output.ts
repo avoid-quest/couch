@@ -65,7 +65,7 @@ function threadsOf(proc: string, pid: string): Thread[] {
 function whyUsualOutput({ proc, runSync }: LinuxSystem) {
   const mine = readdirSync(proc).filter(
     (pid) =>
-      /^\d+$/.test(pid) &&
+      /^\d+$/u.test(pid) &&
       attempt(() => statSync(join(proc, pid)).uid) === process.getuid!()
   );
   for (const server of ["pipewire", "pipewire-pulse"]) {

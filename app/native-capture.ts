@@ -275,7 +275,7 @@ export async function prepareNativeCapture(
           )
             throw new Error("Use this computer's authorized capture upload.");
           const connection = (socket = new WebSocket(url, {
-            origin: target.origin.replace(/^ws:/, "http:"),
+            origin: target.origin.replace(/^ws:/u, "http:"),
             headers: { [directUploadHeader]: "1" },
             followRedirects: true,
             maxRedirects: 1,

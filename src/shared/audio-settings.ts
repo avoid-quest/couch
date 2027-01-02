@@ -42,7 +42,7 @@ export const isNativeInputChannelPreference = (
   value: unknown
 ): value is string =>
   typeof value === "string" &&
-  /^[1-9]\d{0,4}(\/[1-9]\d{0,4})?$/.test(value) &&
+  /^[1-9]\d{0,4}(?:\/[1-9]\d{0,4})?$/u.test(value) &&
   isNativeChannelMap(nativeInputChannelMap(value), 100_000);
 export const nativeInputChannelOptions = (channels: number) => [
   ...Array.from(

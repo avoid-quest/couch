@@ -65,7 +65,7 @@ export function createLiveAudio(
       if (!value || typeof value !== "object")
         throw new Error("Choose an audio input.");
       const action = value as LiveAudioAction;
-      if (typeof action.id !== "string" || !/^[\w-]{1,128}$/.test(action.id))
+      if (typeof action.id !== "string" || !/^[\w-]{1,128}$/u.test(action.id))
         throw new Error("Invalid audio publication.");
       if (action.op !== "prepare") {
         if (active?.id !== action.id) return;
@@ -76,13 +76,13 @@ export function createLiveAudio(
         if (action.op === "upload") {
           if (
             typeof action.uploadId !== "string" ||
-            !/^[\w-]{1,128}$/.test(action.uploadId) ||
+            !/^[\w-]{1,128}$/u.test(action.uploadId) ||
             typeof action.url !== "string"
           )
             throw new Error("Invalid audio upload.");
           const url = new URL(action.url);
           if (
-            url.origin !== localOrigin.replace(/^http/, "ws") ||
+            url.origin !== localOrigin.replace(/^http/u, "ws") ||
             url.pathname !== "/api/live/upload" ||
             url.username ||
             url.password ||
@@ -94,7 +94,7 @@ export function createLiveAudio(
             url.searchParams.get("token") !== token() ||
             url.searchParams.get("sourceId") !== action.id ||
             url.searchParams.get("uploadId") !== action.uploadId ||
-            !/^[a-f0-9]{64}$/.test(url.searchParams.get("key") ?? "")
+            !/^[a-f0-9]{64}$/u.test(url.searchParams.get("key") ?? "")
           )
             throw new Error("Use this publication's local audio upload.");
         } else if (action.op === "mute") {

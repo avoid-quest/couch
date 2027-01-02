@@ -13,7 +13,7 @@ export function validateCapturePacket(packet: CaptureAudioPacket) {
   if (
     !packet ||
     typeof packet.generation !== "string" ||
-    !/^[\w-]{1,64}$/.test(packet.generation) ||
+    !/^[\w-]{1,64}$/u.test(packet.generation) ||
     ![packet.sequence, packet.samplePosition, packet.capturedAtUs].every(
       (n) => Number.isSafeInteger(n) && n >= 0
     ) ||
