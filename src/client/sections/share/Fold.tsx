@@ -26,18 +26,20 @@ export function Fold({
 }) {
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-1 text-left text-sm">
-        {label}
-        <span className="text-meta text-muted-foreground flex min-w-0 items-center gap-1 tabular-nums">
-          <span className="truncate">{value}</span>
-          <ChevronDown
-            aria-hidden="true"
-            className="size-4 shrink-0 group-aria-expanded:rotate-180"
-          />
+      <CollapsibleTrigger className="group flex min-h-11 w-full cursor-pointer items-center rounded-md">
+        <span className="text-body flex min-w-0 flex-1 items-center justify-between gap-3 px-1 text-left">
+          {label}
+          <span className="text-meta text-muted-foreground flex min-w-0 items-center gap-1 tabular-nums">
+            <span className="truncate">{value}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 shrink-0 group-aria-expanded:rotate-180"
+            />
+          </span>
         </span>
       </CollapsibleTrigger>
-      <CollapsibleContent className="grid gap-1 pb-2">
-        {children}
+      <CollapsibleContent>
+        <div className="grid gap-1 pb-2">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );

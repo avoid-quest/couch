@@ -120,10 +120,12 @@ export function AddToHome({
       <SheetContent
         side="bottom"
         finalFocus={false}
-        className="overflow-y-auto rounded-t-lg px-(--gutter) pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        className="overflow-y-auto rounded-t-lg"
       >
-        <SheetTitle>{title}</SheetTitle>
-        {choices}
+        <div className="pb-foot flex flex-col gap-4 px-(--gutter) pt-4">
+          <SheetTitle>{title}</SheetTitle>
+          {choices}
+        </div>
       </SheetContent>
     </Sheet>
   );

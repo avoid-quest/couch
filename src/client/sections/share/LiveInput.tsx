@@ -87,6 +87,10 @@ type CaptureSelectProps = Pick<
   onValueChange: (value: string) => void;
 };
 
+const trigger =
+  // oxlint-disable-next-line shadcn/no-restyle -- While it waits it keeps the focus, and fades like a list that is off; both together fade once.
+  "ml-auto w-44 max-w-full aria-disabled:opacity-50";
+
 export function CaptureBufferSelect({
   id,
   restarting,
@@ -98,7 +102,7 @@ export function CaptureBufferSelect({
       <SelectTrigger
         id={id}
         aria-disabled={restarting || undefined}
-        className="ml-auto w-44 max-w-full aria-disabled:opacity-50"
+        className={trigger}
       >
         <SelectValue />
       </SelectTrigger>
@@ -125,7 +129,7 @@ export function CaptureChannelsSelect({
       <SelectTrigger
         id={id}
         aria-disabled={restarting || undefined}
-        className="ml-auto w-44 max-w-full aria-disabled:opacity-50"
+        className={trigger}
       >
         <SelectValue />
       </SelectTrigger>
@@ -239,7 +243,7 @@ export function LiveSettings({
           <SelectTrigger
             id="live-codec"
             aria-disabled={save.isPending || undefined}
-            className="ml-auto w-44 aria-disabled:opacity-50"
+            className={trigger}
           >
             <SelectValue placeholder="Loading…" />
           </SelectTrigger>
