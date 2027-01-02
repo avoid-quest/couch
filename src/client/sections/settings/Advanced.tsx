@@ -29,8 +29,8 @@ export function Advanced({ children }: { children: ReactNode }) {
           className="group-aria-expanded:rotate-180"
         />
       </CollapsibleTrigger>
-      <CollapsibleContent className="flex min-w-0 flex-col gap-8 pt-2">
-        {children}
+      <CollapsibleContent className="min-w-0">
+        <div className="flex min-w-0 flex-col gap-8 pt-2">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );

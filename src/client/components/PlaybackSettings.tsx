@@ -21,7 +21,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { apiJson } from "@/api/client";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { playbackMenuRow } from "@/components/PlaybackGear";
 import { Problem } from "@/components/Problem";
 import { errorText } from "@/error-text";
 import { useLifetime } from "@/lifetime";
@@ -283,7 +282,8 @@ function usePlaybackCommands({
       !saved && (
         <Button
           variant="ghost"
-          className="text-muted-foreground -mx-2.5 justify-start"
+          tone="muted"
+          className="-mx-2.5 justify-start"
           disabled={disabled}
           onClick={() => {
             if (player.playbackId)
@@ -635,7 +635,8 @@ export function PlaybackMenu({
                 key={item.view}
                 data-view={item.view}
                 variant="ghost"
-                className={playbackMenuRow}
+                ends="tight"
+                className="h-11 w-full justify-start"
                 onClick={() => {
                   opener.current = item.view;
                   setView(item.view);

@@ -19,8 +19,6 @@ import type { ClientSessionState } from "@/session/session";
 
 import type { Action } from "../../shared/protocol";
 
-export const playbackMenuRow = "h-11 w-full justify-start px-2";
-
 const PlaybackMenu = lazyPart(() =>
   import("@/components/PlaybackSettings").then((loaded) => ({
     default: loaded.PlaybackMenu,
@@ -124,7 +122,8 @@ export function PlaybackGear({
               detailsFocus && (
                 <ButtonLink
                   variant="ghost"
-                  className={playbackMenuRow}
+                  ends="tight"
+                  className="h-11 w-full justify-start"
                   render={<Link to={detailHref(details)} />}
                   aria-label="Details"
                   onClick={openDetails}

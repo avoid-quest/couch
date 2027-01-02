@@ -57,6 +57,7 @@ export function PlayerPicture({
       data-player-surface
       aria-label={title ? `Player: ${title}` : "Player"}
       className="absolute inset-0"
+      // oxlint-disable-next-line shadcn/no-restyle -- A sign over the picture has the ground of everything else there.
       signClassName="bg-(--player-surface) text-on-media"
       keys={tvPresentation ? (osd ? "remote" : "letters") : "keyboard"}
       canPause={canTogglePaused}

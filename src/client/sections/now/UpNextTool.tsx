@@ -90,10 +90,6 @@ export function UpNextTool({
   return beside ? (
     <SidePanel {...panel} />
   ) : (
-    <Pane
-      {...panel}
-      anchor={anchor}
-      className="w-[min(28rem,calc(100vw-2rem))] p-4"
-    />
+    <Pane {...panel} anchor={anchor} wide />
   );
 }

@@ -37,11 +37,15 @@ export function SidePanel({
       <SheetContent
         side="bottom"
         {...content}
-        className="mx-auto max-w-xl gap-3 overflow-hidden rounded-t-xl"
+        className="mx-auto max-w-xl overflow-hidden"
       >
-        <SheetTitle className="px-4.5 pt-4.5">{title}</SheetTitle>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-4.5 pb-4.5">
-          {children}
+        <div className="flex min-h-0 flex-col gap-3">
+          <div className="px-4.5 pt-4.5">
+            <SheetTitle>{title}</SheetTitle>
+          </div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4.5 pb-4.5">
+            {children}
+          </div>
         </div>
       </SheetContent>
     </Sheet>

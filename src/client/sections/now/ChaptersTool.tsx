@@ -38,7 +38,8 @@ export function ChaptersTool({
       trigger={
         <Button
           variant="ghost"
-          className="min-w-0 shrink px-2 max-md:hidden"
+          ends="tight"
+          className="min-w-0 shrink max-md:hidden"
           title="Chapters"
         >
           <span className="truncate">
