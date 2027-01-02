@@ -181,6 +181,34 @@ const mediaExtension = (url: string) => {
 
 const height = (line: string) =>
   Number(/RESOLUTION=\d+x(?<height>\d+)/u.exec(line)?.[1] ?? 0);
+const unreadable = () =>
+  new Response("The media destination could not be read.", { status: 502 });
+const dropped = (response: Response) =>
+  response.body?.cancel().catch(constVoid);
+const isFinished = ({ segments }: Relay, url: string) =>
+  segments.finished && !segments.subtitles.has(url);
+const settleRenewal = (relay: Relay, status: number, file: boolean) => {
+  if (refusal(status, !file) && relay.renewal) {
+    relay.renewal.spent = true;
+    if (file) relay.renewal.dead = true;
+  }
+};
+const endRenewal = (relay: Relay, status: number, file: boolean) => {
+  if (file && refusal(status) && relay.renewal?.spent)
+    relay.renewal.dead = true;
+};
+const partCame = (relay: Relay, ok: boolean, file: boolean) => {
+  if (!file && ok && relay.renewal) relay.renewal.stale = undefined;
+};
+const passedOn = (upstream: Response) => {
+  const headers = new Headers();
+  for (const name of forwarded) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  headers.append("Cache-Control", "no-transform");
+  return new Response(upstream.body, { status: upstream.status, headers });
+};
 const capVariants = (lines: string[], maxHeight: number) => {
   const variants = lines.filter((line) =>
     line.startsWith("#EXT-X-STREAM-INF:")
@@ -498,6 +526,7 @@ export function createPassThrough(
     const tried = (renewal.tried ??= new Set());
     if (tried.has(trigger)) return Promise.resolve(false);
     tried.add(trigger);
+    // oxlint-disable-next-line complexity -- each step reads what the one before it left, and others read in between
     renewal.pending = (async () => {
       const previous = renewal.current;
       const fresh = await renewal.renew(AbortSignal.timeout(30_000));
@@ -762,6 +791,213 @@ export function createPassThrough(
     });
   }
 
+  const askedOf = (request: Request) => {
+    const address = new URL(request.url);
+    const [playbackId = "", kind = "", signature = ""] = address.pathname
+      .split("/")
+      .slice(3);
+    const url = address.searchParams.get("url") ?? "";
+    const relayId = signature.split("-", 1)[0] ?? "";
+    const relay = relays.get(relayId);
+    const expected = Buffer.from(sign(playbackId, relayId, kind, url));
+    const given = Buffer.from(signature);
+    if (
+      !relay ||
+      relay.playbackId !== playbackId ||
+      !current(playbackId) ||
+      given.length !== expected.length ||
+      !timingSafeEqual(given, expected)
+    )
+      return undefined;
+    const destination: Relay = {
+      ...relay,
+      target: { ...relay.target, origin: address.origin },
+    };
+    return { relay, playbackId, kind, url, destination };
+  };
+  type Asked = NonNullable<ReturnType<typeof askedOf>>;
+  const exchangeOf = (
+    request: Request,
+    { relay, playbackId, url, destination }: Asked
+  ) => {
+    const range = request.headers.get("range");
+    const ranged = (headers: Record<string, string>) => ({
+      ...headers,
+      ...(range ? { range } : {}),
+    });
+    const sentHeaders = ranged(relayHeaders(relay, url));
+    const diagnostic = (
+      status: number,
+      response?: Response,
+      failure = false
+    ) => {
+      const stream =
+        url === relay.source
+          ? "main"
+          : url === relay.audioSource
+            ? "audio"
+            : "child";
+      const entry = `${stream}:${status}:${failure}`;
+      if (
+        (stream === "child" && status < 400) ||
+        relay.logged.has(entry) ||
+        relay.logged.size >= 12
+      )
+        return;
+      relay.logged.add(entry);
+      const context = response && publicResponseContext(response);
+      const sentRange = (context?.headers ?? sentHeaders).range ?? null;
+      logMediaDiagnostic("response", playbackId, {
+        route: relay.id.slice(0, 8),
+        fetcher: "Core",
+        consumer: relay.target.userAgent === "Couch" ? "Core" : "Device",
+        stream,
+        status,
+        outcome: failure ? "transport-or-playlist-error" : "upstream",
+        routeAgeSeconds: Math.round((Date.now() - relay.createdAt) / 1000),
+        ...mediaAddress(url),
+        responseHost: mediaAddress(response?.url || url).host,
+        range:
+          sentRange === null
+            ? null
+            : /^bytes=\d{0,16}-\d{0,16}$/u.test(sentRange)
+              ? sentRange
+              : "other",
+        headers: mediaHeaders(context?.headers ?? sentHeaders),
+      });
+    };
+    destination.brokeOff = () => diagnostic(502, undefined, true);
+    const answered = (status: number) =>
+      (relay.refused =
+        status >= 400 && status <= 599 && status !== 416 ? status : undefined);
+    const playlistResponse = async (text: string, base: string) => {
+      const selection = url === relay.source ? relay.hlsSelection : undefined;
+      const list = selection
+        ? `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="${selection.audio}"\n#EXT-X-STREAM-INF:BANDWIDTH=${selection.bandwidth},AUDIO="audio"\n${selection.video}\n`
+        : text;
+      if (relay.publicNetwork && !/^\uFEFF?#EXTM3U\r?\n/u.test(list))
+        throw new Error("Invalid HLS playlist.");
+      return rewrite(list, base, destination, url);
+    };
+    const failed = (error: unknown) => {
+      const message = limitMessage(error);
+      if (message) relay.limit = { url, message };
+      if (!request.signal.aborted) diagnostic(502, undefined, true);
+      return unreadable();
+    };
+    return { ranged, diagnostic, answered, playlistResponse, failed };
+  };
+
+  const passOwnPlaylist = async (
+    { url, destination }: Asked,
+    manifest: AudioManifest
+  ) => {
+    try {
+      return await rewrite(manifest.text, manifest.url, destination, url);
+    } catch {
+      return unreadable();
+    }
+  };
+
+  const passPlaylist = async (request: Request, asked: Asked) => {
+    const { relay, url } = asked;
+    const { diagnostic, answered, playlistResponse, failed } = exchangeOf(
+      request,
+      asked
+    );
+    try {
+      const answer = await playlistOf(relay, url);
+      diagnostic(answer.status, answer.response);
+      answered(answer.status);
+      if (!answer.response.ok)
+        return new Response(null, { status: answer.status });
+      if (answer.text === undefined) throw new Error("Invalid HLS playlist.");
+      if (relay.limit?.url === url) relay.limit = undefined;
+      return await playlistResponse(answer.text, answer.url);
+    } catch (error) {
+      return failed(error);
+    }
+  };
+
+  const missesAgain = (relay: Relay, url: string, before?: number) => {
+    relay.segments.missing.set(url, Date.now());
+    if (
+      before !== undefined &&
+      Date.now() - before < asksAgainWithin &&
+      relay.given
+    )
+      stuck?.(relay.playbackId, relay.given);
+  };
+
+  const passBytes = async (request: Request, asked: Asked) => {
+    const { relay, playbackId, url } = asked;
+    const { ranged, diagnostic, answered, playlistResponse, failed } =
+      exchangeOf(request, asked);
+    let upstream: Response;
+    try {
+      const file = url === relay.source || url === relay.audioSource;
+      let upstreamUrl = url;
+      const read = () => {
+        upstreamUrl = renewedAddress(playbackId, url);
+        const expiry = file ? linkExpiry(upstreamUrl) : undefined;
+        if (expiry !== undefined && expiry - Date.now() < renewAhead)
+          void renew(relay, upstreamUrl);
+        return (relay.publicNetwork ? publicRequest : fetch)(upstreamUrl, {
+          headers: ranged(relayHeaders(relay, upstreamUrl)),
+          signal: request.signal,
+        });
+      };
+      upstream = await read();
+      if (file && upstream.status === 404) {
+        await dropped(upstream);
+        upstream = await read();
+      }
+      if (
+        refusal(upstream.status, !file) &&
+        (await renewedFor(relay, url, upstreamUrl, !file)) &&
+        (file || renewedAddress(playbackId, url) !== upstreamUrl)
+      ) {
+        await dropped(upstream);
+        upstream = await read();
+        settleRenewal(relay, upstream.status, file);
+      } else endRenewal(relay, upstream.status, file);
+      partCame(relay, upstream.ok, file);
+      const before = relay.segments.missing.get(url);
+      const mayMiss = !file && isFinished(relay, url);
+      const missing = () => mayMiss && upstream.status >= 500;
+      if (missing() && before === undefined) {
+        await dropped(upstream);
+        await sleep(hiccup, undefined, { signal: request.signal });
+        upstream = await read();
+      }
+      diagnostic(upstream.status, upstream);
+      answered(upstream.status);
+      if (missing()) {
+        await dropped(upstream);
+        missesAgain(relay, url, before);
+        return new Response(null, { status: 404 });
+      }
+      relay.segments.missing.delete(url);
+      let playlist = playlistType(
+        upstream.headers.get("content-type"),
+        upstream.url || url
+      );
+      if (relay.publicNetwork && upstream.ok && !playlist) {
+        const sniffed = await sniffPlaylist(upstream);
+        upstream = sniffed.response;
+        playlist = sniffed.playlist;
+      }
+      if (upstream.ok && playlist)
+        return await playlistResponse(
+          await playlistText(upstream, request.signal),
+          upstream.url || url
+        );
+    } catch (error) {
+      return failed(error);
+    }
+    return passedOn(upstream);
+  };
+
   const api = {
     async coreOrigin(): Promise<string> {
       if (closed) throw new Error("The media relay is closed.");
@@ -842,6 +1078,7 @@ export function createPassThrough(
         ) || !api.direct(playbackId, [source, audioSource])
       );
     },
+    // oxlint-disable-next-line complexity -- what is allowed comes first, then both routes at once, then what changed meanwhile
     async prepare<T extends Media>(
       playbackId: string,
       media: T,
@@ -948,204 +1185,14 @@ export function createPassThrough(
         ...(main.playlist ? { hls: true } : {}),
       };
     },
-    async serve(request: Request): Promise<Response> {
-      const address = new URL(request.url);
-      const [playbackId = "", kind = "", signature = ""] = address.pathname
-        .split("/")
-        .slice(3);
-      const url = address.searchParams.get("url") ?? "";
-      const relayId = signature.split("-", 1)[0] ?? "";
-      const relay = relays.get(relayId);
-      const expected = Buffer.from(sign(playbackId, relayId, kind, url));
-      const given = Buffer.from(signature);
-      if (
-        !relay ||
-        relay.playbackId !== playbackId ||
-        !current(playbackId) ||
-        given.length !== expected.length ||
-        !timingSafeEqual(given, expected)
-      )
-        return new Response(null, { status: 404 });
-      const range = request.headers.get("range");
-      const destination: Relay = {
-        ...relay,
-        target: { ...relay.target, origin: address.origin },
-      };
-      if (kind === "playlist" && url === relay.source && relay.audioManifest) {
-        try {
-          return await rewrite(
-            relay.audioManifest.text,
-            relay.audioManifest.url,
-            destination,
-            url
-          );
-        } catch {
-          return new Response("The media destination could not be read.", {
-            status: 502,
-          });
-        }
-      }
-      const sentHeaders = {
-        ...relayHeaders(relay, url),
-        ...(range ? { range } : {}),
-      };
-      const diagnostic = (
-        status: number,
-        response?: Response,
-        failure = false
-      ) => {
-        const stream =
-          url === relay.source
-            ? "main"
-            : url === relay.audioSource
-              ? "audio"
-              : "child";
-        const entry = `${stream}:${status}:${failure}`;
-        if (
-          (stream === "child" && status < 400) ||
-          relay.logged.has(entry) ||
-          relay.logged.size >= 12
-        )
-          return;
-        relay.logged.add(entry);
-        const context = response && publicResponseContext(response);
-        const sentRange = (context?.headers ?? sentHeaders).range ?? null;
-        logMediaDiagnostic("response", playbackId, {
-          route: relay.id.slice(0, 8),
-          fetcher: "Core",
-          consumer: relay.target.userAgent === "Couch" ? "Core" : "Device",
-          stream,
-          status,
-          outcome: failure ? "transport-or-playlist-error" : "upstream",
-          routeAgeSeconds: Math.round((Date.now() - relay.createdAt) / 1000),
-          ...mediaAddress(url),
-          responseHost: mediaAddress(response?.url || url).host,
-          range:
-            sentRange === null
-              ? null
-              : /^bytes=\d{0,16}-\d{0,16}$/u.test(sentRange)
-                ? sentRange
-                : "other",
-          headers: mediaHeaders(context?.headers ?? sentHeaders),
-        });
-      };
-      destination.brokeOff = () => diagnostic(502, undefined, true);
-      const answered = (status: number) =>
-        (relay.refused =
-          status >= 400 && status <= 599 && status !== 416
-            ? status
-            : undefined);
-      const playlistResponse = async (text: string, base: string) => {
-        const selection = url === relay.source ? relay.hlsSelection : undefined;
-        const list = selection
-          ? `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="${selection.audio}"\n#EXT-X-STREAM-INF:BANDWIDTH=${selection.bandwidth},AUDIO="audio"\n${selection.video}\n`
-          : text;
-        if (relay.publicNetwork && !/^\uFEFF?#EXTM3U\r?\n/u.test(list))
-          throw new Error("Invalid HLS playlist.");
-        return rewrite(list, base, destination, url);
-      };
-      let upstream: Response;
-      try {
-        if (kind === "playlist") {
-          const answer = await playlistOf(relay, url);
-          diagnostic(answer.status, answer.response);
-          answered(answer.status);
-          if (!answer.response.ok)
-            return new Response(null, { status: answer.status });
-          if (answer.text === undefined)
-            throw new Error("Invalid HLS playlist.");
-          if (relay.limit?.url === url) relay.limit = undefined;
-          return await playlistResponse(answer.text, answer.url);
-        }
-        const file = url === relay.source || url === relay.audioSource;
-        let upstreamUrl = url;
-        const read = () => {
-          upstreamUrl = renewedAddress(playbackId, url);
-          const expiry = file ? linkExpiry(upstreamUrl) : undefined;
-          if (expiry !== undefined && expiry - Date.now() < renewAhead)
-            void renew(relay, upstreamUrl);
-          return (relay.publicNetwork ? publicRequest : fetch)(upstreamUrl, {
-            headers: {
-              ...relayHeaders(relay, upstreamUrl),
-              ...(range ? { range } : {}),
-            },
-            signal: request.signal,
-          });
-        };
-        upstream = await read();
-        if (file && upstream.status === 404) {
-          await upstream.body?.cancel().catch(constVoid);
-          upstream = await read();
-        }
-        if (
-          refusal(upstream.status, !file) &&
-          (await renewedFor(relay, url, upstreamUrl, !file)) &&
-          (file || renewedAddress(playbackId, url) !== upstreamUrl)
-        ) {
-          await upstream.body?.cancel().catch(constVoid);
-          upstream = await read();
-          if (refusal(upstream.status, !file) && relay.renewal) {
-            relay.renewal.spent = true;
-            if (file) relay.renewal.dead = true;
-          }
-        } else if (file && refusal(upstream.status) && relay.renewal?.spent)
-          relay.renewal.dead = true;
-        if (!file && upstream.ok && relay.renewal)
-          relay.renewal.stale = undefined;
-        const asked = relay.segments.missing.get(url);
-        const mayMiss =
-          !file &&
-          relay.segments.finished &&
-          !relay.segments.subtitles.has(url);
-        const missing = () => mayMiss && upstream.status >= 500;
-        if (missing() && asked === undefined) {
-          await upstream.body?.cancel().catch(constVoid);
-          await sleep(hiccup, undefined, { signal: request.signal });
-          upstream = await read();
-        }
-        diagnostic(upstream.status, upstream);
-        answered(upstream.status);
-        if (missing()) {
-          await upstream.body?.cancel().catch(constVoid);
-          relay.segments.missing.set(url, Date.now());
-          if (
-            asked !== undefined &&
-            Date.now() - asked < asksAgainWithin &&
-            relay.given
-          )
-            stuck?.(playbackId, relay.given);
-          return new Response(null, { status: 404 });
-        }
-        relay.segments.missing.delete(url);
-        let playlist = playlistType(
-          upstream.headers.get("content-type"),
-          upstream.url || url
-        );
-        if (relay.publicNetwork && upstream.ok && !playlist) {
-          const sniffed = await sniffPlaylist(upstream);
-          upstream = sniffed.response;
-          playlist = sniffed.playlist;
-        }
-        if (upstream.ok && playlist)
-          return await playlistResponse(
-            await playlistText(upstream, request.signal),
-            upstream.url || url
-          );
-      } catch (error) {
-        const message = limitMessage(error);
-        if (message) relay.limit = { url, message };
-        if (!request.signal.aborted) diagnostic(502, undefined, true);
-        return new Response("The media destination could not be read.", {
-          status: 502,
-        });
-      }
-      const headers = new Headers();
-      for (const name of forwarded) {
-        const value = upstream.headers.get(name);
-        if (value) headers.set(name, value);
-      }
-      headers.append("Cache-Control", "no-transform");
-      return new Response(upstream.body, { status: upstream.status, headers });
+    serve(request: Request): Promise<Response> {
+      const asked = askedOf(request);
+      if (!asked) return Promise.resolve(new Response(null, { status: 404 }));
+      const { relay, kind, url } = asked;
+      if (kind !== "playlist") return passBytes(request, asked);
+      return url === relay.source && relay.audioManifest
+        ? passOwnPlaylist(asked, relay.audioManifest)
+        : passPlaylist(request, asked);
     },
   };
   return api;
