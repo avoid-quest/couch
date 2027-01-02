@@ -92,6 +92,7 @@ export function TvPairing({
   return (
     <section
       aria-labelledby={titleId}
+      // oxlint-disable-next-line shadcn/no-arbitrary-values -- The words take 36rem at most, and the code stands beside them.
       className="mx-auto grid max-w-full flex-1 grid-cols-[minmax(0,36rem)_auto] content-center items-center gap-x-32 px-(--gutter) py-12"
     >
       <div className="grid justify-items-start gap-8">

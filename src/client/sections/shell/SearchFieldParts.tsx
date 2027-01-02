@@ -29,6 +29,7 @@ export function SearchToken({
 }
 
 export const ClearField = ({ onClear }: { onClear: () => void }) => (
+  // oxlint-disable-next-line shadcn/no-restyle -- The cross is as far from the edge as from the top.
   <InputGroupAddon align="inline-end" className="shrink-0 pr-2">
     <InputGroupButton
       size="icon-sm"

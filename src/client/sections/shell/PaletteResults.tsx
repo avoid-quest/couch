@@ -279,9 +279,9 @@ export function TopHero({
   const verb = "min-h-12! rounded-md px-6 text-body";
   return (
     <>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">
+      <div className="flex items-end gap-x-8 px-2 pb-4">
         <Art hit={hit} className="cover-h-48 shadow-(--object-shadow)" />
-        <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 flex-1 gap-3">
           <p className="text-page leading-tight font-semibold">{hit.title}</p>
           <p className="text-muted-foreground text-base">{resultMeta(hit)}</p>
           <div className="flex gap-2">

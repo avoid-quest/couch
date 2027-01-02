@@ -72,14 +72,13 @@ function Pill(props: {
 }
 
 export function ShareButton({
-  className,
   variant = "ghost",
-  size,
   children,
-}: {
-  className?: string;
-  size?: ComponentProps<typeof Button>["size"];
-  variant?: ComponentProps<typeof Button>["variant"];
+  ...props
+}: Pick<
+  ComponentProps<typeof Button>,
+  "className" | "size" | "tone" | "variant"
+> & {
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -98,8 +97,7 @@ export function ShareButton({
         <Button
           data-tv-local-only
           variant={variant}
-          size={size}
-          className={className}
+          {...props}
           aria-label="Share screen or sound"
           title="Share screen or sound"
         >

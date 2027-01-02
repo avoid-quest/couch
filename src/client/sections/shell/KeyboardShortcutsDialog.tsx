@@ -42,6 +42,7 @@ export default function KeyboardShortcutsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size="lg"
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- A long list leaves the page around it in sight.
         className="max-h-[calc(85dvh/var(--interface-scale))]"
         finalFocus={() =>
           openerRef.current !== document.body && openerRef.current

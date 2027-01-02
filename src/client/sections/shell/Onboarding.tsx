@@ -33,10 +33,12 @@ export function Onboarding({
     >
       <div
         className={cn(
+          // oxlint-disable-next-line shadcn/no-arbitrary-values -- The picture moves away from the words as the window grows.
           "mx-auto grid w-full items-center gap-x-[8vw] gap-y-10",
           embedded
             ? "max-w-xl"
-            : "max-w-6xl lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]",
+            : // oxlint-disable-next-line shadcn/no-arbitrary-values -- The words take 34rem at most, and the picture the rest.
+              "max-w-6xl lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]",
           objectBeside && "max-lg:flex-1 max-lg:items-stretch"
         )}
       >
@@ -70,6 +72,7 @@ export function Onboarding({
                 : "max-lg:hidden"
             )}
           >
+            {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- The sign grows with the window up to 15rem. */}
             {object ?? <CouchMark className="size-[min(22vw,15rem)]" />}
           </div>
         )}

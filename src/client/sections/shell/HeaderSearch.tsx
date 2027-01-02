@@ -100,6 +100,7 @@ function useHasFetchingProviders(enabled: boolean) {
 }
 
 const paletteSurface =
+  // oxlint-disable-next-line shadcn/no-arbitrary-values -- As wide as the field, at least 36rem, and never below the window; over a whole page its rows start where the page does.
   "glass absolute top-full right-0 z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4.75rem)-1rem))] w-[max(100%,36rem)] scroll-pb-11 overflow-y-auto p-2 **:[[cmdk-item]]:min-h-(--control-height) touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:w-auto touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 touch:backdrop-filter-none tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:w-auto tv:scroll-pb-16 tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150";
 
 function PaletteInput({
@@ -370,6 +371,7 @@ function SearchEverywhere({
       >
         <div className="relative min-w-0 flex-1">
           <InputGroup>
+            {/* oxlint-disable-next-line shadcn/no-restyle -- The tag is as far from the edge as from the top, and the sign 8 px further. */}
             <InputGroupAddon className="min-w-0 shrink pl-3.5 has-[[data-search-token]]:pl-1.5">
               {busy ? (
                 <Spinner aria-hidden="true" className="size-5" />
@@ -539,6 +541,7 @@ function SearchEverywhere({
           <Button
             type="button"
             variant="ghost"
+            // oxlint-disable-next-line shadcn/no-restyle -- Beside the field, a phone has no room for a button's ends.
             className="touch:inline-flex tv:hidden hidden shrink-0 px-1"
             onPointerDown={(event) => event.preventDefault()}
             onClick={close}
