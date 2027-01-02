@@ -250,6 +250,32 @@ describe("Twitch playback and inspect", () => {
     });
   });
 
+  test("a redirect from Twitch's API takes its client id to no other server, and leads nowhere but Twitch", async () => {
+    for (const [target, isTwitch] of [
+      ["https://usher.ttvnw.net/api/channel/hls/pgl.m3u8", true],
+      ["https://static.twitchcdn.net/moved", true],
+      ["https://elsewhere.example/moved", false],
+    ] as const) {
+      const ids: Record<string, (string | null)[]> = {};
+      const fetch = fetching((url, init) => {
+        const { origin } = new URL(url);
+        (ids[origin] ??= []).push(new Headers(init?.headers).get("client-id"));
+        return origin === "https://gql.twitch.tv"
+          ? new Response(null, { status: 302, headers: { Location: target } })
+          : new Response(null, { status: 404 });
+      });
+      await expect(
+        resolveKitVideo("https://www.twitch.tv/pgl", { fetch })
+      ).rejects.toThrow();
+      const { "https://gql.twitch.tv": own, ...others } = ids;
+      expect(present(own).every(Boolean)).toBe(true);
+      expect(Object.keys(others)).toEqual(
+        isTwitch ? [new URL(target).origin] : []
+      );
+      expect(Object.values(others).flat().filter(Boolean)).toEqual([]);
+    }
+  });
+
   test("CloudFront only receives direct requests for this recording's storyboard index", async () => {
     for (const seekPreviewsURL of [
       storyboard.replace("123456-info", "654321-info"),
