@@ -16,18 +16,23 @@ import { jsonIn, nothing } from "./values.fixture";
 const directory = mkdtempSync(join(tmpdir(), "couch-ts-repack-test-"));
 const startedFile = join(directory, "started.json");
 const childInfo = () =>
-  jsonIn<{ pid: number; cwd: string }>(readFileSync(startedFile, "utf8"));
+  jsonIn<{ pid: number; cwd: string; args: string[] }>(
+    readFileSync(startedFile, "utf8")
+  );
 const ffmpeg = join(directory, "ffmpeg.cjs");
 writeFileSync(
   ffmpeg,
   `const fs = require("node:fs");
 const file = ${JSON.stringify(startedFile)};
-fs.writeFileSync(file + ".tmp", JSON.stringify({ pid: process.pid, cwd: process.cwd() }));
+fs.writeFileSync(file + ".tmp", JSON.stringify({ pid: process.pid, cwd: process.cwd(), args: process.argv.slice(2) }));
 fs.renameSync(file + ".tmp", file);
 setInterval(() => {}, 1000);
 `
 );
-const helper = () => Promise.resolve({ path: ffmpeg, release: nothing });
+const helper = (name: string) => {
+  expect(name).toBe("ffmpeg");
+  return Promise.resolve({ path: ffmpeg, release: nothing });
+};
 
 afterEach(() => {
   if (existsSync(startedFile)) {
@@ -61,7 +66,10 @@ test("a load that stops waiting for its playlist stops FFmpeg and removes its fo
   );
   playlist.catch(() => {});
   expect(await until(() => existsSync(startedFile))).toBe(true);
-  const { pid, cwd } = childInfo();
+  const { pid, cwd, args } = childInfo();
+  expect(args.join(" ")).toEndWith(
+    "-i http://127.0.0.1:9/channel.ts -map 0:v? -map 0:a? -c copy -f hls -hls_flags delete_segments -hls_segment_filename segment-%09d.ts stream.m3u8"
+  );
   expect(existsSync(cwd)).toBe(true);
   controller.abort(new Error("Playback changed."));
   await expect(playlist).rejects.toThrow("Playback changed.");
