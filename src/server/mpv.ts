@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import { compressorFilter } from "../shared/compressor";
 import { messageOf } from "../shared/message-of";
@@ -14,6 +15,10 @@ import { toneFilter, type Tone } from "../shared/tone";
 import { volumeFor } from "../shared/volume";
 import { helper } from "./helpers";
 import { logWarning } from "./log";
+
+type Commands = {
+  [Command in PlaybackCommand as Command["type"]]: Command;
+};
 
 let nextSocketId = 0;
 const mpvVolume = (volume: number) => volumeFor(3, volume);
@@ -308,8 +313,52 @@ export function createMpv(report: (state: PlayerState) => void) {
       );
     else command("set_property", "pause", isPaused);
   };
+  const tells: {
+    [Type in keyof Commands]: (message: Commands[Type]) => void;
+  } = {
+    load: start,
+    pause: ({ paused: isPaused }) => pause(isPaused),
+    audioPause: () => command("set_property", "pause", true),
+    seek: ({ position }) => command("seek", position, "absolute"),
+    speed: ({ speed }) => command("set_property", "speed", speed),
+    compressor: ({ settings }) => {
+      if (liveInput) return;
+      compressor = settings;
+      applyFilters();
+    },
+    tone: (message) => {
+      ({ tone } = message);
+      applyFilters();
+    },
+    volume: (message) => {
+      ({ volume } = message);
+      command("set_property", "volume", mpvVolume(volume));
+      publish({});
+    },
+    stop: () => {
+      quit();
+      publish({
+        playbackId: null,
+        status: "idle",
+        position: 0,
+        duration: null,
+        seekable: false,
+        error: null,
+      });
+    },
+    addSubtitle: constVoid,
+    audioDelay: constVoid,
+    follow: constVoid,
+    fx: constVoid,
+    next: constVoid,
+    subtitleDelay: constVoid,
+    track: constVoid,
+  };
+  const tell = <Type extends keyof Commands>(
+    type: Type,
+    message: Commands[Type]
+  ) => tells[type](message);
   return {
-    // oxlint-disable-next-line complexity -- a plain table: what mpv is told for each command
     send(message: PlaybackCommand) {
       if (
         message.type !== "load" &&
@@ -317,57 +366,7 @@ export function createMpv(report: (state: PlayerState) => void) {
         message.playbackId !== state.playbackId
       )
         return;
-      switch (message.type) {
-        case "load":
-          start(message);
-          break;
-        case "pause":
-          pause(message.paused);
-          break;
-        case "audioPause":
-          command("set_property", "pause", true);
-          break;
-        case "seek":
-          command("seek", message.position, "absolute");
-          break;
-        case "speed":
-          command("set_property", "speed", message.speed);
-          break;
-        case "compressor":
-          if (!liveInput) {
-            compressor = message.settings;
-            applyFilters();
-          }
-          break;
-        case "tone":
-          tone = message.tone;
-          applyFilters();
-          break;
-        case "volume":
-          volume = message.volume;
-          command("set_property", "volume", mpvVolume(volume));
-          publish({});
-          break;
-        case "stop":
-          quit();
-          publish({
-            playbackId: null,
-            status: "idle",
-            position: 0,
-            duration: null,
-            seekable: false,
-            error: null,
-          });
-          break;
-        case "addSubtitle":
-        case "audioDelay":
-        case "follow":
-        case "fx":
-        case "next":
-        case "subtitleDelay":
-        case "track":
-          break;
-      }
+      tell(message.type, message);
     },
     close: quit,
   };
