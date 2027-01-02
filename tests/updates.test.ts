@@ -18,6 +18,8 @@ import { join } from "node:path";
 import type { UpdateDownloadedEvent } from "electron-updater";
 import { NsisUpdater } from "electron-updater/out/NsisUpdater";
 
+import { swapScript, type Fetch } from "../app/app-update";
+import { createUpdates, type Options } from "../app/updater";
 import { isAppManifest } from "../src/shared/updates";
 import { present, standIn, statusOf } from "./values.fixture";
 
@@ -43,19 +45,24 @@ let temporary: string;
 let starts: string[][];
 let installs: number;
 let swaps: string[][];
+let notices: string[];
+let answer: Fetch;
 const updaterEvents = new EventEmitter();
 const autoUpdater = Object.assign(updaterEvents, {
   logger: null,
   channel: "latest",
   autoDownload: true,
   autoInstallOnAppQuit: true,
+  allowPrerelease: false,
+  allowDowngrade: false,
+  disableWebInstaller: false,
   checkForUpdates() {
     return Promise.try(() => {
       if (checkError) throw checkError;
       if (disabled) return null;
       return {
         isUpdateAvailable: available !== null,
-        updateInfo: { version: available, files: [] },
+        updateInfo: { version: available ?? app.getVersion() },
         downloadPromise:
           available && this.autoDownload
             ? Bun.sleep(1).then(() => this.downloadUpdate())
@@ -78,50 +85,36 @@ const autoUpdater = Object.assign(updaterEvents, {
   },
 });
 void mock.module("electron", () => ({
-  app,
   autoUpdater: nativeEvents,
   shell: { openPath: () => Promise.resolve(shellError) },
-  session: {
-    fromPartition: () => ({ fetch: (url: string) => globalThis.fetch(url) }),
-  },
-  Notification: class {
-    show() {}
-  },
 }));
-void mock.module("electron-updater", () => ({
-  default: {
-    get autoUpdater() {
-      return windowsUpdater ?? autoUpdater;
+const start = (options: Partial<Options> = {}) => {
+  const updates = createUpdates(
+    {
+      channelPath: join(temporary, "update-channel"),
+      tv: false,
+      onState() {},
+      ...options,
     },
-  },
-}));
-void mock.module("node:child_process", () => ({
-  spawn(command: string, args: string[]) {
-    swaps.push([command, ...args.slice(2)]);
-    const helper = Object.assign(new EventEmitter(), { unref() {} });
-    process.nextTick(() => helper.emit("spawn"));
-    return helper;
-  },
-  execFile(
-    command: string,
-    args: string[],
-    done: (error: Error | null, stdout: string, stderr: string) => void
-  ) {
-    if (command === "systemctl" && args[0] === "is-active") {
-      done(new Error("inactive"), "", "");
-      return;
+    {
+      app,
+      autoUpdater: windowsUpdater ?? autoUpdater,
+      notify: (title) => notices.push(title),
+      fetch: (url) => answer(url),
+      run: (command, args) =>
+        Promise.try(() => {
+          if (command !== "systemctl") throw new Error(`No ${command} here.`);
+          if (args[0] === "is-active") throw new Error("inactive");
+          if (args[0] === "start") starts.push(args);
+        }),
+      start: (command, args) => {
+        swaps.push([command, ...args.slice(2)]);
+        const helper = Object.assign(new EventEmitter(), { unref() {} });
+        process.nextTick(() => helper.emit("spawn"));
+        return helper;
+      },
     }
-    if (command === "systemctl" && args[0] === "start") starts.push(args);
-    done(null, "", "");
-  },
-}));
-const { startUpdates } = await import("../app/update");
-const start = () => {
-  const updates = startUpdates({
-    channelPath: join(temporary, "update-channel"),
-    tv: false,
-    onState() {},
-  });
+  );
   app.isPackaged = true;
   return updates;
 };
@@ -134,6 +127,8 @@ beforeEach(() => {
   installs = 0;
   appQuits = 0;
   swaps = [];
+  notices = [];
+  answer = () => Promise.reject(new Error("Nothing was asked for here."));
   available = null;
   disabled = false;
   checkError = null;
@@ -153,7 +148,6 @@ beforeEach(() => {
   autoUpdater.autoInstallOnAppQuit = true;
 });
 afterEach(() => {
-  globalThis.fetch = realFetch;
   Object.defineProperty(process, "platform", platform);
   if (resourcesPath)
     Object.defineProperty(process, "resourcesPath", resourcesPath);
@@ -161,7 +155,6 @@ afterEach(() => {
   rmSync(temporary, { recursive: true, force: true });
 });
 
-const realFetch = globalThis.fetch;
 const sha256 = (data: string) =>
   createHash("sha256").update(data).digest("hex");
 const appRelease = (files: Record<string, unknown>, asar = "new app") => {
@@ -174,7 +167,7 @@ const appRelease = (files: Record<string, unknown>, asar = "new app") => {
     value: temporary,
   });
   const requests: string[] = [];
-  globalThis.fetch = ((url: string) =>
+  answer = (url) =>
     Promise.try(() => {
       requests.push(url);
       if (url.endsWith(".app.json"))
@@ -184,7 +177,7 @@ const appRelease = (files: Record<string, unknown>, asar = "new app") => {
           files,
         });
       return new Response(asar);
-    })) as typeof fetch;
+    });
   return requests;
 };
 
@@ -198,6 +191,7 @@ test("Windows replaces only app.asar when a release changes nothing else", async
     "https://github.com/avoid-quest/couch/releases/download/v0.3.1/Couch-0.3.1-x64.app.asar",
   ]);
   expect(downloads).toEqual([]);
+  expect(notices).toEqual(["Couch 0.3.1 is ready"]);
   expect(readFileSync(join(temporary, "app.next"), "utf8")).toBe("new app");
   expect(updates.state()).toMatchObject({
     status: "ready",
@@ -260,8 +254,7 @@ test("a Windows installer a failed download replaced isn't counted as refused at
   available = "0.3.1";
   await updates.check();
   expect(updates.state().status).toBe("ready");
-  globalThis.fetch = (() =>
-    Promise.resolve(new Response(null, { status: 404 }))) as typeof fetch;
+  answer = () => Promise.resolve(new Response(null, { status: 404 }));
   available = "0.3.2-preview.1";
   downloadError = new Error("Connection reset");
   await updates.action({ op: "channel", channel: "preview" });
@@ -367,7 +360,6 @@ test.each([
 
 // oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- The first run downloads Electron, about 100 MB, which installing the packages doesn't.
 test("the swap waits for Couch to exit, replaces app.asar and starts Couch again", async () => {
-  const { swapScript } = await import("../app/app-update");
   const electron = present(
     Bun.spawnSync([process.execPath, "-e", "console.log(require('electron'))"])
       .stdout.toString()
@@ -649,13 +641,7 @@ test("a disabled native updater cannot report a successful check", async () => {
 });
 
 test("manual installation checks playback in its owner and needs explicit interruption", async () => {
-  const updates = startUpdates({
-    channelPath: join(temporary, "update-channel"),
-    tv: false,
-    onState() {},
-    playing: () => true,
-  });
-  app.isPackaged = true;
+  const updates = start({ playing: () => true });
   available = "0.3.1";
   await updates.check();
   await expect(
@@ -742,12 +728,7 @@ test("malformed actions and release versions cannot invoke the native installer"
 
 test("a malformed release feed never becomes a ready TV update", async () => {
   Object.defineProperty(process, "platform", { ...platform, value: "linux" });
-  const updates = startUpdates({
-    channelPath: join(temporary, "update-channel"),
-    tv: true,
-    onState() {},
-  });
-  app.isPackaged = true;
+  const updates = start({ tv: true });
   available = "0.3.1;reboot";
   await updates.check();
   expect(updates.state().status).toBe("error");
@@ -757,12 +738,7 @@ test("a malformed release feed never becomes a ready TV update", async () => {
 
 test("a delayed TV install keeps the reserved release and rejects competing actions", async () => {
   Object.defineProperty(process, "platform", { ...platform, value: "linux" });
-  const updates = startUpdates({
-    channelPath: join(temporary, "update-channel"),
-    tv: true,
-    onState() {},
-  });
-  app.isPackaged = true;
+  const updates = start({ tv: true });
   available = "0.3.1-preview.2";
   await updates.action({ op: "channel", channel: "preview" });
   await updates.check();
