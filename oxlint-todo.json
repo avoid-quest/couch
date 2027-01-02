@@ -39,7 +39,6 @@
     "src/client/session/live-feed.ts",
     "src/client/session/live-player.ts",
     "src/client/session/renderer.ts",
-    "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts"
   ],
@@ -50,7 +49,6 @@
     "src/client/session/parts.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
-    "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
@@ -78,7 +76,6 @@
     "src/server/hub.ts"
   ],
   "preserve-caught-error": [
-    "src/server/helpers.ts",
     "src/server/session.ts"
   ],
   "promise/avoid-new": [
@@ -137,7 +134,6 @@
   ],
   "typescript/consistent-type-assertions": [
     "src/server/audio-worker.ts",
-    "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
@@ -169,7 +165,6 @@
     "src/client/session/sendspin.ts",
     "src/client/session/tone.ts",
     "src/server/audio-worker.ts",
-    "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
@@ -210,8 +205,7 @@
     "src/client/session/sendspin.ts"
   ],
   "typescript/prefer-promise-reject-errors": [
-    "src/client/session/capture-audio-worker.ts",
-    "src/server/helpers.ts"
+    "src/client/session/capture-audio-worker.ts"
   ],
   "typescript/require-await": [
     "src/server/hub.ts"
@@ -223,13 +217,11 @@
   ],
   "typescript/use-unknown-in-catch-callback-variable": [
     "src/client/session/live-player.ts",
-    "src/server/helpers.ts",
     "src/server/hub.ts"
   ],
   "unicorn/consistent-function-scoping": [
     "src/client/session/live.ts",
     "src/server/audio-packets.ts",
-    "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
@@ -249,11 +241,7 @@
   "unicorn/no-array-reduce": [
     "src/server/sendspin.ts"
   ],
-  "unicorn/no-array-sort": [
-    "src/server/helpers.ts"
-  ],
   "unicorn/no-await-expression-member": [
-    "src/server/helpers.ts",
     "src/server/hub.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [

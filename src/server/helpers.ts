@@ -13,26 +13,29 @@ import {
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
+import { constVoid } from "effect/Function";
 import { unzip, type AsyncUnzipOptions, type Unzipped } from "fflate";
 
 import type { HelperUpdate } from "../shared/helper-updates";
+import { messageOf } from "../shared/message-of";
+import { present } from "../shared/present";
 import { readStatus, updateStatus, type SelectedHelper } from "./helper-status";
+import { logFailure } from "./log";
 
 export type Helper = "ffmpeg" | "mpv";
 type Release = { version: string; url: string; sha256: string };
 
 const names: Helper[] = ["ffmpeg"];
 const exe = process.platform === "win32" ? ".exe" : "";
-const assets = (
-  {
-    "darwin-arm64": ["macos/arm64", "macos-14-arm"],
-    "darwin-x64": ["macos/amd64", "macos-15-intel"],
-    "linux-arm64": ["linux/arm64", ""],
-    "linux-x64": ["linux/amd64", ""],
-    "win32-arm64": ["winarm64", "aarch64-pc-windows-msvc"],
-    "win32-x64": ["win64", "x86_64-pc-windows-msvc"],
-  } as Record<string, [string, string]>
-)[`${process.platform}-${process.arch}`];
+const builds: Record<string, [string, string]> = {
+  "darwin-arm64": ["macos/arm64", "macos-14-arm"],
+  "darwin-x64": ["macos/amd64", "macos-15-intel"],
+  "linux-arm64": ["linux/arm64", ""],
+  "linux-x64": ["linux/amd64", ""],
+  "win32-arm64": ["winarm64", "aarch64-pc-windows-msvc"],
+  "win32-x64": ["win64", "x86_64-pc-windows-msvc"],
+};
+const assets = builds[`${process.platform}-${process.arch}`];
 
 async function get(url: string) {
   const response = await fetch(url, {
@@ -48,9 +51,11 @@ async function github(
   repo: string,
   pick: (name: string) => boolean
 ): Promise<Release & { name: string }> {
-  const release = (await (
-    await get(`https://api.github.com/repos/${repo}/releases/latest`)
-  ).json()) as {
+  const response = await get(
+    `https://api.github.com/repos/${repo}/releases/latest`
+  );
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- GitHub's API names these fields, and nothing without the right checksum is kept
+  const release = (await response.json()) as {
     tag_name: string;
     assets: Array<{
       name: string;
@@ -60,7 +65,9 @@ async function github(
   };
   const asset = release.assets
     .filter((candidate) => pick(candidate.name))
-    .sort((a, b) => b.name.localeCompare(a.name, "en", { numeric: true }))[0];
+    .toSorted((a, b) =>
+      b.name.localeCompare(a.name, "en", { numeric: true })
+    )[0];
   if (!asset?.digest?.startsWith("sha256:"))
     throw new Error(`${repo} has no verifiable build for this system`);
   return {
@@ -90,7 +97,10 @@ async function latest(name: Helper): Promise<Release> {
         "u"
       ).test(asset)
     );
-    return { ...build, version: build.name.split("-")[1]! };
+    return {
+      ...build,
+      version: present(build.name.split("-")[1], "This build's version"),
+    };
   }
   const redirect = await fetch(
     `https://ffmpeg.martin-riedl.de/redirect/latest/${ffmpeg}/release/ffmpeg.zip`,
@@ -100,11 +110,12 @@ async function latest(name: Helper): Promise<Release> {
   if (!location)
     throw new Error(`ffmpeg.martin-riedl.de answered ${redirect.status}`);
   const url = new URL(location, redirect.url).href;
-  const sha256 = (await (await get(`${url}.sha256`)).text()).split(/\s/u)[0]!;
+  const answer = await get(`${url}.sha256`);
+  const text = await answer.text();
   return {
     version: /_(?<build>[^/]+)\/ffmpeg\.zip$/u.exec(url)?.[1] ?? "release",
     url,
-    sha256,
+    sha256: present(text.split(/\s/u)[0], "This build's checksum"),
   };
 }
 
@@ -113,7 +124,7 @@ function run(path: string, args: string[]): Promise<string | null> {
   return new Promise((done) => {
     try {
       execFile(path, args, { timeout: 60_000 }, (failure, stdout) =>
-        done(failure ? null : stdout.trim().split("\n")[0]!)
+        done(failure ? null : (stdout.trim().split("\n")[0] ?? null))
       );
     } catch {
       done(null);
@@ -124,12 +135,7 @@ function run(path: string, args: string[]): Promise<string | null> {
 const version = (name: Helper, path: string) =>
   run(path, [name === "ffmpeg" ? "-version" : "--version"]);
 const tar = (file: string, directory: string) =>
-  // oxlint-disable-next-line promise/avoid-new -- an error while it is set up has to refuse it as well
-  new Promise<void>((done, reject) =>
-    execFile("tar", ["-xzf", file, "-C", directory], (failure) =>
-      failure ? reject(failure) : done()
-    )
-  );
+  promisify(execFile)("tar", ["-xzf", file, "-C", directory]);
 
 function recentEnough(name: Helper, found: string) {
   if (name === "mpv")
@@ -165,9 +171,10 @@ async function executable(directory: string, name: Helper) {
       () => null
     );
   }
-  const file = (
-    await readdir(directory, { withFileTypes: true }).catch(() => [])
-  ).find((entry) => entry.isFile());
+  const entries = await readdir(directory, { withFileTypes: true }).catch(
+    () => []
+  );
+  const file = entries.find((entry) => entry.isFile());
   return file ? join(directory, file.name) : null;
 }
 
@@ -188,7 +195,7 @@ async function remove(name: Helper, entry: string) {
   const directory = join(root, name, entry);
   if ([...inUse.keys()].some((path) => path.startsWith(directory + sep)))
     return false;
-  await rm(directory, { recursive: true, force: true }).catch(() => {});
+  await rm(directory, { recursive: true, force: true }).catch(constVoid);
   return true;
 }
 
@@ -196,9 +203,8 @@ async function installed(name: Helper) {
   if (!root) return [];
   const directory = join(root, name);
   const copies: Copy[] = [];
-  for (const entry of (await readdir(directory).catch(() => [])).sort(
-    newestFirst
-  )) {
+  const entries = await readdir(directory).catch(() => []);
+  for (const entry of entries.toSorted(newestFirst)) {
     const path =
       // oxlint-disable-next-line no-await-in-loop -- looks at one version at a time
       !unfinished(entry) && (await executable(join(directory, entry), name));
@@ -232,7 +238,7 @@ async function install(name: Helper, release: Release) {
     throw new Error(
       "Couch's helpers aren't set up, so nothing can be downloaded."
     );
-  console.error(`Couch helpers: downloading ${name} ${release.version}`);
+  logFailure(`Couch helpers: downloading ${name} ${release.version}`);
   const { body, headers } = await get(release.url),
     hash = createHash("sha256"),
     length = headers.has("content-encoding")
@@ -240,7 +246,7 @@ async function install(name: Helper, release: Release) {
       : Number(headers.get("content-length")),
     data = new Uint8Array(length || 2 ** 29);
   let size = 0;
-  for await (const part of body!) {
+  for await (const part of present(body, "What the website sent")) {
     hash.update(part);
     data.set(part, size);
     size += part.length;
@@ -277,7 +283,7 @@ async function install(name: Helper, release: Release) {
     );
   await rm(target, { recursive: true, force: true });
   await rename(partial, target);
-  console.error(
+  logFailure(
     `Couch helpers: installed ${name} ${release.version} (SHA-256 verified)`
   );
   return {
@@ -330,7 +336,7 @@ async function check(name: Helper, update = false): Promise<Choice> {
       { origin: "system", path: system, version: systemVersion },
       copies
     );
-  const copy = (await managed())[0];
+  const [copy] = await managed();
   if (
     name === "mpv" &&
     process.platform === "darwin" &&
@@ -354,8 +360,8 @@ async function check(name: Helper, update = false): Promise<Choice> {
   }
   let error: string | undefined;
   const current = update
-    ? await latest(name).catch((failure: Error) => {
-        error = failure.message;
+    ? await latest(name).catch((failure: unknown) => {
+        error = messageOf(failure);
         return null;
       })
     : null;
@@ -380,20 +386,21 @@ async function check(name: Helper, update = false): Promise<Choice> {
   } catch (reason) {
     const failure = {
       latest: current?.version,
-      error: (reason as Error).message,
+      error: messageOf(reason),
     };
     const fallback: Choice | null = copy
       ? { ...copy, origin: "managed", ...failure }
       : system && systemVersion
         ? { origin: "system", path: system, version: systemVersion, ...failure }
         : null;
-    console.error(
-      `Couch helpers: couldn't download ${name}: ${(reason as Error).message}${fallback ? `; using ${fallback.path}` : ""}`
+    logFailure(
+      `Couch helpers: couldn't download ${name}: ${messageOf(reason)}${fallback ? `; using ${fallback.path}` : ""}`
     );
     if (fallback) return select(name, fallback, copies);
     if (update || (name === "mpv" && !assets?.[1])) throw reason;
     throw new Error(
-      `Couch couldn't download ${name}. Check the internet connection and try again.`
+      `Couch couldn't download ${name}. Check the internet connection and try again.`,
+      { cause: reason }
     );
   }
 }
@@ -408,13 +415,13 @@ function queueCheck(name: Helper, look: () => Promise<string>) {
     ) ?? Promise.resolve("");
   const next = previous.then((before) =>
     look().then((path) => {
-      if (path !== before) console.error(`Couch helpers: ${name} is ${path}`);
+      if (path !== before) logFailure(`Couch helpers: ${name} is ${path}`);
       return path;
     })
   );
-  next.catch((reason: Error) => {
+  next.catch((reason: unknown) => {
     if (chosen.get(name) === next) chosen.delete(name);
-    console.error(`Couch helpers: ${reason.message}`);
+    logFailure(`Couch helpers: ${messageOf(reason)}`);
   });
   chosen.set(name, next);
   return next;
@@ -428,13 +435,11 @@ export async function helpersToUpdate(directory: string): Promise<Helper[]> {
   const { selected } = await readStatus(directory);
   const needed =
     root && resolve(root) === resolve(directory) && chosen.has("mpv");
-  const mpv =
-    selected.mpv ||
-    needed ||
-    (await onPath("mpv")) ||
-    (await readdir(join(directory, "mpv")).catch(() => [])).some(
-      (entry) => !unfinished(entry)
-    );
+  let mpv = !!(selected.mpv || needed || (await onPath("mpv")));
+  if (!mpv) {
+    const entries = await readdir(join(directory, "mpv")).catch(() => []);
+    mpv = entries.some((entry) => !unfinished(entry));
+  }
   return [...names, ...(mpv ? ["mpv" as const] : [])];
 }
 
@@ -452,7 +457,8 @@ export async function updateHelper(
         "Couch's media helpers have not been started for this directory."
       );
     await queueCheck(name, async () => {
-      before = (await readStatus(directory)).selected[name]?.version;
+      const earlier = await readStatus(directory);
+      before = earlier.selected[name]?.version;
       choice = await check(name, true);
       return choice.path;
     });
@@ -462,7 +468,11 @@ export async function updateHelper(
         ? failure.message
         : "Couldn't update this tool. Try again.";
   }
-  const selected = choice ?? (await readStatus(directory)).selected[name];
+  let selected: Choice | SelectedHelper | undefined = choice;
+  if (!selected) {
+    const status = await readStatus(directory);
+    selected = status.selected[name];
+  }
   error ??= choice?.error ?? null;
   return {
     name,
@@ -481,39 +491,41 @@ export async function updateHelper(
   };
 }
 
+const checkAll = () => {
+  for (const name of names) void checkHelper(name);
+};
+
 export function startHelpers(directory: string) {
   root = directory;
   for (const entry of ["yt-dlp", "hold.json", "pins"])
     void rm(join(directory, entry), { recursive: true, force: true }).catch(
-      () => {}
+      constVoid
     );
   const certificates = [
     "/etc/ssl/cert.pem",
     "/etc/ssl/certs/ca-certificates.crt",
   ].find((file) => existsSync(file));
   if (certificates) process.env.SSL_CERT_FILE ??= certificates;
-  const all = () => {
-    for (const name of names) void checkHelper(name);
+  checkAll();
+  setInterval(checkAll, 24 * 60 * 60 * 1000).unref();
+}
+
+function hold(path: string) {
+  let released = false;
+  inUse.set(path, (inUse.get(path) ?? 0) + 1);
+  return {
+    path,
+    release(this: void) {
+      if (released) return;
+      released = true;
+      const count = present(inUse.get(path), "The count of who uses it") - 1;
+      if (count) inUse.set(path, count);
+      else inUse.delete(path);
+    },
   };
-  all();
-  setInterval(all, 24 * 60 * 60 * 1000).unref();
 }
 
 export async function takeHelper(name: Helper) {
-  const hold = (path: string) => {
-    let released = false;
-    inUse.set(path, (inUse.get(path) ?? 0) + 1);
-    return {
-      path,
-      release(this: void) {
-        if (released) return;
-        released = true;
-        const count = inUse.get(path)! - 1;
-        if (count) inUse.set(path, count);
-        else inUse.delete(path);
-      },
-    };
-  };
   const selected = hold(await (chosen.get(name) ?? checkHelper(name)));
   if (
     await access(selected.path, constants.X_OK).then(
