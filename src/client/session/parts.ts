@@ -1,6 +1,8 @@
 import { catchTaps } from "@avoid.quest/media/player";
 import { useCallback, useState } from "react";
 
+import { present } from "../../shared/present";
+import { ignore } from "../ignore";
 import { failed } from "../toasts";
 import { waitForTap } from "./tap-to-hear";
 
@@ -56,7 +58,7 @@ export const whenIdle = (work: () => void, options?: IdleRequestOptions) => {
 };
 
 export const prepare = (load: () => Promise<unknown>) =>
-  whenIdle(() => void load().catch(() => {}));
+  whenIdle(() => void load().catch(ignore));
 
 let stopCatching: ReturnType<typeof catchTaps> = () => [];
 export const catchEarlyTaps = () => {
@@ -73,7 +75,7 @@ export function renderInto(parent: HTMLElement | null) {
   if (player) show();
   else {
     places.add(show);
-    void loadPlayer().catch(() => {});
+    void loadPlayer().catch(ignore);
   }
   return () => {
     places.delete(show);
@@ -87,7 +89,8 @@ let listening: Listen | undefined;
 let isToJoin = false,
   livePlayer: typeof import("./live-player") | undefined;
 const mayJoin = () => {
-  const [on, , , , live] = listening ?? [];
+  const on = listening?.[0],
+    live = listening?.[4];
   return isToJoin && !document.hidden && !(on && live);
 };
 export const readyLive = () => {
@@ -110,7 +113,9 @@ export function liveToJoin(is: boolean) {
 }
 
 export const preparePlayer = () =>
-  prepare(async () => void (isToJoin || (await loadPlayer())));
+  prepare(async () => {
+    if (!isToJoin) await loadPlayer();
+  });
 
 export function listen(...wanted: Listen) {
   const [on, watch] = wanted;
@@ -118,12 +123,12 @@ export function listen(...wanted: Listen) {
   listening = wanted;
   readyLive();
   void loadSyncedSound().then(
-    (sound) => sound.listen(...listening!),
+    (sound) => sound.listen(...present(listening, "What to listen to")),
     (reason: unknown) => {
       if (listening !== wanted) return;
       if (!on && !watch) return waitForTap(null);
       failed("The sound didn't start.", reason);
-      waitForTap(() => listen(...listening!));
+      waitForTap(() => listen(...present(listening, "What to listen to")));
     }
   );
 }
