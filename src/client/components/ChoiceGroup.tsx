@@ -60,7 +60,7 @@ export function ChoiceGroup<T extends string>({
           value={option.value}
           disabled={option.disabled}
           tabIndex={choiceTabIndex(options, value, option.value)}
-          className="justify-start gap-2 px-2 aria-pressed:bg-transparent data-pressed:bg-transparent"
+          className="justify-start gap-2 px-2"
         >
           <Check
             aria-hidden="true"

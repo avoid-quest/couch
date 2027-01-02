@@ -62,11 +62,11 @@ export function Pictures({
           key={source.id}
           value={source.id}
           title={source.name}
-          className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start p-0 text-left focus-visible:bg-transparent aria-pressed:bg-transparent data-pressed:bg-transparent"
+          className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start p-0 text-left focus-visible:bg-transparent"
         >
           <span
             className={cn(
-              "bg-muted group-focus-visible/picture:outline-foreground grid aspect-video place-items-center overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent",
+              "bg-secondary group-focus-visible/picture:outline-foreground grid aspect-video place-items-center overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent",
               source.id === value && "outline-foreground"
             )}
           >

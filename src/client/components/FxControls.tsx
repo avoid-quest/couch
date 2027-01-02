@@ -10,6 +10,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  FieldLabel,
   Label,
   Select,
   SelectItem,
@@ -138,9 +139,9 @@ export function FxControls({
         className="flex min-h-11 items-center gap-2"
         title={unavailable}
       >
-        <Label htmlFor={id} className="flex-1 text-sm">
+        <FieldLabel htmlFor={id} className="flex-1">
           FX
-        </Label>
+        </FieldLabel>
         <CollapsibleTrigger
           render={<Button variant="ghost" />}
           aria-label="FX effects"

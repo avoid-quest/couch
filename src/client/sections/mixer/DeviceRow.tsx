@@ -1,4 +1,10 @@
-import { Button, ButtonLink, Label, Switch, Toggle } from "@avoid.quest/ui";
+import {
+  Button,
+  ButtonLink,
+  FieldLabel,
+  Switch,
+  Toggle,
+} from "@avoid.quest/ui";
 import { VolumeControl } from "@avoid.quest/ui/video";
 import { Link } from "@tanstack/react-router";
 import {
@@ -84,8 +90,7 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   );
 }
 
-const part =
-  "size-11 shrink-0 aria-pressed:bg-transparent data-pressed:bg-transparent";
+const part = "size-11 shrink-0";
 
 function Parts({
   row,
@@ -235,12 +240,12 @@ export function InSync({
   const id = useId();
   return (
     <div data-nav-row className="flex min-h-11 items-center gap-3 px-1 py-1">
-      <Label htmlFor={id} className="grid flex-1 cursor-pointer gap-0 text-sm">
+      <FieldLabel htmlFor={id} className="grid flex-1 cursor-pointer gap-0">
         In sync
         <span id={`${id}-help`} className="text-meta text-muted-foreground">
           Everybody a few seconds behind
         </span>
-      </Label>
+      </FieldLabel>
       <Switch
         id={id}
         aria-label="In sync"

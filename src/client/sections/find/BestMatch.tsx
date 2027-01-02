@@ -43,7 +43,7 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
       <CoverFrame
         {...coverOf(hit)}
         aria-hidden="true"
-        className="relative rounded-md [--cover-h:6rem] max-md:[--cover-w:36vw] md:row-span-2 md:[--cover-h:13rem]"
+        className="cover-h-24 md:cover-h-52 relative rounded-md max-md:[--cover-w:36vw] md:row-span-2"
       >
         <HitArt hit={hit} />
         <ArtLevel level={level} />

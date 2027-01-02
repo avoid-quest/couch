@@ -128,7 +128,6 @@
     "src/client/sections/now/PlayerSummary.tsx",
     "src/client/sections/now/QueuePanel.tsx",
     "src/client/sections/now/UpNextTool.tsx",
-    "src/client/sections/remote/RemotePage.tsx",
     "src/client/sections/settings/SettingsLayout.tsx",
     "src/client/sections/settings/SettingsNav.tsx",
     "src/client/sections/settings/SettingsSources.tsx",
