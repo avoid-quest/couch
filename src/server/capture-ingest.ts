@@ -62,7 +62,8 @@ export function acceptCaptureUpload(
     if (
       message.type !== "start" ||
       generation ||
-      !/^[\w-]{1,64}$/u.test(String(started)) ||
+      typeof started !== "string" ||
+      !/^[\w-]{1,64}$/u.test(started) ||
       typeof offsetUs !== "number" ||
       !Number.isSafeInteger(offsetUs) ||
       typeof rttUs !== "number" ||
@@ -71,7 +72,7 @@ export function acceptCaptureUpload(
       rttUs > 100_000
     )
       throw new Error("The capture clock could not be synchronized.");
-    generation = typeof started === "string" ? started : undefined;
+    generation = started;
     offset = offsetUs;
     arm();
   };
