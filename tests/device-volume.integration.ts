@@ -133,7 +133,7 @@ async function fixture() {
       });
       assert.ok(ok);
     },
-    queue: (id: string): Action => ({
+    queue: (id: string): Extract<Action, { type: "enqueue" }> => ({
       type: "enqueue",
       entry: { id, title: id, source: `${hub.origin}/api/health` },
     }),
@@ -675,7 +675,7 @@ void test(
         ...f.queue("both"),
         playNow: true,
         outputs,
-      } as Action);
+      });
       await until(() => playsWith()?.bass === -6);
       assert.equal(playsWith(a), undefined);
       await turn(0, 0);
@@ -695,7 +695,7 @@ void test(
         ...f.queue("alone"),
         playNow: true,
         deviceId: present(a).id,
-      } as Action);
+      });
       await until(
         () =>
           present(a).state.outputs?.length === 1 &&

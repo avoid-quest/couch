@@ -15,7 +15,14 @@ import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { openStore } from "../src/server/store";
 import type { LiveRelay } from "../src/shared/live-relay";
-import { textIn, present, statusOf, bodyOf, firstOf } from "./values.fixture";
+import {
+  textIn,
+  present,
+  statusOf,
+  bodyOf,
+  firstOf,
+  jsonIn,
+} from "./values.fixture";
 
 type OwnRelay = {
   enabled: boolean;
@@ -111,10 +118,12 @@ void test(
         method,
         headers: { Authorization: `Bearer ${token}`, Origin: hub.origin },
       });
-    const currentRelay = async (token: string) =>
-      (
-        (await bodyOf(request("/api/live/ice-servers", token))) as LiveRelay[]
-      ).find((value) => value.urls.startsWith("turn:"));
+    const currentRelay = async (token: string) => {
+      const all = await bodyOf<LiveRelay[]>(
+        request("/api/live/ice-servers", token)
+      );
+      return all.find((value) => value.urls.startsWith("turn:"));
+    };
     const deadline = Date.now() + 4000;
     let original: LiveRelay | undefined;
     while (!(original = await currentRelay(removedToken))) {
@@ -141,10 +150,10 @@ void test(
       child.stdin.write(`${JSON.stringify(relay)}\n`);
       const response = async () => {
         const { value } = await lines.next();
-        return JSON.parse(value ?? "null") as {
+        return jsonIn<{
           allocated?: boolean;
           released?: boolean;
-        };
+        }>(value ?? "null");
       };
       const { allocated } = await response();
       return {
@@ -309,10 +318,7 @@ void test(
     await request("/api/settings/live-relay", { relay: external });
     const state = () =>
       request("/api/settings/live-relay/local").then(readRelay);
-    const ice = () =>
-      request("/api/live/ice-servers").then((response) =>
-        response.json()
-      ) as Promise<RTCIceServer[]>;
+    const ice = () => bodyOf<RTCIceServer[]>(request("/api/live/ice-servers"));
     const turns = async () => {
       const all = await ice();
       return all.filter((value) => String(value.urls).startsWith("turn:"));

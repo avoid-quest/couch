@@ -22,10 +22,11 @@ import {
   type PlaybackClock,
 } from "../src/client/session/playback-clock";
 import { isTvPresentation } from "../src/client/session/presentation";
+import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
-import type { Action } from "../src/shared/protocol";
+import type { Action, PlayerState } from "../src/shared/protocol";
 import { avoidRadioPlaylistId } from "../src/shared/radio";
-import { present, wait as waitFor } from "./page.fixture";
+import { present, wait as waitFor, standIn } from "./page.fixture";
 
 const wait = (ms = 160) => waitFor(ms);
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";
@@ -301,7 +302,7 @@ export async function mountUiAudit(
       );
     return Response.json(body);
   };
-  const baseState = {
+  const baseState = standIn<ClientSessionState>({
     installationName: "Living room",
     playback: "p",
     controlling: id,
@@ -312,8 +313,6 @@ export async function mountUiAudit(
       playbackId: "p",
       speed: 1,
       volume: 50,
-      position: 120,
-      duration: 900,
       seekable: true,
       tracks: [],
       error: null,
@@ -322,7 +321,6 @@ export async function mountUiAudit(
       {
         id,
         name: "Studio browser",
-        role: "administrator",
         online: true,
         volume: 50,
         muted: false,
@@ -362,12 +360,11 @@ export async function mountUiAudit(
       device: { audioDelay: 0 },
     },
     activeProfile: { id: "default", name: "Everyone" },
-    profiles: [{ id: "default", name: "Everyone" }],
     autoplay: { enabled: true, contextTitle: null, upcoming: [] },
     versions: {},
     administratorClaimed: true,
-  };
-  let gate = {
+  });
+  let gate = standIn<SessionGateValue>({
     credentials: {
       origin: location.origin,
       token: "visual-fixture",
@@ -390,22 +387,33 @@ export async function mountUiAudit(
       systemAudio: false,
       tvPresentation: false,
     },
-    videoQualityPreference: { quality: "auto", setQuality: () => {} },
-    screenWakeLock: { enabled: false, setEnabled: () => {} },
+    videoQualityPreference: {
+      quality: "auto",
+      own: "auto",
+      error: null,
+      save: () => {},
+    },
+    screenWakeLock: {
+      enabled: false,
+      supported: false,
+      error: null,
+      reason: null,
+      retryable: false,
+      retry: () => {},
+      save: () => {},
+    },
     run: (action: Action) =>
       Promise.try(() => {
         actions.push(action);
         return true;
       }),
-    setError: () => {},
     offerUndo: () => {},
     unpair: () => {},
     setCredentials: () => {},
     remoteControlEnabled: true,
     booting: false,
-    error: null,
     state: baseState,
-  } as unknown as SessionGateValue;
+  });
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -441,13 +449,17 @@ export async function mountUiAudit(
   return {
     async go(
       href: string,
-      options: { player?: string; video?: boolean; live?: boolean } = {}
+      options: {
+        player?: PlayerState["status"];
+        video?: boolean;
+        live?: boolean;
+      } = {}
     ) {
       const current = options.live
         ? {
             ...entry,
             source: `radio:${station.id}`,
-            kind: "radio",
+            kind: "radio" as const,
             live: true,
             title: station.name,
             creator: undefined,
@@ -455,7 +467,7 @@ export async function mountUiAudit(
             subtitle: undefined,
           }
         : entry;
-      gate = {
+      gate = standIn<SessionGateValue>({
         ...gate,
         state: {
           ...baseState,
@@ -465,9 +477,11 @@ export async function mountUiAudit(
           outputs: [
             { deviceId: id, picture: options.video ?? false, sound: true },
           ],
-          playbacks: [{ ...baseState.playbacks[0], audioOnly: !options.video }],
+          playbacks: [
+            { ...present(baseState.playbacks)[0], audioOnly: !options.video },
+          ],
         },
-      } as SessionGateValue;
+      });
       render();
       await router.navigate({ href });
       await wait(350);

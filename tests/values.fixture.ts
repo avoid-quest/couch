@@ -7,7 +7,7 @@ import type {
 import type { lookup } from "node:dns/promises";
 import { once } from "node:events";
 import type { ClientRequest, IncomingMessage } from "node:http";
-import { connect, type Server } from "node:net";
+import { connect, type AddressInfo, type Server } from "node:net";
 import { promisify } from "node:util";
 
 import type {
@@ -58,6 +58,13 @@ export async function closed(server: {
 export async function listening(server: Server) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+}
+
+export function portOf(server: { address: () => AddressInfo | string | null }) {
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("This server has no port.");
+  return address.port;
 }
 
 export async function connects(address: string) {

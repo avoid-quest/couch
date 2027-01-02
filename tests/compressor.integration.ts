@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -13,7 +12,7 @@ import { effect } from "@avoid.quest/media/opendaw";
 import { openStore } from "../src/server/store";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present, listening } from "./values.fixture";
+import { present, listening, portOf } from "./values.fixture";
 
 void test(
   "Direct compression prepares readable bytes without grouping, preserves position and device volume, and persists per Playback",
@@ -145,7 +144,7 @@ void test(
       );
     });
     await listening(files);
-    const origin = `http://127.0.0.1:${(files.address() as AddressInfo).port}`;
+    const origin = `http://127.0.0.1:${portOf(files)}`;
     try {
       let client = f.publisher;
       const other = f.receiver,

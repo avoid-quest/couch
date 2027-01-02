@@ -81,7 +81,7 @@ function fixture(t: TestContext) {
     { version: string; data: Uint8Array<ArrayBuffer>; sha256: string }
   >();
   const state = {
-    requests: [] as string[],
+    requests: new Array<string>(),
     offline: false,
     downloadError: false,
   };

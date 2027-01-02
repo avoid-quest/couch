@@ -5,7 +5,7 @@ import { connect, type Socket } from "node:net";
 import { tmpdir, networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { connect as connectTLS, type TLSSocket } from "node:tls";
+import { connect as connectTLS, TLSSocket } from "node:tls";
 
 import WebSocket from "ws";
 
@@ -88,7 +88,10 @@ async function fixture(
       once(socket, secure ? "secureConnect" : "connect"),
       "client connection"
     );
-    if (secure) assert.equal((socket as TLSSocket).authorized, true);
+    assert.ok(
+      !secure || (socket instanceof TLSSocket && socket.authorized),
+      "trusted"
+    );
     return socket;
   }
   async function ws(path: string) {

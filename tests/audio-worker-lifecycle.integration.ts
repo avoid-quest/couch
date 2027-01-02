@@ -11,7 +11,7 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 import { nodeExecutables } from "./executable.fixture";
-import { present, closed, listening } from "./values.fixture";
+import { present, closed, listening, portOf } from "./values.fixture";
 
 const until = async (check: () => boolean) => {
   const deadline = Date.now() + 5000;
@@ -77,7 +77,7 @@ async function fixture(t: TestContext) {
     load: {
       type: "load" as const,
       playbackId: "item",
-      source: `http://127.0.0.1:${(source.address() as { port: number }).port}/input`,
+      source: `http://127.0.0.1:${portOf(source)}/input`,
     },
   };
 }

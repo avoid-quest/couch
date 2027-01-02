@@ -11,7 +11,7 @@ import { WebSocketServer } from "ws";
 
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
-import { textIn, present, never } from "./values.fixture";
+import { textIn, present, never, portOf } from "./values.fixture";
 
 const until = async (check: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
@@ -601,7 +601,7 @@ for (const [when, sampleRate, atStart, twice] of [
         {
           eval: true,
           workerData: {
-            url: `ws://127.0.0.1:${(server.address() as { port: number }).port}`,
+            url: `ws://127.0.0.1:${portOf(server)}`,
             sampleRate,
           },
         }

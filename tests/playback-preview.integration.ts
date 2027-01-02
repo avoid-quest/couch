@@ -19,7 +19,7 @@ import type {
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
-import { present, statusOf } from "./values.fixture";
+import { present, statusOf, jsonIn } from "./values.fixture";
 import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const until = async (check: () => boolean) => {
@@ -198,9 +198,9 @@ void test("hls: a controller without media reads the current preview; private, r
   const response = await read();
   assert.equal(response.status, 200);
   const text = await response.text();
-  const { cues } = JSON.parse(text) as {
+  const { cues } = jsonIn<{
     cues: { url: string; endSec: number }[];
-  };
+  }>(text);
   assert.ok(cues.every((cue) => cue.url === "0"));
   assert.equal(cues.at(-1)?.endSec, 32);
   assert.ok(!text.includes("preview.example"));

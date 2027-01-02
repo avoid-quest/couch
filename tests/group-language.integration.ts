@@ -9,7 +9,7 @@ import { checkHelper, helper, startHelpers } from "../src/server/helpers";
 import type { MediaTrack, PlaybackCommand } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present, closed, listening } from "./values.fixture";
+import { present, closed, listening, portOf, jsonIn } from "./values.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const tracks = (selected: number): MediaTrack[] =>
@@ -53,7 +53,7 @@ async function fixture(t: TestContext, preference = "en") {
     media.closeAllConnections();
     await closed(media);
   });
-  const origin = `http://127.0.0.1:${(media.address() as { port: number }).port}`,
+  const origin = `http://127.0.0.1:${portOf(media)}`,
     source = `${origin}/master.m3u8`;
   const f = await liveFixture();
   t.after(() => f.close());
@@ -88,7 +88,7 @@ async function fixture(t: TestContext, preference = "en") {
     readFileSync(log, "utf8")
       .split("\n")
       .filter(Boolean)
-      .map((line) => JSON.parse(line) as string[]);
+      .map((line) => jsonIn<string[]>(line));
   const decodedSource = (index = invocations().length - 1) => {
     const args = present(invocations()[index]);
     return upstream(present(args[args.indexOf("-i") + 1]));

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -22,7 +21,7 @@ import type {
 import { resultOk } from "./hub-authority.fixture";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { present, listening } from "./values.fixture";
+import { present, listening, portOf } from "./values.fixture";
 import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const kinds = (tracks: MediaTrack[] | undefined) =>
@@ -553,7 +552,7 @@ async function songs(t: TestContext) {
     response.once("close", () => readers.delete(response));
   });
   await listening(server);
-  const { port } = server.address() as AddressInfo,
+  const port = portOf(server),
     source = (id: string) => `http://127.0.0.1:${port}/${id}.wav`;
   const f = await liveFixture({
     media: {

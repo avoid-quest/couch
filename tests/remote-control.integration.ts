@@ -17,7 +17,7 @@ import type {
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { atOnce, liveFixture } from "./live-input.fixture";
-import { urlOf, present, closed, listening } from "./values.fixture";
+import { urlOf, present, closed, listening, wrongly } from "./values.fixture";
 import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
@@ -184,18 +184,19 @@ void test(
           (message) => message.type === "navigation" && message.key === "menu"
         )
       );
-      await assert.rejects(
-        f.phone.command(
-          { type: "navigate", key: "hold" as "menu", deviceId: tvId },
-          tvId
-        ),
-        /No command result/u
-      );
+      await assert.rejects(async () => {
+        await wrongly((action) => f.phone.command(action, tvId), {
+          type: "navigate",
+          key: "hold",
+          deviceId: tvId,
+        });
+      }, /No command result/u);
       assert.equal(
-        f.tv.messages.some(
-          (message) =>
-            message.type === "navigation" && (message.key as string) === "hold"
-        ),
+        f.tv.messages
+          .flatMap((message): string[] =>
+            message.type === "navigation" ? [message.key] : []
+          )
+          .includes("hold"),
         false
       );
       assert.equal(

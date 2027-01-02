@@ -334,9 +334,8 @@ export async function prepareSeekPerformance(audioUrl?: string) {
     return originalRect.call(this);
   };
   const pointerEvents: unknown[] = [];
-  const capture = (event: Event) => {
-    const e = event as PointerEvent,
-      target = e.target;
+  const capture = (e: PointerEvent) => {
+    const { target } = e;
     pointerEvents.push({
       phase,
       type: e.type,
@@ -350,13 +349,13 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       y: e.clientY,
     });
   };
-  for (const name of [
+  const pointerNames = [
     "pointerdown",
     "pointerup",
     "gotpointercapture",
     "lostpointercapture",
-  ])
-    document.addEventListener(name, capture);
+  ] as const;
+  for (const name of pointerNames) document.addEventListener(name, capture);
   const onMove = () => {
     moves++;
   };
@@ -443,12 +442,7 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       clearInterval(clock);
       cancelAnimationFrame(frame);
       tasks.disconnect();
-      for (const name of [
-        "pointerdown",
-        "pointerup",
-        "gotpointercapture",
-        "lostpointercapture",
-      ])
+      for (const name of pointerNames)
         document.removeEventListener(name, capture);
       document.removeEventListener("pointermove", onMove);
       Element.prototype.getBoundingClientRect = originalRect;

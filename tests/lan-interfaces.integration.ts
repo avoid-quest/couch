@@ -44,9 +44,9 @@ function command(t: TestContext, file: string, output: string | Error) {
       if (output instanceof Error) throw output;
       return { stdout: output, stderr: "" };
     });
-  childProcess.execFile = Object.assign(run, {
-    [promisify.custom]: run,
-  }) as unknown as typeof childProcess.execFile;
+  Object.assign(childProcess, {
+    execFile: Object.assign(run, { [promisify.custom]: run }),
+  });
   t.after(() => {
     childProcess.execFile = original;
     syncBuiltinESMExports();

@@ -453,7 +453,7 @@ void test(
         },
         { type: "mute", deviceId: other.id, muted: !before.muted },
         { type: "tone", deviceId: other.id, bass: 6, treble: 0 },
-      ] as Action[]) {
+      ] satisfies Action[]) {
         const denied = await f.receiver.command(action);
         assert.equal(
           denied.ok,
@@ -496,7 +496,7 @@ void test(
         { type: "output", deviceId: other.id, level: 0 },
         { type: "output", deviceId: other.id, level: 20 },
         { type: "output", deviceId: other.id, delay: 500 },
-      ] as Action[]) {
+      ] satisfies Action[]) {
         const denied = await f.receiver.command(action);
         assert.equal(
           denied.ok,

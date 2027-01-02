@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import electron from "electron";
 import { WebSocketServer } from "ws";
 
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
+import { electronPath } from "./electron.fixture";
 import { present } from "./values.fixture";
 
 const blockMs = 400;
@@ -88,7 +88,7 @@ async function run(inMain: boolean) {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   const child = Bun.spawn(
-    [electron as unknown as string, probe, ...(inMain ? ["--in-main"] : [])],
+    [electronPath, probe, ...(inMain ? ["--in-main"] : [])],
     {
       env,
       stdout: "pipe",

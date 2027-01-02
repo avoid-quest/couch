@@ -17,8 +17,15 @@ async function check({
   unhealthy = false,
   remote = false,
   linkedData = false,
-  mediaFirst = undefined as boolean | undefined,
+  mediaFirst,
   mediaResponse = "missing",
+}: {
+  wrongData?: boolean;
+  unhealthy?: boolean;
+  remote?: boolean;
+  linkedData?: boolean;
+  mediaFirst?: boolean;
+  mediaResponse?: string;
 } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "couch-tv-health-"));
   const database = join(directory, "couch.sqlite");

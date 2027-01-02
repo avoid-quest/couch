@@ -12,7 +12,7 @@ import { present, standIn, bodyOf } from "./values.fixture";
 const mediaId = `media:${"a".repeat(64)}`;
 async function read(store: Store, query = ""): Promise<HistoryItem[]> {
   const catalog = createCatalog({
-    radio: {} as Parameters<typeof createCatalog>[0]["radio"],
+    radio: standIn<Parameters<typeof createCatalog>[0]["radio"]>({}),
     viewing: {
       store,
       continuing: createContinue({ store }),

@@ -66,13 +66,13 @@ async function fixture(t: TestContext) {
     );
     clients.push(client);
     if (minBufferMs === null) {
-      const declaring = client as unknown as {
-        fullPlayerState(): Record<string, unknown>;
-      };
-      const full = declaring.fullPlayerState.bind(client);
-      declaring.fullPlayerState = () => ({
-        ...full(),
-        min_buffer_ms: undefined,
+      // oxlint-disable-next-line typescript/no-unsafe-assignment -- The library keeps this to itself, so it has no type.
+      const full: () => object = client["fullPlayerState"];
+      Object.assign(client, {
+        fullPlayerState: () => ({
+          ...full.call(client),
+          min_buffer_ms: undefined,
+        }),
       });
     }
     const frames: {

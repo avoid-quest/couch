@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { parseCommand } from "../src/server/validation";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present, closed, listening } from "./values.fixture";
+import { present, closed, listening, portOf } from "./values.fixture";
 
 for (const master of ["/master.m3u8", "/stream"])
   void test(
@@ -32,7 +32,7 @@ for (const master of ["/master.m3u8", "/stream"])
         else response.end("fixture media");
       });
       await listening(media);
-      const source = `http://127.0.0.1:${(media.address() as { port: number }).port}${master}`;
+      const source = `http://127.0.0.1:${portOf(media)}${master}`;
       const f = await liveFixture();
       try {
         resultOk(

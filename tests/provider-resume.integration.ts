@@ -15,7 +15,7 @@ import type {
   QueueEntry,
 } from "../src/shared/protocol";
 import type { HistoryItem } from "../src/shared/viewing";
-import { present, statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf, standIn } from "./values.fixture";
 
 async function readHistory(response: Response) {
   const { items } = await bodyOf<{ items: HistoryItem[] }>(response);
@@ -72,10 +72,10 @@ for (const source of [
         }
       );
       const catalog = createCatalog({
-        radio: {} as Parameters<typeof createCatalog>[0]["radio"],
+        radio: standIn<Parameters<typeof createCatalog>[0]["radio"]>({}),
         viewing: {
           store,
-          session: session as unknown as Viewing,
+          session: standIn<Viewing>(session),
           continuing: createContinue({ store }),
         },
       });
@@ -229,10 +229,10 @@ void test("history selection validates context and preserves profile, authorizat
     }
   );
   const catalog = createCatalog({
-    radio: {} as Parameters<typeof createCatalog>[0]["radio"],
+    radio: standIn<Parameters<typeof createCatalog>[0]["radio"]>({}),
     viewing: {
       store,
-      session: session as unknown as Viewing,
+      session: standIn<Viewing>(session),
       continuing: createContinue({ store }),
     },
   });
@@ -490,10 +490,10 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
     }
   );
   const catalog = createCatalog({
-    radio: {} as Parameters<typeof createCatalog>[0]["radio"],
+    radio: standIn<Parameters<typeof createCatalog>[0]["radio"]>({}),
     viewing: {
       store,
-      session: session as unknown as Viewing,
+      session: standIn<Viewing>(session),
       continuing: createContinue({ store }),
     },
   });

@@ -11,7 +11,7 @@ import {
 
 import { createScheduledAudio } from "../src/server/scheduled-audio";
 import type { PlayerState } from "../src/shared/protocol";
-import { present, closed, listening } from "./values.fixture";
+import { present, closed, listening, portOf } from "./values.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -59,7 +59,7 @@ async function programme(t: TestContext) {
     stdio: PassThrough[];
   })[] = [];
   const spawn = cp.spawn;
-  cp.spawn = (() => {
+  const start = () => {
     const child = Object.assign(new ChildProcess(), {
       stdout: new PassThrough(),
       stderr: new PassThrough(),
@@ -73,7 +73,8 @@ async function programme(t: TestContext) {
     });
     children.push(child);
     return child;
-  }) as typeof spawn;
+  };
+  Object.assign(cp, { spawn: start });
   syncBuiltinESMExports();
   const source = createServer((_request, response) =>
     response.end("synthetic source")
@@ -104,7 +105,7 @@ async function programme(t: TestContext) {
     source.closeAllConnections();
     await closed(source);
   });
-  const url = `http://127.0.0.1:${(source.address() as { port: number }).port}/input`;
+  const url = `http://127.0.0.1:${portOf(source)}/input`;
   group.members([{ deviceId: "unconnected", level: 100 }]);
   return { group, states, errors, children, url, requested: () => requested };
 }
@@ -213,7 +214,7 @@ void test("a live picture-only group plays on its plain timeline when the decode
   const cp = process.getBuiltinModule("node:child_process");
   const children: ChildProcess[] = [];
   const spawn = cp.spawn;
-  cp.spawn = (() => {
+  const start = () => {
     const child = Object.assign(new ChildProcess(), {
       stdout: new PassThrough(),
       stderr: new PassThrough(),
@@ -227,7 +228,8 @@ void test("a live picture-only group plays on its plain timeline when the decode
     });
     children.push(child);
     return child;
-  }) as typeof spawn;
+  };
+  Object.assign(cp, { spawn: start });
   syncBuiltinESMExports();
   const source = createServer((_request, response) =>
     response.end("synthetic source")
@@ -250,7 +252,7 @@ void test("a live picture-only group plays on its plain timeline when the decode
     source.closeAllConnections();
     await closed(source);
   });
-  const url = `http://127.0.0.1:${(source.address() as { port: number }).port}/live`;
+  const url = `http://127.0.0.1:${portOf(source)}/live`;
   group.send({ type: "load", playbackId: "A", source: url, live: true });
   await until(() => children.length > 0);
   present(children[0]).emit("close", 1);

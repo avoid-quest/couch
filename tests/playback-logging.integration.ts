@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -20,7 +19,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
-import { present, listening, statusOf } from "./values.fixture";
+import { present, listening, statusOf, portOf } from "./values.fixture";
 import { onMessage } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean) {
@@ -314,7 +313,7 @@ void test(
     await listening(source);
     t.after(() => source.close());
     const f = await fixture(t);
-    const { port } = source.address() as AddressInfo;
+    const port = portOf(source);
     await f.command({
       type: "enqueue",
       entry: {

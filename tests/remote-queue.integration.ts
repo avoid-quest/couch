@@ -245,10 +245,10 @@ for (const target of [undefined, tvId])
       );
       await until(() => f.phone.state.autoplay?.upcoming.length === 2);
       const [first, second] = present(f.phone.state.autoplay).upcoming;
-      const evening = async () =>
-        (
-          (await bodyOf(api("", {}))) as { playlist: SavedPlaylist }
-        ).playlist.entries.map(({ title }) => title);
+      const evening = async () => {
+        const made = await bodyOf<{ playlist: SavedPlaylist }>(api("", {}));
+        return made.playlist.entries.map(({ title }) => title);
+      };
       const titles = f.phone.state.queue.map(({ title }) => title);
       assert.deepEqual(await evening(), [
         ...titles,
@@ -478,14 +478,10 @@ void test("saved lists capture the caller's selected Up next and reject stale re
       await statusOf(api(f.phoneToken, `/${playlist.id}`, exhausted)),
       401
     );
-    assert.deepEqual(
-      (
-        (await bodyOf(api(hostToken, `/${playlist.id}`))) as {
-          playlist: SavedPlaylist;
-        }
-      ).playlist,
-      playlist
+    const read = await bodyOf<{ playlist: SavedPlaylist }>(
+      api(hostToken, `/${playlist.id}`)
     );
+    assert.deepEqual(read.playlist, playlist);
   } finally {
     await f.close();
   }
