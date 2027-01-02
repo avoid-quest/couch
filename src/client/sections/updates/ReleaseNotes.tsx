@@ -252,10 +252,12 @@ function OlderReleases({
           >
             {older ? "Hide release history" : "Release history"}
           </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-6 pt-3">
-            {history.map((release) => (
-              <ReleaseEntry release={release} key={release.version} />
-            ))}
+          <CollapsibleContent>
+            <div className="space-y-6 pt-3">
+              {history.map((release) => (
+                <ReleaseEntry release={release} key={release.version} />
+              ))}
+            </div>
           </CollapsibleContent>
         </Collapsible>
       )}
@@ -300,6 +302,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
         release.items.join("\n") !== changed[index]?.items.join("\n")
     );
   return (
+    // oxlint-disable-next-line shadcn/no-arbitrary-values -- A line of up to 72 letters is easy to read.
     <div className="max-w-[72ch] space-y-5">
       {ranges.size > 1 && (
         <DeviceChoice
