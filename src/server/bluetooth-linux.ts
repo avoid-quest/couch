@@ -36,9 +36,10 @@ async function run(
     (answer) => ({ stdout: answer.stdout, error: undefined }),
     (reason: unknown) => ({ stdout: answerOf(reason), error: reason })
   );
-  const failure = /^.*(?:Failed|not available|No default controller).*$/mu
-    .exec(stdout)?.[0]
-    ?.trim();
+  const failure =
+    /^.*(?:Failed|not available|No default controller|Too many arguments).*$/mu
+      .exec(stdout)?.[0]
+      ?.trim();
   if (error === undefined && !failure) return stdout;
   throw new Error(
     failure ??
@@ -47,17 +48,40 @@ async function run(
         : "Bluetooth isn't running. Check that bluez is installed on this computer.")
   );
 }
-const devices = async (program: string, filter?: string) => {
-  const list = await run(
-    program,
-    filter ? ["devices", filter] : ["devices"],
-    4_000
-  );
+const devices = async (program: string, ...question: string[]) => {
+  const list = await run(program, question, 4_000);
   return new Set(
     list
       .matchAll(/^Device (?<address>(?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gmu)
-      .map(({ groups }) => groups?.address)
+      .map(({ groups: { address = "" } = {} }) => address)
   );
+};
+const oneByOne = async (program: string) => {
+  const paired = await devices(program, "paired-devices");
+  const trusted = new Set<string>(),
+    connected = new Set<string>();
+  await Promise.all(
+    [...paired].map(async (address) => {
+      const about = await run(program, ["info", address], 4_000).catch(
+        () => ""
+      );
+      if (/^\s*Trusted: yes/mu.test(about)) trusted.add(address);
+      if (/^\s*Connected: yes/mu.test(about)) connected.add(address);
+    })
+  );
+  return [paired, trusted, connected] as const;
+};
+const known = async (program: string) => {
+  try {
+    return await Promise.all([
+      devices(program, "devices", "Paired"),
+      devices(program, "devices", "Trusted"),
+      devices(program, "devices", "Connected"),
+    ]);
+  } catch (error) {
+    if (!/Too many arguments/u.test(messageOf(error))) throw error;
+    return oneByOne(program);
+  }
 };
 const blocked = () => {
   try {
@@ -144,11 +168,9 @@ export function linuxBluetooth(program = "/usr/bin/bluetoothctl") {
       }
     );
     if (!controller) return { adapter: "absent", devices: [], operation };
-    const [all, paired, trusted, connected] = await Promise.all([
+    const [all, [paired, trusted, connected]] = await Promise.all([
       run(program, ["devices"], 4_000),
-      devices(program, "Paired"),
-      devices(program, "Trusted"),
-      devices(program, "Connected"),
+      known(program),
     ]);
     return {
       adapter:
