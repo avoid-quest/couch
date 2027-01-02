@@ -33,6 +33,7 @@ import {
   find,
   network,
   press,
+  replaced,
   shown,
   strike,
   until,
@@ -154,7 +155,7 @@ async function open(
   answer = (_action: Action) => true
 ) {
   const sent: Action[] = [];
-  const web = network(() => undefined);
+  const web = network();
   const clock = {
     ...emptyPlaybackClock,
     playbackId: state.player.playbackId,
@@ -491,14 +492,16 @@ const Session = () => {
 
 test("the page holds its place for Live and for a Playback that sounds here, and tells whether it's quiet", async () => {
   const silent: HTMLAudioElement[] = [];
-  Object.assign(globalThis, {
-    Audio: class extends Audio {
+  using _audio = replaced(
+    globalThis,
+    "Audio",
+    class extends Audio {
       constructor() {
         super();
         silent.push(this);
       }
-    },
-  });
+    }
+  );
   const live = fixture();
   await using page = await open(live, () => <Session />);
   const holds = async (next: ClientSessionState) => {
@@ -550,17 +553,16 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
       this.position = position;
     },
   };
-  Object.defineProperty(navigator, "mediaSession", {
-    configurable: true,
-    value: mediaSession,
-  });
-  Object.assign(globalThis, {
-    MediaMetadata: class {
+  using _session = replaced(navigator, "mediaSession", mediaSession);
+  using _metadata = replaced(
+    globalThis,
+    "MediaMetadata",
+    class {
       constructor(metadata: MediaMetadataInit) {
         Object.assign(this, metadata);
       }
-    },
-  });
+    }
+  );
   const none = { ...fixture(), queue: [], currentEntryId: null };
   await using page = await open(none, () => <Session />);
   let state: ClientSessionState = none;
