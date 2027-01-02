@@ -40,7 +40,6 @@
   "no-empty-function": [
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
-    "src/client/session/parts.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
     "src/server/hub.ts",
@@ -100,7 +99,6 @@
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-meaningless-void-operator": [
-    "src/client/session/parts.ts",
     "src/server/hub.ts"
   ],
   "typescript/no-misused-promises": [
@@ -110,7 +108,6 @@
     "src/client/session/live-player.ts",
     "src/client/session/live-video.ts",
     "src/client/session/live.ts",
-    "src/client/session/parts.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
     "src/server/audio-worker.ts",
@@ -180,9 +177,6 @@
   ],
   "unicorn/no-await-expression-member": [
     "src/server/hub.ts"
-  ],
-  "unicorn/no-unreadable-array-destructuring": [
-    "src/client/session/parts.ts"
   ],
   "unicorn/prefer-number-properties": [
     "src/server/session.ts"
