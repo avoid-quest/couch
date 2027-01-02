@@ -97,16 +97,6 @@ export function useNothingYet() {
   return !recentRadio.length && counts.every(({ data }) => data === 0);
 }
 
-export function ChannelsRow() {
-  return (
-    <Shelf title="Channels">
-      {firstChannels.map((channel) => (
-        <Channel key={channel.url} channel={channel} />
-      ))}
-    </Shelf>
-  );
-}
-
 function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
   const { credentials } = useShell();
   const { saved, disabled, run } = useSave(credentials)({
@@ -123,6 +113,16 @@ function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
       aria-pressed={saved}
       onClick={() => !disabled && run()}
     />
+  );
+}
+
+export function ChannelsRow() {
+  return (
+    <Shelf title="Channels">
+      {firstChannels.map((channel) => (
+        <Channel key={channel.url} channel={channel} />
+      ))}
+    </Shelf>
   );
 }
 

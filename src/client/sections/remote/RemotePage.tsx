@@ -46,6 +46,89 @@ import type { Action } from "../../../shared/protocol";
 import type { RemoteTextField } from "../../../shared/remote";
 import { typedFor, type Typed } from "./typed";
 
+function Timeline({
+  state,
+  connected,
+}: {
+  state: ClientSessionState;
+  connected: boolean;
+}) {
+  const { position } = usePlaybackClock();
+  const says = metaLine(
+    chapterAt(state.player.chapters, position).name,
+    useEndTime(state)
+  );
+  return (
+    <div className="relative">
+      <PlaybackTimeline
+        state={state}
+        connected={connected}
+        times="below"
+        timesClassName="text-sm"
+      />
+      <p className="text-body text-muted-foreground pointer-events-none absolute inset-x-16 bottom-0 truncate text-center">
+        {says}
+      </p>
+    </div>
+  );
+}
+
+function RemoteText({
+  field,
+  connected,
+  send,
+}: {
+  field: RemoteTextField | null;
+  connected: boolean;
+  send: (token: string, text: string, submit: boolean) => Promise<boolean>;
+}) {
+  const [typed, setTyped] = useState<Typed | null>(null);
+  const [pending, setPending] = useState(false);
+  const own = typedFor(typed, field);
+  if (own !== typed) setTyped(own);
+  else if (!connected && !field && typed?.token)
+    setTyped({ ...typed, token: null });
+  if (!field) return null;
+  const { kind, token } = field;
+  const text = own?.text ?? field.value;
+  return (
+    <form
+      className="w-full"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (pending) return;
+        setPending(true);
+        await send(token, text, field.submit).finally(() => setPending(false));
+      }}
+    >
+      <InputGroup className="min-h-11">
+        <InputGroupInput
+          aria-label={`Type in ${field.label} on the TV`}
+          placeholder={field.label}
+          value={text}
+          maxLength={field.maxLength}
+          onChange={(event) =>
+            setTyped({ kind, token, text: event.target.value })
+          }
+          enterKeyHint="send"
+          autoComplete="off"
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            type="submit"
+            size="icon-sm"
+            className="min-h-11 min-w-11"
+            aria-label="Send"
+            disabled={pending}
+          >
+            <SendHorizontal aria-hidden="true" />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+    </form>
+  );
+}
+
 export function RemotePage() {
   const { state, connected, tvPresentation, credentials, run } =
     useSessionGate();
@@ -269,88 +352,5 @@ export function RemotePage() {
         </ButtonLink>
       )}
     </div>
-  );
-}
-
-function Timeline({
-  state,
-  connected,
-}: {
-  state: ClientSessionState;
-  connected: boolean;
-}) {
-  const { position } = usePlaybackClock();
-  const says = metaLine(
-    chapterAt(state.player.chapters, position).name,
-    useEndTime(state)
-  );
-  return (
-    <div className="relative">
-      <PlaybackTimeline
-        state={state}
-        connected={connected}
-        times="below"
-        timesClassName="text-sm"
-      />
-      <p className="text-body text-muted-foreground pointer-events-none absolute inset-x-16 bottom-0 truncate text-center">
-        {says}
-      </p>
-    </div>
-  );
-}
-
-function RemoteText({
-  field,
-  connected,
-  send,
-}: {
-  field: RemoteTextField | null;
-  connected: boolean;
-  send: (token: string, text: string, submit: boolean) => Promise<boolean>;
-}) {
-  const [typed, setTyped] = useState<Typed | null>(null);
-  const [pending, setPending] = useState(false);
-  const own = typedFor(typed, field);
-  if (own !== typed) setTyped(own);
-  else if (!connected && !field && typed?.token)
-    setTyped({ ...typed, token: null });
-  if (!field) return null;
-  const { kind, token } = field;
-  const text = own?.text ?? field.value;
-  return (
-    <form
-      className="w-full"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (pending) return;
-        setPending(true);
-        await send(token, text, field.submit).finally(() => setPending(false));
-      }}
-    >
-      <InputGroup className="min-h-11">
-        <InputGroupInput
-          aria-label={`Type in ${field.label} on the TV`}
-          placeholder={field.label}
-          value={text}
-          maxLength={field.maxLength}
-          onChange={(event) =>
-            setTyped({ kind, token, text: event.target.value })
-          }
-          enterKeyHint="send"
-          autoComplete="off"
-        />
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            type="submit"
-            size="icon-sm"
-            className="min-h-11 min-w-11"
-            aria-label="Send"
-            disabled={pending}
-          >
-            <SendHorizontal aria-hidden="true" />
-          </InputGroupButton>
-        </InputGroupAddon>
-      </InputGroup>
-    </form>
   );
 }

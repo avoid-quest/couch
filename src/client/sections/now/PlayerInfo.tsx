@@ -54,6 +54,21 @@ const focusFirstButton = (element: HTMLElement | null) => {
   element?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
 };
 
+export function PlayerEndTime({
+  state,
+  className,
+}: {
+  state: ClientSessionState | null;
+  className?: string;
+}) {
+  const ends = useEndTime(state);
+  return ends ? (
+    <p data-player-ends className={className}>
+      {ends}
+    </p>
+  ) : null;
+}
+
 export function PlayerInfo({
   region,
   onClose,
@@ -96,19 +111,4 @@ export function PlayerInfo({
       </div>
     </div>
   );
-}
-
-export function PlayerEndTime({
-  state,
-  className,
-}: {
-  state: ClientSessionState | null;
-  className?: string;
-}) {
-  const ends = useEndTime(state);
-  return ends ? (
-    <p data-player-ends className={className}>
-      {ends}
-    </p>
-  ) : null;
 }

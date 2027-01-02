@@ -75,11 +75,6 @@ const isSong = (hit: SearchHit) =>
     live: hit.live,
   });
 const known = new WeakMap<SearchHit, GroupId>();
-function groupOf(hit: SearchHit): GroupId {
-  const group = known.get(hit) ?? sortedUnder(hit);
-  known.set(hit, group);
-  return group;
-}
 function sortedUnder(hit: SearchHit): GroupId {
   if (hit.source === "Shared sources") return "shared";
   if (
@@ -103,6 +98,11 @@ function sortedUnder(hit: SearchHit): GroupId {
   if (hit.kind === "Music" && hit.collection) return "albums";
   if (!hit.collection && isSong(hit)) return "songs";
   return hit.kind === "Music" ? "mixes" : "videos";
+}
+function groupOf(hit: SearchHit): GroupId {
+  const group = known.get(hit) ?? sortedUnder(hit);
+  known.set(hit, group);
+  return group;
 }
 function isOfKind(hit: SearchHit, kind?: SearchKind) {
   switch (kind) {
@@ -318,12 +318,6 @@ const isWork = (hit: SearchHit) =>
   !hit.live &&
   hit.source !== "Radio archives";
 
-export const leadingHit = (
-  hits: readonly SearchHit[],
-  query: string,
-  typing = false
-) => leading(hits, query, typing)?.hit;
-
 type Rule = {
   fits: (hit: SearchHit) => boolean;
   isCertain?: true;
@@ -414,6 +408,12 @@ function leading(found: readonly SearchHit[], query: string, typing: boolean) {
   }
   return undefined;
 }
+
+export const leadingHit = (
+  hits: readonly SearchHit[],
+  query: string,
+  typing = false
+) => leading(hits, query, typing)?.hit;
 function leadingOwn(
   hits: readonly SearchHit[],
   query: string,

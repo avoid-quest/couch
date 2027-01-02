@@ -139,63 +139,6 @@ const surface = "pointer-events-auto";
 const topPlace =
   "notice-top window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-(--gutter) pt-[max(.5rem,env(safe-area-inset-top))] pb-8";
 
-export function NoticeAlone({
-  line,
-  at,
-}: {
-  line?: Shown;
-  at: "bar" | "top" | "inside";
-}) {
-  const isUnder = useIsUnder(line);
-  const sheet = useSyncExternalStore(
-    onPlace,
-    () => place,
-    () => null
-  );
-  const row = line && (
-    <LineRow
-      key={line.id}
-      line={line}
-      top={at === "top" || isUnder}
-      className={surface}
-    />
-  );
-  if (line && sheet)
-    return (
-      <>
-        <Announcement line={line} />
-        {createPortal(
-          <LineRow key={line.id} line={line} className="-mr-2.5 px-0 pt-3" />,
-          sheet
-        )}
-      </>
-    );
-  return (
-    <>
-      <Announcement line={line} />
-      {row &&
-        isUnder &&
-        createPortal(<div className={topPlace}>{row}</div>, document.body)}
-      {row && !isUnder && at === "top" && <div className={topPlace}>{row}</div>}
-      {row && !isUnder && at === "bar" && (
-        <NowPlayingBar
-          title=""
-          label="Couch says"
-          notice={row}
-          className="absolute inset-x-0 bottom-full px-(--gutter)"
-        >
-          {null}
-        </NowPlayingBar>
-      )}
-    </>
-  );
-}
-
-export function useNotice(line?: Shown) {
-  const isUnder = useIsUnder(line);
-  return line && !isUnder ? <LineRow key={line.id} line={line} /> : undefined;
-}
-
 const doublePressMs = 400;
 
 function keepPlace(line: HTMLElement | null) {
@@ -329,4 +272,61 @@ export function Announcement({
       </span>
     </>
   );
+}
+
+export function NoticeAlone({
+  line,
+  at,
+}: {
+  line?: Shown;
+  at: "bar" | "top" | "inside";
+}) {
+  const isUnder = useIsUnder(line);
+  const sheet = useSyncExternalStore(
+    onPlace,
+    () => place,
+    () => null
+  );
+  const row = line && (
+    <LineRow
+      key={line.id}
+      line={line}
+      top={at === "top" || isUnder}
+      className={surface}
+    />
+  );
+  if (line && sheet)
+    return (
+      <>
+        <Announcement line={line} />
+        {createPortal(
+          <LineRow key={line.id} line={line} className="-mr-2.5 px-0 pt-3" />,
+          sheet
+        )}
+      </>
+    );
+  return (
+    <>
+      <Announcement line={line} />
+      {row &&
+        isUnder &&
+        createPortal(<div className={topPlace}>{row}</div>, document.body)}
+      {row && !isUnder && at === "top" && <div className={topPlace}>{row}</div>}
+      {row && !isUnder && at === "bar" && (
+        <NowPlayingBar
+          title=""
+          label="Couch says"
+          notice={row}
+          className="absolute inset-x-0 bottom-full px-(--gutter)"
+        >
+          {null}
+        </NowPlayingBar>
+      )}
+    </>
+  );
+}
+
+export function useNotice(line?: Shown) {
+  const isUnder = useIsUnder(line);
+  return line && !isUnder ? <LineRow key={line.id} line={line} /> : undefined;
 }

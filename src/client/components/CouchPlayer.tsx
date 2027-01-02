@@ -22,35 +22,6 @@ import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
 import { muted, stalls } from "./PlaybackTransport";
 
-export function CouchPlayer({
-  state,
-  run,
-  children,
-}: {
-  state: ClientSessionState | null;
-  run: (action: Action) => Promise<boolean>;
-  children: ReactNode;
-}) {
-  const clock = useContext(PlaybackClockContext);
-  const loaded = useBufferedEnd(state?.player.playbackId);
-  const source = couchMediaSource(state, clock, loaded);
-  const media = useOnce(() => new CouchMedia(source, run));
-  const local = source.local;
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js follows the picture that plays on this page.
-  useLayoutEffect(() => media.follow(local), [media, local]);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js shows what Core says.
-  useLayoutEffect(() => media.sync(source, run));
-  return (
-    <VideoPlayer
-      media={state && media}
-      chapters={state?.player.chapters}
-      speeds={playbackSpeeds}
-    >
-      {children}
-    </VideoPlayer>
-  );
-}
-
 function couchMediaSource(
   state: ClientSessionState | null,
   clock: PlaybackClock,
@@ -89,4 +60,33 @@ function couchMediaSource(
     loaded,
     local: localMedia(playbackId),
   };
+}
+
+export function CouchPlayer({
+  state,
+  run,
+  children,
+}: {
+  state: ClientSessionState | null;
+  run: (action: Action) => Promise<boolean>;
+  children: ReactNode;
+}) {
+  const clock = useContext(PlaybackClockContext);
+  const loaded = useBufferedEnd(state?.player.playbackId);
+  const source = couchMediaSource(state, clock, loaded);
+  const media = useOnce(() => new CouchMedia(source, run));
+  const local = source.local;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js follows the picture that plays on this page.
+  useLayoutEffect(() => media.follow(local), [media, local]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js shows what Core says.
+  useLayoutEffect(() => media.sync(source, run));
+  return (
+    <VideoPlayer
+      media={state && media}
+      chapters={state?.player.chapters}
+      speeds={playbackSpeeds}
+    >
+      {children}
+    </VideoPlayer>
+  );
 }

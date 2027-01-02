@@ -56,21 +56,122 @@ import {
   type SourceHeader,
 } from "./SearchOnlineResults";
 
-export function ProviderPage() {
-  const state = useOwnSearch(readCollectionSearch);
-  if (!state.provider)
-    return (
-      <section data-page="Collection">
-        <ItemNotFound title="Collection not found" />
-      </section>
-    );
+function CollectionHeader({
+  collection: c,
+  canPlay,
+  shape,
+  within,
+  trail,
+}: {
+  collection: SourceHeader;
+  canPlay: boolean;
+  shape: ArtShape;
+  within?: CollectionLink;
+  trail: ReactNode;
+}) {
+  const disabled = !canPlay || c.disabled;
+  const homeVerb = useHomeVerb();
+  const own = c.creator;
+  const creator =
+    own &&
+    own.url !== c.url &&
+    !collectionLinks(c.context).some((link) => link.url === own.url)
+      ? own
+      : undefined;
   return (
-    <CollectionPage
-      key={`${state.provider}:${state.url}`}
-      provider={state.provider}
-      url={state.url ?? ""}
-      search={state}
+    <DetailHeader
+      trail={trail}
+      context={<MediaContext creator={creator} />}
+      title={c.title}
+      meta={mediaSubtitle({
+        subtitle: c.subtitle,
+        creator: c.creator,
+        collection: c.context,
+      })}
+      description={c.description}
+      thumbnail={c.thumbnail}
+      images={c.images}
+      shape={shape}
+      position={c.position}
+      duration={c.duration}
+      play={
+        c.playAll && {
+          label: c.playLabel ?? (c.single ? "Play" : "Play all"),
+          run: c.playAll,
+          disabled,
+        }
+      }
+      fromStart={c.fromStart && { run: c.fromStart, disabled }}
+      next={c.playNext && { run: c.playNext, disabled: c.disabled }}
+      queue={
+        c.queueAll && {
+          label: c.single ? "Queue" : "Queue all",
+          run: c.queueAll,
+          disabled: c.disabled,
+        }
+      }
+      save={c.save && { ...c.save, disabled: c.disabled || c.save.disabled }}
+      playOn={
+        c.playOn && {
+          run: c.playOn,
+          disabled,
+          soundOnly: hasOnlySound(c.source),
+        }
+      }
+      more={[
+        ...(c.url && !c.single
+          ? homeVerb({ url: c.url, title: c.title }, within)
+          : []),
+        ...browserActions(c.url),
+      ]}
     />
+  );
+}
+
+const moved = / Set it in Settings → Sources\.$/u;
+function MovedSource({
+  name,
+  message,
+  retry,
+}: {
+  name: string;
+  message: string;
+  retry?: () => void;
+}) {
+  const { administrator } = useSettingsScope();
+  return (
+    <DidntLoad title={`${name} didn't load`} error={message} onRetry={retry}>
+      {administrator && (
+        <ButtonLink
+          data-page-first
+          variant="secondary"
+          render={<Link to="/settings/couch/sources/streaming-community" />}
+        >
+          Set site address
+        </ButtonLink>
+      )}
+    </DidntLoad>
+  );
+}
+
+function EmptyRoot({ provider }: { provider: ProviderId }) {
+  const { scopeSearch } = useShell();
+  const name = providerNames[provider];
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyDescription>
+          {provider === "youtube"
+            ? "Search YouTube above, or paste a channel, playlist or video link."
+            : `Search ${name} above, or paste a ${name} link.`}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button data-page-first onClick={() => scopeSearch(name)}>
+          Search {name}
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -478,121 +579,20 @@ function CollectionPage({
   );
 }
 
-function CollectionHeader({
-  collection: c,
-  canPlay,
-  shape,
-  within,
-  trail,
-}: {
-  collection: SourceHeader;
-  canPlay: boolean;
-  shape: ArtShape;
-  within?: CollectionLink;
-  trail: ReactNode;
-}) {
-  const disabled = !canPlay || c.disabled;
-  const homeVerb = useHomeVerb();
-  const own = c.creator;
-  const creator =
-    own &&
-    own.url !== c.url &&
-    !collectionLinks(c.context).some((link) => link.url === own.url)
-      ? own
-      : undefined;
+export function ProviderPage() {
+  const state = useOwnSearch(readCollectionSearch);
+  if (!state.provider)
+    return (
+      <section data-page="Collection">
+        <ItemNotFound title="Collection not found" />
+      </section>
+    );
   return (
-    <DetailHeader
-      trail={trail}
-      context={<MediaContext creator={creator} />}
-      title={c.title}
-      meta={mediaSubtitle({
-        subtitle: c.subtitle,
-        creator: c.creator,
-        collection: c.context,
-      })}
-      description={c.description}
-      thumbnail={c.thumbnail}
-      images={c.images}
-      shape={shape}
-      position={c.position}
-      duration={c.duration}
-      play={
-        c.playAll && {
-          label: c.playLabel ?? (c.single ? "Play" : "Play all"),
-          run: c.playAll,
-          disabled,
-        }
-      }
-      fromStart={c.fromStart && { run: c.fromStart, disabled }}
-      next={c.playNext && { run: c.playNext, disabled: c.disabled }}
-      queue={
-        c.queueAll && {
-          label: c.single ? "Queue" : "Queue all",
-          run: c.queueAll,
-          disabled: c.disabled,
-        }
-      }
-      save={c.save && { ...c.save, disabled: c.disabled || c.save.disabled }}
-      playOn={
-        c.playOn && {
-          run: c.playOn,
-          disabled,
-          soundOnly: hasOnlySound(c.source),
-        }
-      }
-      more={[
-        ...(c.url && !c.single
-          ? homeVerb({ url: c.url, title: c.title }, within)
-          : []),
-        ...browserActions(c.url),
-      ]}
+    <CollectionPage
+      key={`${state.provider}:${state.url}`}
+      provider={state.provider}
+      url={state.url ?? ""}
+      search={state}
     />
-  );
-}
-
-const moved = / Set it in Settings → Sources\.$/u;
-function MovedSource({
-  name,
-  message,
-  retry,
-}: {
-  name: string;
-  message: string;
-  retry?: () => void;
-}) {
-  const { administrator } = useSettingsScope();
-  return (
-    <DidntLoad title={`${name} didn't load`} error={message} onRetry={retry}>
-      {administrator && (
-        <ButtonLink
-          data-page-first
-          variant="secondary"
-          render={<Link to="/settings/couch/sources/streaming-community" />}
-        >
-          Set site address
-        </ButtonLink>
-      )}
-    </DidntLoad>
-  );
-}
-
-function EmptyRoot({ provider }: { provider: ProviderId }) {
-  const { scopeSearch } = useShell();
-  const name = providerNames[provider];
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyDescription>
-          {provider === "youtube"
-            ? "Search YouTube above, or paste a channel, playlist or video link."
-            : `Search ${name} above, or paste a ${name} link.`}
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button data-page-first onClick={() => scopeSearch(name)}>
-          Search {name}
-        </Button>
-      </EmptyContent>
-    </Empty>
   );
 }

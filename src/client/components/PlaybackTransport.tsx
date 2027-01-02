@@ -385,6 +385,22 @@ export function muted(state: ClientSessionState | null | undefined) {
   return read.length > 0 && read.every((device) => device.muted);
 }
 
+const VolumeValue = () =>
+  Math.round(useVideoPlayer((player) => player.volume) * 100);
+
+export function DevicePlayer({
+  source,
+  run,
+  children,
+}: Pick<Props, "run"> & { source: CouchMediaSource; children: ReactNode }) {
+  const media = useOnce(() => new CouchMedia(source, run));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js shows what Core says.
+  useLayoutEffect(() => media.sync(source, run));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js lets go of a device's player with its row.
+  useEffect(() => () => media.dispose(), [media]);
+  return <VideoPlayer media={media}>{children}</VideoPlayer>;
+}
+
 export function PlaybackVolume({
   state,
   connected,
@@ -443,51 +459,6 @@ export function PlaybackVolume({
   );
 }
 
-const VolumeValue = () =>
-  Math.round(useVideoPlayer((player) => player.volume) * 100);
-
-export function DevicePlayer({
-  source,
-  run,
-  children,
-}: Pick<Props, "run"> & { source: CouchMediaSource; children: ReactNode }) {
-  const media = useOnce(() => new CouchMedia(source, run));
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js shows what Core says.
-  useLayoutEffect(() => media.sync(source, run));
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js lets go of a device's player with its row.
-  useEffect(() => () => media.dispose(), [media]);
-  return <VideoPlayer media={media}>{children}</VideoPlayer>;
-}
-
-export function ToolVolume({ state, connected, run }: Props) {
-  const isWide = useWideDesktop() && !isTvPresentation();
-  const sourceId = state.playbacks?.find(
-    (playback) => playback.id === state.playback
-  )?.liveSourceId;
-  if (
-    state.liveSources?.some(
-      (source) =>
-        source.id === sourceId &&
-        source.intent === "live" &&
-        heldOutOf(source) === deviceId()
-    )
-  )
-    return null;
-  if (isWide)
-    return (
-      <PlaybackVolume
-        state={state}
-        connected={connected}
-        run={run}
-        slider="out"
-        showValue={false}
-      />
-    );
-  return livePlayback(state) ? (
-    <VolumeButton state={state} connected={connected} run={run} />
-  ) : null;
-}
-
 function VolumeButton({ state, connected, run }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -527,4 +498,33 @@ function VolumeButton({ state, connected, run }: Props) {
       )}
     </Popover>
   );
+}
+
+export function ToolVolume({ state, connected, run }: Props) {
+  const isWide = useWideDesktop() && !isTvPresentation();
+  const sourceId = state.playbacks?.find(
+    (playback) => playback.id === state.playback
+  )?.liveSourceId;
+  if (
+    state.liveSources?.some(
+      (source) =>
+        source.id === sourceId &&
+        source.intent === "live" &&
+        heldOutOf(source) === deviceId()
+    )
+  )
+    return null;
+  if (isWide)
+    return (
+      <PlaybackVolume
+        state={state}
+        connected={connected}
+        run={run}
+        slider="out"
+        showValue={false}
+      />
+    );
+  return livePlayback(state) ? (
+    <VolumeButton state={state} connected={connected} run={run} />
+  ) : null;
 }

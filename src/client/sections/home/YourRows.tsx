@@ -120,6 +120,46 @@ const sameName = (a: Kept, b: Kept) =>
     b.kind === "provider" &&
     factsOf(a).title === factsOf(b).title);
 
+function KeptTile({
+  kept,
+  pageFirst,
+  primary,
+  menu,
+}: {
+  kept: Kept;
+  pageFirst: boolean;
+  primary: ReturnType<ReturnType<typeof useKeptActions>["primary"]>;
+  menu: MenuAction[];
+}) {
+  const { title, meta, shape } = factsOf(kept);
+  const { kind, item } = kept;
+  const media = kind === "list" || kind === "radio" ? undefined : item;
+  return (
+    <MediaTile
+      data-saved-details={kind === "later" ? item.id : undefined}
+      data-page-first={pageFirst || undefined}
+      shape={shape}
+      title={title}
+      meta={
+        kind === "later"
+          ? metaLine(
+              mediaCaption(item).lead,
+              item.creator?.title ?? item.subtitle
+            )
+          : meta
+      }
+      source={media?.url}
+      thumbnail={media?.thumbnail}
+      images={media?.images}
+      aria-label={`${primary.label} ${title}`}
+      href={primary.href}
+      disabled={primary.disabled}
+      onClick={primary.onClick}
+      menu={menu}
+    />
+  );
+}
+
 export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
   const router = useRouter();
   const actions = useKeptActions(
@@ -169,46 +209,6 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
     </RowPlace>
   );
 });
-
-function KeptTile({
-  kept,
-  pageFirst,
-  primary,
-  menu,
-}: {
-  kept: Kept;
-  pageFirst: boolean;
-  primary: ReturnType<ReturnType<typeof useKeptActions>["primary"]>;
-  menu: MenuAction[];
-}) {
-  const { title, meta, shape } = factsOf(kept);
-  const { kind, item } = kept;
-  const media = kind === "list" || kind === "radio" ? undefined : item;
-  return (
-    <MediaTile
-      data-saved-details={kind === "later" ? item.id : undefined}
-      data-page-first={pageFirst || undefined}
-      shape={shape}
-      title={title}
-      meta={
-        kind === "later"
-          ? metaLine(
-              mediaCaption(item).lead,
-              item.creator?.title ?? item.subtitle
-            )
-          : meta
-      }
-      source={media?.url}
-      thumbnail={media?.thumbnail}
-      images={media?.images}
-      aria-label={`${primary.label} ${title}`}
-      href={primary.href}
-      disabled={primary.disabled}
-      onClick={primary.onClick}
-      menu={menu}
-    />
-  );
-}
 
 export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
   const { credentials } = useShell();

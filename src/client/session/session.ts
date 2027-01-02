@@ -108,6 +108,19 @@ const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
 
 const ignoredSessionFields = new Set(["versions", "positionAt"]);
 
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false;
+    for (let i = 0; i < a.length; i++) if (!sameValue(a[i], b[i])) return false;
+    return true;
+  }
+  // oxlint-disable-next-line no-use-before-define -- The two call each other.
+  if (Predicate.isObject(a) && Predicate.isObject(b)) return sameRecord(a, b);
+  return false;
+}
+
 function sameRecord(
   a: Record<string, unknown>,
   b: Record<string, unknown>,
@@ -125,18 +138,6 @@ function sameRecord(
     bCount++;
   }
   return aCount === bCount;
-}
-
-function sameValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
-      return false;
-    for (let i = 0; i < a.length; i++) if (!sameValue(a[i], b[i])) return false;
-    return true;
-  }
-  if (Predicate.isObject(a) && Predicate.isObject(b)) return sameRecord(a, b);
-  return false;
 }
 
 function sameSessionState(

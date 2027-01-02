@@ -51,36 +51,6 @@ const useShare = () => {
 const captionOf = ({ title, series }: PlaybackSummary) =>
   mediaCaption({ title: title ?? "", subtitle: series });
 
-export function PlayingNow({ titled = true }: { titled?: boolean }) {
-  const { playbacks, shares } = useElsewhere();
-  const hits = useLiveSourceHits("");
-  const verbs = (source?: LiveSource) =>
-    (source && hits.find((hit) => hit.id === `live:${source.id}`)?.actions) ??
-    [];
-  if (!playbacks.length && !shares.length) return null;
-  return (
-    <section data-playing-now aria-label="Playing now" className="min-w-0">
-      {titled && <ShelfHeading title="Playing now" />}
-      <MediaList
-        aria-label="Playing now"
-        className={cn(titled && "tv:grid-cols-2 gap-x-7 lg:grid-cols-2")}
-      >
-        {playbacks.map(({ playback, source }) => (
-          <PlaybackRow
-            key={playback.id}
-            playback={playback}
-            source={source}
-            menu={verbs(source)}
-          />
-        ))}
-        {shares.map((source) => (
-          <ShareRow key={source.id} source={source} menu={verbs(source)} />
-        ))}
-      </MediaList>
-    </section>
-  );
-}
-
 function PlaybackRow({
   playback,
   source,
@@ -212,6 +182,36 @@ function ShareRow({
         </Button>
       }
     />
+  );
+}
+
+export function PlayingNow({ titled = true }: { titled?: boolean }) {
+  const { playbacks, shares } = useElsewhere();
+  const hits = useLiveSourceHits("");
+  const verbs = (source?: LiveSource) =>
+    (source && hits.find((hit) => hit.id === `live:${source.id}`)?.actions) ??
+    [];
+  if (!playbacks.length && !shares.length) return null;
+  return (
+    <section data-playing-now aria-label="Playing now" className="min-w-0">
+      {titled && <ShelfHeading title="Playing now" />}
+      <MediaList
+        aria-label="Playing now"
+        className={cn(titled && "tv:grid-cols-2 gap-x-7 lg:grid-cols-2")}
+      >
+        {playbacks.map(({ playback, source }) => (
+          <PlaybackRow
+            key={playback.id}
+            playback={playback}
+            source={source}
+            menu={verbs(source)}
+          />
+        ))}
+        {shares.map((source) => (
+          <ShareRow key={source.id} source={source} menu={verbs(source)} />
+        ))}
+      </MediaList>
+    </section>
   );
 }
 

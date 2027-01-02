@@ -101,6 +101,136 @@ function board(entries: readonly QueueEntry[], startsIn: number | null) {
   return plan;
 }
 
+const QueueRow = memo(function QueueRow({
+  entry,
+  sign,
+  shape,
+  meta,
+  time,
+  onPlay,
+  onClose,
+  disabled,
+  index = -1,
+  verbs,
+  quiet = false,
+  moves = false,
+  className,
+  ...sorted
+}: {
+  entry: QueueEntry;
+  sign?: LucideIcon;
+  shape: ArtShape;
+  meta?: string;
+  time?: string;
+  onPlay?: (entry: QueueEntry) => void;
+  onClose?: () => void;
+  disabled?: boolean;
+  index?: number;
+  verbs?: Omit<QueueActionsProps, "entry" | "index">;
+  quiet?: boolean;
+  moves?: boolean;
+} & Pick<ComponentProps<"li">, "ref" | "style" | "className">) {
+  const details = useDetailNavigation();
+  const actions = useQueueActions(verbs && { ...verbs, entry, index });
+  const related = useRelatedMenu({
+    collection: entry.collection,
+    creator: entry.creator,
+    radio: entry.source.startsWith("radio:")
+      ? { id: entry.source.slice(6), title: entry.title }
+      : undefined,
+  });
+  const options = useItemMenu([
+    ...(verbs
+      ? actions
+      : [
+          {
+            label: "Details",
+            run: () => details.open(queueItemLocation(entry)),
+          },
+          ...browserActions(queuePageUrl(entry)),
+        ]),
+    ...related,
+  ]);
+  const [art, ratio] = useArtRatio(
+    entry.thumbnail,
+    shapeRatio[entryShape(entry)]
+  );
+  const fills = Math.abs(Math.log(ratio / shapeRatio[shape])) < 0.1;
+  const press = onPlay
+    ? {
+        "data-play": "",
+        "aria-label": `Play ${entry.title}`,
+        onClick: () => onPlay(entry),
+      }
+    : {
+        "data-plays-now": "",
+        "aria-label": `${entry.title}, close Up next`,
+        onClick: onClose,
+      };
+  return (
+    <MediaRow
+      {...sorted}
+      {...options.item}
+      data-nav-row
+      data-queue-entry-id={onPlay ? entry.id : undefined}
+      className={cn(
+        "side-row",
+        quiet && "text-muted-foreground",
+        options.item.className,
+        className
+      )}
+      title={entry.title}
+      subtitle={metaLine(entry.subtitle, meta)}
+      meta={time && <span title={`Estimated start ${time}`}>{time}</span>}
+      disabled={disabled}
+      artwork={
+        <span
+          ref={art}
+          aria-hidden="true"
+          className={cn(
+            "bg-muted block h-12 overflow-hidden rounded-sm *:size-full",
+            artAspect[shape],
+            fills ? "[&_img]:object-cover" : "[&_img]:object-contain"
+          )}
+        >
+          <MediaArtwork
+            thumbnail={entry.thumbnail}
+            images={entry.images}
+            title={entry.title}
+            sign={sign}
+          />
+        </span>
+      }
+      render={
+        onPlay || onClose ? (
+          <button type="button" {...options.target} {...press} />
+        ) : undefined
+      }
+      menu={<ItemMenu menu={options} title={entry.title} />}
+      actions={moves && <SortableHandle className="tv:hidden" />}
+    />
+  );
+});
+
+function LoadMore({ onVisible }: { onVisible: () => void }) {
+  return (
+    <div
+      aria-hidden="true"
+      ref={(element) => {
+        if (!element) return;
+        const observer = new IntersectionObserver(
+          (items) => {
+            if (items.some((item) => item.isIntersecting)) onVisible();
+          },
+          { rootMargin: "400px", scrollMargin: "400px" }
+        );
+        observer.observe(element);
+        return () => observer.disconnect();
+      }}
+    />
+  );
+}
+
 export function QueuePanel({
   state,
   credentials,
@@ -449,135 +579,5 @@ export function QueuePanel({
         </Collapsible>
       )}
     </section>
-  );
-}
-
-const QueueRow = memo(function QueueRow({
-  entry,
-  sign,
-  shape,
-  meta,
-  time,
-  onPlay,
-  onClose,
-  disabled,
-  index = -1,
-  verbs,
-  quiet = false,
-  moves = false,
-  className,
-  ...sorted
-}: {
-  entry: QueueEntry;
-  sign?: LucideIcon;
-  shape: ArtShape;
-  meta?: string;
-  time?: string;
-  onPlay?: (entry: QueueEntry) => void;
-  onClose?: () => void;
-  disabled?: boolean;
-  index?: number;
-  verbs?: Omit<QueueActionsProps, "entry" | "index">;
-  quiet?: boolean;
-  moves?: boolean;
-} & Pick<ComponentProps<"li">, "ref" | "style" | "className">) {
-  const details = useDetailNavigation();
-  const actions = useQueueActions(verbs && { ...verbs, entry, index });
-  const related = useRelatedMenu({
-    collection: entry.collection,
-    creator: entry.creator,
-    radio: entry.source.startsWith("radio:")
-      ? { id: entry.source.slice(6), title: entry.title }
-      : undefined,
-  });
-  const options = useItemMenu([
-    ...(verbs
-      ? actions
-      : [
-          {
-            label: "Details",
-            run: () => details.open(queueItemLocation(entry)),
-          },
-          ...browserActions(queuePageUrl(entry)),
-        ]),
-    ...related,
-  ]);
-  const [art, ratio] = useArtRatio(
-    entry.thumbnail,
-    shapeRatio[entryShape(entry)]
-  );
-  const fills = Math.abs(Math.log(ratio / shapeRatio[shape])) < 0.1;
-  const press = onPlay
-    ? {
-        "data-play": "",
-        "aria-label": `Play ${entry.title}`,
-        onClick: () => onPlay(entry),
-      }
-    : {
-        "data-plays-now": "",
-        "aria-label": `${entry.title}, close Up next`,
-        onClick: onClose,
-      };
-  return (
-    <MediaRow
-      {...sorted}
-      {...options.item}
-      data-nav-row
-      data-queue-entry-id={onPlay ? entry.id : undefined}
-      className={cn(
-        "side-row",
-        quiet && "text-muted-foreground",
-        options.item.className,
-        className
-      )}
-      title={entry.title}
-      subtitle={metaLine(entry.subtitle, meta)}
-      meta={time && <span title={`Estimated start ${time}`}>{time}</span>}
-      disabled={disabled}
-      artwork={
-        <span
-          ref={art}
-          aria-hidden="true"
-          className={cn(
-            "bg-muted block h-12 overflow-hidden rounded-sm *:size-full",
-            artAspect[shape],
-            fills ? "[&_img]:object-cover" : "[&_img]:object-contain"
-          )}
-        >
-          <MediaArtwork
-            thumbnail={entry.thumbnail}
-            images={entry.images}
-            title={entry.title}
-            sign={sign}
-          />
-        </span>
-      }
-      render={
-        onPlay || onClose ? (
-          <button type="button" {...options.target} {...press} />
-        ) : undefined
-      }
-      menu={<ItemMenu menu={options} title={entry.title} />}
-      actions={moves && <SortableHandle className="tv:hidden" />}
-    />
-  );
-});
-
-function LoadMore({ onVisible }: { onVisible: () => void }) {
-  return (
-    <div
-      aria-hidden="true"
-      ref={(element) => {
-        if (!element) return;
-        const observer = new IntersectionObserver(
-          (items) => {
-            if (items.some((item) => item.isIntersecting)) onVisible();
-          },
-          { rootMargin: "400px", scrollMargin: "400px" }
-        );
-        observer.observe(element);
-        return () => observer.disconnect();
-      }}
-    />
   );
 }

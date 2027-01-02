@@ -111,12 +111,6 @@ function scrollSelected(item: HTMLElement) {
   item.scrollIntoView({ block: "nearest" });
 }
 
-export function HeaderSearch(props: { className?: string }) {
-  const { page, left } = usePageField();
-  if (page && left === undefined) return <HereSearch {...props} page={page} />;
-  return <SearchEverywhere key={page?.label} {...props} typed={left} />;
-}
-
 const itemsOf = (column?: HTMLElement) => [
   ...(column?.querySelectorAll<HTMLElement>(
     '[cmdk-item]:not([aria-disabled="true"])'
@@ -125,6 +119,29 @@ const itemsOf = (column?: HTMLElement) => [
 
 const lineOf = (itemValue?: string) =>
   ["chip:", "top:"].find((prefix) => itemValue?.startsWith(prefix));
+
+function PaletteInput({
+  open,
+  ariaIds,
+  ref,
+  ...props
+}: ComponentProps<typeof InputGroupInput> & {
+  open: boolean;
+  ariaIds: { list?: string; active?: string };
+}) {
+  return (
+    <InputGroupInput
+      ref={ref}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A select can't be typed into.
+      role="combobox"
+      aria-expanded={open}
+      aria-autocomplete="list"
+      aria-controls={open ? ariaIds.list : undefined}
+      aria-activedescendant={open ? ariaIds.active : undefined}
+      {...props}
+    />
+  );
+}
 
 function SearchEverywhere({
   className,
@@ -714,25 +731,8 @@ function SearchEverywhere({
   );
 }
 
-function PaletteInput({
-  open,
-  ariaIds,
-  ref,
-  ...props
-}: ComponentProps<typeof InputGroupInput> & {
-  open: boolean;
-  ariaIds: { list?: string; active?: string };
-}) {
-  return (
-    <InputGroupInput
-      ref={ref}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A select can't be typed into.
-      role="combobox"
-      aria-expanded={open}
-      aria-autocomplete="list"
-      aria-controls={open ? ariaIds.list : undefined}
-      aria-activedescendant={open ? ariaIds.active : undefined}
-      {...props}
-    />
-  );
+export function HeaderSearch(props: { className?: string }) {
+  const { page, left } = usePageField();
+  if (page && left === undefined) return <HereSearch {...props} page={page} />;
+  return <SearchEverywhere key={page?.label} {...props} typed={left} />;
 }

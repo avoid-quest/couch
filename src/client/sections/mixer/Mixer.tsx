@@ -60,6 +60,34 @@ function usePages(view: View) {
   return mixer;
 }
 
+function Page({
+  title,
+  onBack,
+  children,
+}: {
+  title: string;
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section data-page-at aria-label={title} className="grid gap-1">
+      <div data-nav-row>
+        <button
+          data-page-back
+          type="button"
+          aria-label={`Back from ${title}`}
+          className="text-body flex min-h-11 items-center gap-1 rounded-md pr-4 text-left font-semibold"
+          onClick={onBack}
+        >
+          <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
+          {title}
+        </button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function Mixer({
   state,
   connected,
@@ -191,33 +219,5 @@ export function Mixer({
         </Page>
       )}
     </div>
-  );
-}
-
-function Page({
-  title,
-  onBack,
-  children,
-}: {
-  title: string;
-  onBack: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <section data-page-at aria-label={title} className="grid gap-1">
-      <div data-nav-row>
-        <button
-          data-page-back
-          type="button"
-          aria-label={`Back from ${title}`}
-          className="text-body flex min-h-11 items-center gap-1 rounded-md pr-4 text-left font-semibold"
-          onClick={onBack}
-        >
-          <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
-          {title}
-        </button>
-      </div>
-      {children}
-    </section>
   );
 }

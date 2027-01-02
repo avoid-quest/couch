@@ -90,6 +90,108 @@ const sameHits = (before: readonly SearchHit[], after: readonly SearchHit[]) =>
   });
 
 const twoColumns = "grid-cols-1 gap-x-7 lg:grid-cols-2";
+
+type RowsProps = {
+  hits: SearchHit[];
+  label: string;
+  id?: GroupId;
+  pageFirst?: boolean;
+  className?: string;
+};
+
+const Rows = memo(
+  function Rows({ hits, label, id, pageFirst, className }: RowsProps) {
+    return (
+      <HitList
+        hits={hits}
+        label={label}
+        meta={id ? metaByGroup[id] : defaultMeta}
+        pageFirst={pageFirst}
+        className={cn(twoColumns, className)}
+      />
+    );
+  },
+  (before, after) =>
+    before.label === after.label &&
+    before.id === after.id &&
+    before.pageFirst === after.pageFirst &&
+    before.className === after.className &&
+    sameHits(before.hits, after.hits)
+);
+
+type KindProps = {
+  group: Group;
+  isWhole: boolean;
+  href: string;
+  pageFirst: boolean;
+};
+const isSameKind = (before: KindProps, after: KindProps) =>
+  before.isWhole === after.isWhole &&
+  before.href === after.href &&
+  before.pageFirst === after.pageFirst &&
+  before.group.room === after.group.room &&
+  sameHits(before.group.hits, after.group.hits);
+
+const Kind = memo(function Kind({
+  group: { id, hits, room },
+  isWhole,
+  href,
+  pageFirst,
+}: KindProps) {
+  const label = groupLabels[id];
+  if (!asShelf.includes(id))
+    return (
+      <section aria-label={label} className="grid min-w-0 gap-2">
+        {!isWhole && <ShelfHeading title={label} href={href} />}
+        <Rows
+          id={id}
+          hits={isWhole ? hits : hits.slice(0, room)}
+          label={label}
+          pageFirst={pageFirst}
+          className={cn(!isWhole && "max-lg:[&>li:nth-child(n+5)]:hidden")}
+        />
+      </section>
+    );
+  const tiles = (isWhole ? hits : hits.slice(0, shelfLimit)).map(
+    (hit, index) => (
+      <HitTile
+        key={hit.id}
+        hit={hit}
+        meta={resultMeta(hit, id)}
+        pageFirst={pageFirst && index === 0}
+      />
+    )
+  );
+  if (isWhole) return <Wall label={label}>{tiles}</Wall>;
+  return (
+    <Shelf title={label} href={href}>
+      {tiles}
+    </Shelf>
+  );
+}, isSameKind);
+
+function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="grid gap-3">
+      <CollapsibleTrigger
+        render={
+          <Button
+            variant="ghost"
+            className="text-muted-foreground touch:min-h-11 -ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal"
+          />
+        }
+      >
+        {open ? "Hide" : "Show"} {hits.length}{" "}
+        {hits.length === 1 ? "result that doesn't" : "results that don't"}{" "}
+        mention “{query}”
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <Rows hits={hits} label="Other results" />
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
 export function SearchResults({
   searchState,
   onSearchChange,
@@ -317,107 +419,5 @@ export function SearchResults({
         <SourcesUnanswered summaries={summaries} />
       </div>
     </section>
-  );
-}
-
-type RowsProps = {
-  hits: SearchHit[];
-  label: string;
-  id?: GroupId;
-  pageFirst?: boolean;
-  className?: string;
-};
-
-const Rows = memo(
-  function Rows({ hits, label, id, pageFirst, className }: RowsProps) {
-    return (
-      <HitList
-        hits={hits}
-        label={label}
-        meta={id ? metaByGroup[id] : defaultMeta}
-        pageFirst={pageFirst}
-        className={cn(twoColumns, className)}
-      />
-    );
-  },
-  (before, after) =>
-    before.label === after.label &&
-    before.id === after.id &&
-    before.pageFirst === after.pageFirst &&
-    before.className === after.className &&
-    sameHits(before.hits, after.hits)
-);
-
-type KindProps = {
-  group: Group;
-  isWhole: boolean;
-  href: string;
-  pageFirst: boolean;
-};
-const isSameKind = (before: KindProps, after: KindProps) =>
-  before.isWhole === after.isWhole &&
-  before.href === after.href &&
-  before.pageFirst === after.pageFirst &&
-  before.group.room === after.group.room &&
-  sameHits(before.group.hits, after.group.hits);
-
-const Kind = memo(function Kind({
-  group: { id, hits, room },
-  isWhole,
-  href,
-  pageFirst,
-}: KindProps) {
-  const label = groupLabels[id];
-  if (!asShelf.includes(id))
-    return (
-      <section aria-label={label} className="grid min-w-0 gap-2">
-        {!isWhole && <ShelfHeading title={label} href={href} />}
-        <Rows
-          id={id}
-          hits={isWhole ? hits : hits.slice(0, room)}
-          label={label}
-          pageFirst={pageFirst}
-          className={cn(!isWhole && "max-lg:[&>li:nth-child(n+5)]:hidden")}
-        />
-      </section>
-    );
-  const tiles = (isWhole ? hits : hits.slice(0, shelfLimit)).map(
-    (hit, index) => (
-      <HitTile
-        key={hit.id}
-        hit={hit}
-        meta={resultMeta(hit, id)}
-        pageFirst={pageFirst && index === 0}
-      />
-    )
-  );
-  if (isWhole) return <Wall label={label}>{tiles}</Wall>;
-  return (
-    <Shelf title={label} href={href}>
-      {tiles}
-    </Shelf>
-  );
-}, isSameKind);
-
-function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Collapsible open={open} onOpenChange={setOpen} className="grid gap-3">
-      <CollapsibleTrigger
-        render={
-          <Button
-            variant="ghost"
-            className="text-muted-foreground touch:min-h-11 -ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal"
-          />
-        }
-      >
-        {open ? "Hide" : "Show"} {hits.length}{" "}
-        {hits.length === 1 ? "result that doesn't" : "results that don't"}{" "}
-        mention “{query}”
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <Rows hits={hits} label="Other results" />
-      </CollapsibleContent>
-    </Collapsible>
   );
 }

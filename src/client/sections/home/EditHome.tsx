@@ -35,6 +35,144 @@ import { AddToHome } from "./AddToHome";
 import { rowName } from "./home-rows";
 import { RowPreview } from "./RowPreview";
 
+function Rename({
+  name,
+  onRename,
+}: {
+  name: string;
+  onRename: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const next = draft.trim();
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    setOpen(false);
+    if (next !== name) onRename(next);
+  };
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(isOpen) => {
+        setOpen(isOpen);
+        setDraft(name);
+      }}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Rename ${name}`}
+            title="Rename"
+          />
+        }
+      >
+        <Pencil aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80">
+        <PopoverTitle className="sr-only">Rename {name}</PopoverTitle>
+        <form className="flex gap-2" onSubmit={submit}>
+          <Input
+            aria-label="Name"
+            autoComplete="off"
+            maxLength={300}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <Button type="submit" disabled={!next}>
+            Save
+          </Button>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function EditedRow({
+  row,
+  pageFirst,
+  isEmpty,
+  onShow,
+  onRename,
+  onRemove,
+  children,
+}: {
+  row: HomeRow;
+  pageFirst: boolean;
+  isEmpty: boolean;
+  onShow: (shown: boolean) => void;
+  onRename: (name: string) => void;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  const name = rowName(row);
+  const state = !row.shown ? "Hidden" : isEmpty ? "Empty" : undefined;
+  const verb = row.shown ? "Hide" : "Show";
+  return (
+    <SortableItem
+      id={row.id}
+      render={
+        <li
+          data-row={row.id}
+          data-nav-row
+          className={cn(
+            "grid min-h-15 min-w-0 items-center gap-x-3 rounded-md px-3 py-2",
+            "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_11rem_minmax(0,1fr)_auto]",
+            "data-dragging:bg-solid data-dragging:shadow-2xl"
+          )}
+        >
+          <SortableHandle
+            data-page-first={pageFirst || undefined}
+            className="hover:text-foreground"
+          />
+          <p className="text-body min-w-0 font-medium wrap-anywhere">
+            {name}
+            {state && (
+              <span className="text-meta text-muted-foreground ml-2 font-normal md:ml-0 md:block">
+                {state}
+              </span>
+            )}
+          </p>
+          <RowPreview
+            className={cn(
+              "max-h-24 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:max-h-20",
+              state && "opacity-35"
+            )}
+          >
+            {children}
+          </RowPreview>
+          <div className="flex items-center gap-0.5">
+            {isHomePage(row.id) && <Rename name={name} onRename={onRename} />}
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`${verb} ${name}`}
+              title={verb}
+              onClick={() => onShow(!row.shown)}
+            >
+              {row.shown ? (
+                <Eye aria-hidden="true" />
+              ) : (
+                <EyeOff aria-hidden="true" className="text-muted-foreground" />
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Remove ${name}`}
+              title="Remove"
+              onClick={onRemove}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </div>
+        </li>
+      }
+    />
+  );
+}
+
 export default function EditHome({
   rows,
   isFilled,
@@ -158,143 +296,5 @@ export default function EditHome({
         Reset to default
       </Button>
     </div>
-  );
-}
-
-function EditedRow({
-  row,
-  pageFirst,
-  isEmpty,
-  onShow,
-  onRename,
-  onRemove,
-  children,
-}: {
-  row: HomeRow;
-  pageFirst: boolean;
-  isEmpty: boolean;
-  onShow: (shown: boolean) => void;
-  onRename: (name: string) => void;
-  onRemove: () => void;
-  children: ReactNode;
-}) {
-  const name = rowName(row);
-  const state = !row.shown ? "Hidden" : isEmpty ? "Empty" : undefined;
-  const verb = row.shown ? "Hide" : "Show";
-  return (
-    <SortableItem
-      id={row.id}
-      render={
-        <li
-          data-row={row.id}
-          data-nav-row
-          className={cn(
-            "grid min-h-15 min-w-0 items-center gap-x-3 rounded-md px-3 py-2",
-            "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_11rem_minmax(0,1fr)_auto]",
-            "data-dragging:bg-solid data-dragging:shadow-2xl"
-          )}
-        >
-          <SortableHandle
-            data-page-first={pageFirst || undefined}
-            className="hover:text-foreground"
-          />
-          <p className="text-body min-w-0 font-medium wrap-anywhere">
-            {name}
-            {state && (
-              <span className="text-meta text-muted-foreground ml-2 font-normal md:ml-0 md:block">
-                {state}
-              </span>
-            )}
-          </p>
-          <RowPreview
-            className={cn(
-              "max-h-24 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:max-h-20",
-              state && "opacity-35"
-            )}
-          >
-            {children}
-          </RowPreview>
-          <div className="flex items-center gap-0.5">
-            {isHomePage(row.id) && <Rename name={name} onRename={onRename} />}
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${verb} ${name}`}
-              title={verb}
-              onClick={() => onShow(!row.shown)}
-            >
-              {row.shown ? (
-                <Eye aria-hidden="true" />
-              ) : (
-                <EyeOff aria-hidden="true" className="text-muted-foreground" />
-              )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Remove ${name}`}
-              title="Remove"
-              onClick={onRemove}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </div>
-        </li>
-      }
-    />
-  );
-}
-
-function Rename({
-  name,
-  onRename,
-}: {
-  name: string;
-  onRename: (name: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(name);
-  const next = draft.trim();
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    setOpen(false);
-    if (next !== name) onRename(next);
-  };
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(isOpen) => {
-        setOpen(isOpen);
-        setDraft(name);
-      }}
-    >
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Rename ${name}`}
-            title="Rename"
-          />
-        }
-      >
-        <Pencil aria-hidden="true" />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
-        <PopoverTitle className="sr-only">Rename {name}</PopoverTitle>
-        <form className="flex gap-2" onSubmit={submit}>
-          <Input
-            aria-label="Name"
-            autoComplete="off"
-            maxLength={300}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <Button type="submit" disabled={!next}>
-            Save
-          </Button>
-        </form>
-      </PopoverContent>
-    </Popover>
   );
 }

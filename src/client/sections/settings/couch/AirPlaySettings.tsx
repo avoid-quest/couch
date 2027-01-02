@@ -16,27 +16,6 @@ import type {
   AirPlayState,
 } from "../../../../shared/airplay";
 
-export function AirPlaySettings({
-  availability,
-  credentials,
-  connected,
-  administrator,
-}: {
-  availability?: AirPlayAvailability;
-  credentials: ApiCredentials | null;
-  connected: boolean;
-  administrator: boolean;
-}) {
-  if (
-    !availability ||
-    availability === "unsupported" ||
-    !administrator ||
-    !credentials
-  )
-    return null;
-  return <AirPlayControls credentials={credentials} connected={connected} />;
-}
-
 function AirPlayControls({
   credentials,
   connected,
@@ -171,4 +150,25 @@ function AirPlayControls({
       )}
     </SettingsSection>
   );
+}
+
+export function AirPlaySettings({
+  availability,
+  credentials,
+  connected,
+  administrator,
+}: {
+  availability?: AirPlayAvailability;
+  credentials: ApiCredentials | null;
+  connected: boolean;
+  administrator: boolean;
+}) {
+  if (
+    !availability ||
+    availability === "unsupported" ||
+    !administrator ||
+    !credentials
+  )
+    return null;
+  return <AirPlayControls credentials={credentials} connected={connected} />;
 }

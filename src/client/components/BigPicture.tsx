@@ -25,6 +25,34 @@ const shade = (glare: number, ink: number) => {
   return Math.max(0, (grey - ink) / (grey - 8 || 1));
 };
 
+export function BigTitle({
+  title,
+  as: Heading = "h1",
+  id,
+  children = title,
+}: {
+  title: string;
+  as?: "h1" | "h2";
+  id?: string;
+  children?: ReactNode;
+}) {
+  const isLong =
+    title.length > 28 || title.split(/\s/u).some((word) => word.length >= 15);
+  return (
+    <Heading
+      id={id}
+      tabIndex={-1}
+      title={title}
+      className={cn(
+        "line-clamp-3 pb-[.08em] font-semibold text-balance wrap-anywhere text-white outline-none",
+        isLong ? "text-page" : "text-display"
+      )}
+    >
+      {children}
+    </Heading>
+  );
+}
+
 export function BigPicture({
   thumbnail,
   images,
@@ -145,34 +173,6 @@ export function BigPicture({
       </div>
       {below}
     </section>
-  );
-}
-
-export function BigTitle({
-  title,
-  as: Heading = "h1",
-  id,
-  children = title,
-}: {
-  title: string;
-  as?: "h1" | "h2";
-  id?: string;
-  children?: ReactNode;
-}) {
-  const isLong =
-    title.length > 28 || title.split(/\s/u).some((word) => word.length >= 15);
-  return (
-    <Heading
-      id={id}
-      tabIndex={-1}
-      title={title}
-      className={cn(
-        "line-clamp-3 pb-[.08em] font-semibold text-balance wrap-anywhere text-white outline-none",
-        isLong ? "text-page" : "text-display"
-      )}
-    >
-      {children}
-    </Heading>
   );
 }
 

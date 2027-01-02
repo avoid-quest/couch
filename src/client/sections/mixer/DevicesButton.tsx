@@ -42,8 +42,45 @@ type Props = {
   elsewhere?: boolean;
 };
 
-export function DevicesButton(props: Props) {
-  return <Panel key={props.state.playback} {...props} />;
+function Playing({
+  state,
+  connected,
+  run,
+  place,
+  asksHere,
+}: Pick<Props, "state" | "connected" | "run"> & {
+  place: string;
+  asksHere: boolean;
+}) {
+  const { title, artwork } = useWhatPlays();
+  return (
+    <div data-nav-row className="flex min-h-14 items-center gap-3 pt-3 pb-1">
+      <MediaArtwork
+        {...artwork}
+        whole
+        className="aspect-square w-11 rounded-sm"
+      />
+      <span className="grid min-w-0 flex-1">
+        <span className="text-body truncate font-medium">{title}</span>
+        <span className="text-meta text-muted-foreground truncate">
+          {place}
+        </span>
+      </span>
+      <PlaybackTransport
+        state={state}
+        connected={connected}
+        run={run}
+        asksHere={asksHere}
+      />
+      <SheetClose
+        render={<Button variant="ghost" size="icon" className="-mr-2.5" />}
+        aria-label="Close"
+        title="Close"
+      >
+        <X aria-hidden="true" />
+      </SheetClose>
+    </div>
+  );
 }
 
 function Panel({
@@ -182,43 +219,6 @@ function Panel({
   );
 }
 
-function Playing({
-  state,
-  connected,
-  run,
-  place,
-  asksHere,
-}: Pick<Props, "state" | "connected" | "run"> & {
-  place: string;
-  asksHere: boolean;
-}) {
-  const { title, artwork } = useWhatPlays();
-  return (
-    <div data-nav-row className="flex min-h-14 items-center gap-3 pt-3 pb-1">
-      <MediaArtwork
-        {...artwork}
-        whole
-        className="aspect-square w-11 rounded-sm"
-      />
-      <span className="grid min-w-0 flex-1">
-        <span className="text-body truncate font-medium">{title}</span>
-        <span className="text-meta text-muted-foreground truncate">
-          {place}
-        </span>
-      </span>
-      <PlaybackTransport
-        state={state}
-        connected={connected}
-        run={run}
-        asksHere={asksHere}
-      />
-      <SheetClose
-        render={<Button variant="ghost" size="icon" className="-mr-2.5" />}
-        aria-label="Close"
-        title="Close"
-      >
-        <X aria-hidden="true" />
-      </SheetClose>
-    </div>
-  );
+export function DevicesButton(props: Props) {
+  return <Panel key={props.state.playback} {...props} />;
 }

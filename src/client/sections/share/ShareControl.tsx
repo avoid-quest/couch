@@ -60,45 +60,6 @@ const useIsInHeader = () => {
   return useIsDesktop() || tvPresentation;
 };
 
-export function ShareControl() {
-  const shared = useSharing();
-  const isInHeader = useIsInHeader();
-  const { shown } = useShowShare();
-  useStillSharing(shared);
-  if (shared)
-    return isInHeader ? (
-      <Pill
-        shared={shared}
-        className="@max-[70rem]/header:[&_[data-share-title]]:sr-only"
-      />
-    ) : null;
-  if (!shown || !mayShare()) return null;
-  return (
-    <ShareButton size="icon" className="touch:hidden tv:inline-flex -mr-3">
-      <MonitorUp aria-hidden="true" />
-    </ShareButton>
-  );
-}
-
-export function SharingLine({ className }: { className?: string }) {
-  const shared = useSharing();
-  const isInHeader = useIsInHeader();
-  return shared && !isInHeader ? (
-    <div className={className}>
-      <Pill shared={shared} isWide />
-    </div>
-  ) : null;
-}
-
-export function SharingInPlayer() {
-  const shared = useSharing();
-  return (
-    shared && (
-      <Pill shared={shared} className="max-sm:[&_[data-share-title]]:sr-only" />
-    )
-  );
-}
-
 function Pill(props: {
   shared: Sharing;
   isWide?: boolean;
@@ -148,5 +109,44 @@ export function ShareButton({
     >
       {open && share && <share.StartShare onDone={() => setOpen(false)} />}
     </Pane>
+  );
+}
+
+export function ShareControl() {
+  const shared = useSharing();
+  const isInHeader = useIsInHeader();
+  const { shown } = useShowShare();
+  useStillSharing(shared);
+  if (shared)
+    return isInHeader ? (
+      <Pill
+        shared={shared}
+        className="@max-[70rem]/header:[&_[data-share-title]]:sr-only"
+      />
+    ) : null;
+  if (!shown || !mayShare()) return null;
+  return (
+    <ShareButton size="icon" className="touch:hidden tv:inline-flex -mr-3">
+      <MonitorUp aria-hidden="true" />
+    </ShareButton>
+  );
+}
+
+export function SharingLine({ className }: { className?: string }) {
+  const shared = useSharing();
+  const isInHeader = useIsInHeader();
+  return shared && !isInHeader ? (
+    <div className={className}>
+      <Pill shared={shared} isWide />
+    </div>
+  ) : null;
+}
+
+export function SharingInPlayer() {
+  const shared = useSharing();
+  return (
+    shared && (
+      <Pill shared={shared} className="max-sm:[&_[data-share-title]]:sr-only" />
+    )
   );
 }

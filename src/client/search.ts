@@ -55,6 +55,10 @@ function pageKey(url?: string) {
   pageKeyCache.set(url, key);
   return key;
 }
+const identities = new WeakMap<
+  Pick<SearchHit, "id" | "url" | "radio">,
+  string
+>();
 
 export function identityOf(hit: Pick<SearchHit, "id" | "url" | "radio">) {
   const { id, url, radio } = hit;
@@ -66,10 +70,6 @@ export function identityOf(hit: Pick<SearchHit, "id" | "url" | "radio">) {
   identities.set(hit, identity);
   return identity;
 }
-const identities = new WeakMap<
-  Pick<SearchHit, "id" | "url" | "radio">,
-  string
->();
 
 type Named = Pick<SearchHit, "title"> &
   Partial<
@@ -257,42 +257,6 @@ export const answering = <Hit>(
   answered: boolean
 ) => (answered && !hits.some(close) ? () => true : close);
 
-export function searchRelevance(query: string, typing = false) {
-  const words = searchWords(query);
-  const open = typing && !/\s$/u.test(query);
-  const lastWord = words.at(-1);
-  const isOpenWord = words.map((word) => open && word === lastWord);
-  const wordUnspaced = words.map(isUnspaced);
-  const wordCanMistype = words.map((word) => isMistyped(word, word));
-  const canMistype = wordCanMistype.some(Boolean);
-  const matches = (part: string, word: string, index: number) =>
-    part === word ||
-    (!!isOpenWord[index] && part.startsWith(word)) ||
-    (!!wordUnspaced[index] && part.includes(word));
-  const exact = answers(words, matches);
-  const mistyped = canMistype
-    ? answers(
-        words,
-        (part, word, index) =>
-          matches(part, word, index) ||
-          (!!wordCanMistype[index] && isMistyped(word, part)),
-        (part, word, index) =>
-          part === word || (!!wordCanMistype[index] && isMistyped(word, part))
-      )
-    : undefined;
-  return {
-    close: (hit: Named) =>
-      exact.close(hit) || (!!mistyped && mistyped.close(hit)),
-    strong: (hit: Named) => exact.strength(hit) >= 2,
-    isNearly: (title: Named | string) => (mistyped ?? exact).isName(title),
-    strength: (title: Named | string) => exact.strength(title),
-    credited: exact.credited,
-    by: exact.by,
-    match: (hit: Named) =>
-      exact.match(hit) || (mistyped ? mistyped.match(hit) / 10 : 0),
-  };
-}
-
 type Compare = (part: string, word: string, index: number) => boolean;
 function answers(
   words: string[],
@@ -420,5 +384,41 @@ function answers(
       if (title === 3 || by(hit)) return 3;
       return title === 2 ? 2 : close(hit) ? 1 : 0;
     },
+  };
+}
+
+export function searchRelevance(query: string, typing = false) {
+  const words = searchWords(query);
+  const open = typing && !/\s$/u.test(query);
+  const lastWord = words.at(-1);
+  const isOpenWord = words.map((word) => open && word === lastWord);
+  const wordUnspaced = words.map(isUnspaced);
+  const wordCanMistype = words.map((word) => isMistyped(word, word));
+  const canMistype = wordCanMistype.some(Boolean);
+  const matches = (part: string, word: string, index: number) =>
+    part === word ||
+    (!!isOpenWord[index] && part.startsWith(word)) ||
+    (!!wordUnspaced[index] && part.includes(word));
+  const exact = answers(words, matches);
+  const mistyped = canMistype
+    ? answers(
+        words,
+        (part, word, index) =>
+          matches(part, word, index) ||
+          (!!wordCanMistype[index] && isMistyped(word, part)),
+        (part, word, index) =>
+          part === word || (!!wordCanMistype[index] && isMistyped(word, part))
+      )
+    : undefined;
+  return {
+    close: (hit: Named) =>
+      exact.close(hit) || (!!mistyped && mistyped.close(hit)),
+    strong: (hit: Named) => exact.strength(hit) >= 2,
+    isNearly: (title: Named | string) => (mistyped ?? exact).isName(title),
+    strength: (title: Named | string) => exact.strength(title),
+    credited: exact.credited,
+    by: exact.by,
+    match: (hit: Named) =>
+      exact.match(hit) || (mistyped ? mistyped.match(hit) / 10 : 0),
   };
 }

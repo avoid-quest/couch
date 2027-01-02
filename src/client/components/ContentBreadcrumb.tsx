@@ -53,6 +53,96 @@ type Crumb = {
   children?: { parent: string; items: Sibling[] };
 };
 
+const cap = "max-w-[20ch]";
+
+const floor = (label: string, menu: boolean) =>
+  label.length <= 6
+    ? "shrink-0"
+    : menu
+      ? "min-w-[calc(6ch+1.75rem)] touch:min-w-[calc(6ch+3rem)]"
+      : "min-w-[6ch]";
+
+function CrumbName({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactElement;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLElement>(null);
+  return (
+    <Tooltip
+      open={open}
+      onOpenChange={(next) =>
+        setOpen(
+          next &&
+            !!trigger.current &&
+            trigger.current.scrollWidth > trigger.current.clientWidth
+        )
+      }
+    >
+      <TooltipTrigger
+        ref={(element: HTMLElement | null) => {
+          trigger.current = element;
+        }}
+        render={children}
+      />
+      <TooltipContent
+        side="bottom"
+        align="start"
+        className="max-w-[min(24rem,90vw)]"
+      >
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function Children({
+  parent,
+  items,
+  open,
+}: {
+  parent: string;
+  items: Sibling[];
+  open: (
+    event: MouseEvent<HTMLAnchorElement>,
+    to: string,
+    menu?: string
+  ) => void;
+}) {
+  return (
+    <DropdownMenu loopFocus={false}>
+      <DropdownMenuTrigger
+        className="hover:text-foreground touch:size-11 flex h-8 w-6 shrink-0 items-center justify-center rounded-sm"
+        aria-label={`More in ${parent}`}
+      >
+        <ChevronDown aria-hidden="true" className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-w-[min(24rem,90vw)]">
+        {items.map((item) => (
+          <DropdownMenuItem
+            key={item.to}
+            className={cn("whitespace-normal", item.current && "font-medium")}
+            aria-current={item.current ? "page" : undefined}
+            render={
+              <Link
+                to={item.to}
+                onClick={(event) =>
+                  open(event, item.to, `="${CSS.escape(`More in ${parent}`)}"`)
+                }
+              />
+            }
+          >
+            {item.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function ContentBreadcrumb({
   title,
   url,
@@ -277,95 +367,5 @@ export function ContentBreadcrumb({
         ))}
       </BreadcrumbList>
     </Breadcrumb>
-  );
-}
-
-const cap = "max-w-[20ch]";
-
-const floor = (label: string, menu: boolean) =>
-  label.length <= 6
-    ? "shrink-0"
-    : menu
-      ? "min-w-[calc(6ch+1.75rem)] touch:min-w-[calc(6ch+3rem)]"
-      : "min-w-[6ch]";
-
-function CrumbName({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactElement;
-}) {
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLElement>(null);
-  return (
-    <Tooltip
-      open={open}
-      onOpenChange={(next) =>
-        setOpen(
-          next &&
-            !!trigger.current &&
-            trigger.current.scrollWidth > trigger.current.clientWidth
-        )
-      }
-    >
-      <TooltipTrigger
-        ref={(element: HTMLElement | null) => {
-          trigger.current = element;
-        }}
-        render={children}
-      />
-      <TooltipContent
-        side="bottom"
-        align="start"
-        className="max-w-[min(24rem,90vw)]"
-      >
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function Children({
-  parent,
-  items,
-  open,
-}: {
-  parent: string;
-  items: Sibling[];
-  open: (
-    event: MouseEvent<HTMLAnchorElement>,
-    to: string,
-    menu?: string
-  ) => void;
-}) {
-  return (
-    <DropdownMenu loopFocus={false}>
-      <DropdownMenuTrigger
-        className="hover:text-foreground touch:size-11 flex h-8 w-6 shrink-0 items-center justify-center rounded-sm"
-        aria-label={`More in ${parent}`}
-      >
-        <ChevronDown aria-hidden="true" className="size-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="max-w-[min(24rem,90vw)]">
-        {items.map((item) => (
-          <DropdownMenuItem
-            key={item.to}
-            className={cn("whitespace-normal", item.current && "font-medium")}
-            aria-current={item.current ? "page" : undefined}
-            render={
-              <Link
-                to={item.to}
-                onClick={(event) =>
-                  open(event, item.to, `="${CSS.escape(`More in ${parent}`)}"`)
-                }
-              />
-            }
-          >
-            {item.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

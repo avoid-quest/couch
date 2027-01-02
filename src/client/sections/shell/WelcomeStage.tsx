@@ -15,41 +15,6 @@ import { Onboarding } from "./Onboarding";
 import { useShell } from "./shell-context";
 export { usePlayHereToo } from "./play-here-too";
 
-export function WelcomeStage({
-  playback,
-  title,
-  description,
-  small = false,
-  children,
-}: {
-  playback?: PlaybackSummary | null;
-  title: string;
-  description?: ReactNode;
-  small?: boolean;
-  children: ReactNode;
-}) {
-  const { artwork } = useShownItem(playback);
-  usePageLight(coverAt(artwork.thumbnail, artwork.images, 16));
-  const picture = playback ? (
-    <Artwork
-      {...artwork}
-      className="max-w-full rounded-lg shadow-(--object-shadow) [--art-height:42svh] lg:[--art-height:56svh]"
-    />
-  ) : undefined;
-  return (
-    <Onboarding
-      data-page="Welcome"
-      title={title}
-      description={description}
-      object={picture}
-      objectBeside
-    >
-      {picture && !small && <div className="lg:hidden">{picture}</div>}
-      {children}
-    </Onboarding>
-  );
-}
-
 export function Artwork({
   className,
   ...artwork
@@ -96,6 +61,41 @@ export function useShownItem(playback: PlaybackSummary | null | undefined) {
       sign: share && shareSign(share),
     },
   };
+}
+
+export function WelcomeStage({
+  playback,
+  title,
+  description,
+  small = false,
+  children,
+}: {
+  playback?: PlaybackSummary | null;
+  title: string;
+  description?: ReactNode;
+  small?: boolean;
+  children: ReactNode;
+}) {
+  const { artwork } = useShownItem(playback);
+  usePageLight(coverAt(artwork.thumbnail, artwork.images, 16));
+  const picture = playback ? (
+    <Artwork
+      {...artwork}
+      className="max-w-full rounded-lg shadow-(--object-shadow) [--art-height:42svh] lg:[--art-height:56svh]"
+    />
+  ) : undefined;
+  return (
+    <Onboarding
+      data-page="Welcome"
+      title={title}
+      description={description}
+      object={picture}
+      objectBeside
+    >
+      {picture && !small && <div className="lg:hidden">{picture}</div>}
+      {children}
+    </Onboarding>
+  );
 }
 
 export const useLeave = () => {

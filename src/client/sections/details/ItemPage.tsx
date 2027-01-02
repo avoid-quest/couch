@@ -91,23 +91,6 @@ async function readDetails(
   }
 }
 
-export function ItemPage() {
-  const { kind, id } = useOwnSearch(readItemSearch);
-  return (
-    <section data-page="Item" className="min-w-0 space-y-6">
-      {kind && id ? (
-        kind === "queue" ? (
-          <QueueDetails id={id} />
-        ) : (
-          <LoadedItem key={`${kind}:${id}`} kind={kind} id={id} />
-        )
-      ) : (
-        <ItemNotFound />
-      )}
-    </section>
-  );
-}
-
 export function ItemNotFound({
   title = "This isn't here anymore",
 }: {
@@ -139,104 +122,6 @@ export function ItemNotFound({
       </div>
     </>
   );
-}
-
-function LoadedItem({
-  kind,
-  id,
-}: {
-  kind: Exclude<ItemKind, "queue">;
-  id: string;
-}) {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
-  const client = useQueryClient();
-  const saved = forLaterQuery(credentials).queryKey;
-  const history = historyQuery(credentials).queryKey;
-  const cachedAt =
-    kind === "saved"
-      ? client.getQueryState(saved)?.dataUpdatedAt
-      : kind === "history"
-        ? client.getQueryState(history)?.dataUpdatedAt
-        : undefined;
-  const cached = (): ItemDetails | undefined => {
-    if (kind === "saved") {
-      const item = client
-        .getQueryData(saved)
-        ?.items.find((other) => other.id === id);
-      return item && { kind, item };
-    }
-    if (kind === "history") {
-      const item = client
-        .getQueryData(history)
-        ?.items.find((other) => other.mediaId === id);
-      return item && { kind, item };
-    }
-    const item =
-      client
-        .getQueryData(radioFavoritesListQuery(credentials).queryKey)
-        ?.favorites.find((other) => other.id === id) ??
-      client
-        .getQueryData(radioSearchQuery(credentials, "avoid radio", "").queryKey)
-        ?.stations.find((other) => other.id === id);
-    return item && { kind, item };
-  };
-  const query = useQuery({
-    initialData: cached(),
-    initialDataUpdatedAt: cachedAt ?? 0,
-    queryKey: [
-      kind === "saved" ? "for-later" : kind === "history" ? "progress" : kind,
-      "details",
-      id,
-    ],
-    queryFn: ({ signal }) => readDetails(credentials, kind, id, signal),
-    enabled: connected,
-    staleTime: 30_000,
-    retry: false,
-  });
-  const gone =
-    query.error instanceof ApiError &&
-    (query.error.status === 404 || query.error.status === 400);
-  if (!query.data || gone)
-    return (
-      <>
-        {gone ? (
-          <ItemNotFound />
-        ) : query.error ? (
-          <ContentBreadcrumb />
-        ) : connected ? (
-          <BigPictureSkeleton
-            low
-            above={<ContentBreadcrumb radio={kind === "radio"} />}
-          />
-        ) : (
-          <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
-        )}
-        {query.error && !gone ? (
-          <DidntLoad
-            page
-            title="This didn't load"
-            error={query.error}
-            onRetry={query.refetch}
-          />
-        ) : (
-          !connected && (
-            <output className="text-muted-foreground block text-sm">
-              Connect to Couch to load this item.
-            </output>
-          )
-        )}
-      </>
-    );
-  const detail = query.data;
-  switch (detail.kind) {
-    case "history":
-      return <HistoryDetails item={detail.item} />;
-    case "saved":
-      return <SavedDetails item={detail.item} />;
-    case "radio":
-      return <RadioDetails item={detail.item} />;
-  }
 }
 
 function DetailLayout({
@@ -273,70 +158,6 @@ function useDetailAction() {
       }),
   });
   return action;
-}
-
-function QueueDetails({ id }: { id: string }) {
-  const shell = useShell();
-  const { state, run } = useSessionGate();
-  const action = useDetailAction();
-  const item = state?.queue.find((entry) => entry.id === id);
-  const save = useSave(shell.credentials);
-  if (!item)
-    return state ? (
-      <ItemNotFound />
-    ) : (
-      <>
-        <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
-        <p className="text-muted-foreground text-sm">
-          Connect to Couch to load this item.
-        </p>
-      </>
-    );
-  const radio = isRadio(item);
-  return (
-    <>
-      <DetailLayout
-        context={<MediaContext creator={item.creator} />}
-        title={item.title}
-        collection={item.collection}
-        radio={radio}
-        thumbnail={item.thumbnail}
-        images={item.images}
-        shape={
-          radio
-            ? "square"
-            : itemShape(sourceLabel(item.source), !!item.collection)
-        }
-        duration={item.endless ? undefined : item.duration}
-        meta={[mediaSubtitle(item), sourceLabel(item.source)]
-          .filter(Boolean)
-          .join(" · ")}
-        description={item.description}
-        play={{
-          label: "Play",
-          disabled: !shell.available || action.isPending,
-          run: () =>
-            action.mutate(() => run({ type: "play", entryId: item.id })),
-        }}
-        save={save({ kind: "queued", item })}
-        more={browserActions(queuePageUrl(item))}
-      />
-      {radio ? (
-        <RelatedRadio
-          stationId={
-            item.source.startsWith("radio:") ? item.source.slice(6) : undefined
-          }
-        />
-      ) : (
-        <RelatedCollection
-          collection={item.collection}
-          creator={item.creator}
-          provider={providerForUrl(item.source.replace(/^web:/u, ""))}
-          currentUrl={item.source.replace(/^web:/u, "")}
-        />
-      )}
-    </>
-  );
 }
 
 function HistoryDetails({ item }: { item: HistoryItem }) {
@@ -606,5 +427,184 @@ function RadioDetails({ item }: { item: RadioStation }) {
       )}
       <RelatedRadio station={item} />
     </>
+  );
+}
+
+function LoadedItem({
+  kind,
+  id,
+}: {
+  kind: Exclude<ItemKind, "queue">;
+  id: string;
+}) {
+  const { credentials } = useShell();
+  const { connected } = useSessionGate();
+  const client = useQueryClient();
+  const saved = forLaterQuery(credentials).queryKey;
+  const history = historyQuery(credentials).queryKey;
+  const cachedAt =
+    kind === "saved"
+      ? client.getQueryState(saved)?.dataUpdatedAt
+      : kind === "history"
+        ? client.getQueryState(history)?.dataUpdatedAt
+        : undefined;
+  const cached = (): ItemDetails | undefined => {
+    if (kind === "saved") {
+      const item = client
+        .getQueryData(saved)
+        ?.items.find((other) => other.id === id);
+      return item && { kind, item };
+    }
+    if (kind === "history") {
+      const item = client
+        .getQueryData(history)
+        ?.items.find((other) => other.mediaId === id);
+      return item && { kind, item };
+    }
+    const item =
+      client
+        .getQueryData(radioFavoritesListQuery(credentials).queryKey)
+        ?.favorites.find((other) => other.id === id) ??
+      client
+        .getQueryData(radioSearchQuery(credentials, "avoid radio", "").queryKey)
+        ?.stations.find((other) => other.id === id);
+    return item && { kind, item };
+  };
+  const query = useQuery({
+    initialData: cached(),
+    initialDataUpdatedAt: cachedAt ?? 0,
+    queryKey: [
+      kind === "saved" ? "for-later" : kind === "history" ? "progress" : kind,
+      "details",
+      id,
+    ],
+    queryFn: ({ signal }) => readDetails(credentials, kind, id, signal),
+    enabled: connected,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const gone =
+    query.error instanceof ApiError &&
+    (query.error.status === 404 || query.error.status === 400);
+  if (!query.data || gone)
+    return (
+      <>
+        {gone ? (
+          <ItemNotFound />
+        ) : query.error ? (
+          <ContentBreadcrumb />
+        ) : connected ? (
+          <BigPictureSkeleton
+            low
+            above={<ContentBreadcrumb radio={kind === "radio"} />}
+          />
+        ) : (
+          <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
+        )}
+        {query.error && !gone ? (
+          <DidntLoad
+            page
+            title="This didn't load"
+            error={query.error}
+            onRetry={query.refetch}
+          />
+        ) : (
+          !connected && (
+            <output className="text-muted-foreground block text-sm">
+              Connect to Couch to load this item.
+            </output>
+          )
+        )}
+      </>
+    );
+  const detail = query.data;
+  switch (detail.kind) {
+    case "history":
+      return <HistoryDetails item={detail.item} />;
+    case "saved":
+      return <SavedDetails item={detail.item} />;
+    case "radio":
+      return <RadioDetails item={detail.item} />;
+  }
+}
+
+function QueueDetails({ id }: { id: string }) {
+  const shell = useShell();
+  const { state, run } = useSessionGate();
+  const action = useDetailAction();
+  const item = state?.queue.find((entry) => entry.id === id);
+  const save = useSave(shell.credentials);
+  if (!item)
+    return state ? (
+      <ItemNotFound />
+    ) : (
+      <>
+        <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
+        <p className="text-muted-foreground text-sm">
+          Connect to Couch to load this item.
+        </p>
+      </>
+    );
+  const radio = isRadio(item);
+  return (
+    <>
+      <DetailLayout
+        context={<MediaContext creator={item.creator} />}
+        title={item.title}
+        collection={item.collection}
+        radio={radio}
+        thumbnail={item.thumbnail}
+        images={item.images}
+        shape={
+          radio
+            ? "square"
+            : itemShape(sourceLabel(item.source), !!item.collection)
+        }
+        duration={item.endless ? undefined : item.duration}
+        meta={[mediaSubtitle(item), sourceLabel(item.source)]
+          .filter(Boolean)
+          .join(" · ")}
+        description={item.description}
+        play={{
+          label: "Play",
+          disabled: !shell.available || action.isPending,
+          run: () =>
+            action.mutate(() => run({ type: "play", entryId: item.id })),
+        }}
+        save={save({ kind: "queued", item })}
+        more={browserActions(queuePageUrl(item))}
+      />
+      {radio ? (
+        <RelatedRadio
+          stationId={
+            item.source.startsWith("radio:") ? item.source.slice(6) : undefined
+          }
+        />
+      ) : (
+        <RelatedCollection
+          collection={item.collection}
+          creator={item.creator}
+          provider={providerForUrl(item.source.replace(/^web:/u, ""))}
+          currentUrl={item.source.replace(/^web:/u, "")}
+        />
+      )}
+    </>
+  );
+}
+
+export function ItemPage() {
+  const { kind, id } = useOwnSearch(readItemSearch);
+  return (
+    <section data-page="Item" className="min-w-0 space-y-6">
+      {kind && id ? (
+        kind === "queue" ? (
+          <QueueDetails id={id} />
+        ) : (
+          <LoadedItem key={`${kind}:${id}`} kind={kind} id={id} />
+        )
+      ) : (
+        <ItemNotFound />
+      )}
+    </section>
   );
 }

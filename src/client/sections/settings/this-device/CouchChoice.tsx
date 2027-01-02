@@ -21,14 +21,6 @@ import { useOptionalSessionGate } from "@/session/session-context";
 
 type Props = { credentials: Credentials | null; installationName?: string };
 
-export function CouchChoice(props: Props) {
-  return isNativeHost() ? (
-    <AppCouchChoice installationName={props.installationName} />
-  ) : (
-    <BrowserCouchChoice {...props} />
-  );
-}
-
 function destinationOrigin(address: string): string | null {
   try {
     const url = new URL(
@@ -151,5 +143,13 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
         }}
       />
     </>
+  );
+}
+
+export function CouchChoice(props: Props) {
+  return isNativeHost() ? (
+    <AppCouchChoice installationName={props.installationName} />
+  ) : (
+    <BrowserCouchChoice {...props} />
   );
 }

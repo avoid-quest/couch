@@ -84,57 +84,6 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   );
 }
 
-export function Device({
-  row,
-  connected,
-  run,
-  onOpen,
-}: Change & { row: Row; onOpen: () => void }) {
-  const id = useId();
-  const { device, output, plays, status } = row;
-  const name = rowName(row);
-  const change = (action: Action) => inOrder(soundActions(row, action), run);
-  return (
-    <>
-      <div data-nav-row className="flex min-h-11 items-center gap-3 pr-1">
-        <button
-          type="button"
-          data-opens={device.id}
-          aria-describedby={status ? `${id}-status` : undefined}
-          className={cn(
-            "group/name text-body hover:text-foreground flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-1 text-left",
-            !output && "text-muted-foreground"
-          )}
-          onClick={onOpen}
-        >
-          <DeviceName {...nameOf(row)} statusId={`${id}-status`} />
-          <ChevronRight
-            aria-hidden="true"
-            className="text-muted-foreground touch:opacity-60 size-4 shrink-0 opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100"
-          />
-        </button>
-        <RemoteLink device={device} />
-        <Switch
-          aria-label={`Play on ${name}`}
-          aria-describedby={status ? `${id}-status` : undefined}
-          checked={plays.on}
-          disabled={!connected || !plays.enabled}
-          onCheckedChange={() => void change(plays.action)}
-        />
-      </div>
-      {output && (
-        <Parts
-          row={row}
-          name={name}
-          connected={connected}
-          run={run}
-          change={change}
-        />
-      )}
-    </>
-  );
-}
-
 const part =
   "size-11 shrink-0 text-foreground aria-pressed:bg-transparent data-pressed:bg-transparent";
 
@@ -224,6 +173,57 @@ function Parts({
         </span>
       )}
     </div>
+  );
+}
+
+export function Device({
+  row,
+  connected,
+  run,
+  onOpen,
+}: Change & { row: Row; onOpen: () => void }) {
+  const id = useId();
+  const { device, output, plays, status } = row;
+  const name = rowName(row);
+  const change = (action: Action) => inOrder(soundActions(row, action), run);
+  return (
+    <>
+      <div data-nav-row className="flex min-h-11 items-center gap-3 pr-1">
+        <button
+          type="button"
+          data-opens={device.id}
+          aria-describedby={status ? `${id}-status` : undefined}
+          className={cn(
+            "group/name text-body hover:text-foreground flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-1 text-left",
+            !output && "text-muted-foreground"
+          )}
+          onClick={onOpen}
+        >
+          <DeviceName {...nameOf(row)} statusId={`${id}-status`} />
+          <ChevronRight
+            aria-hidden="true"
+            className="text-muted-foreground touch:opacity-60 size-4 shrink-0 opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100"
+          />
+        </button>
+        <RemoteLink device={device} />
+        <Switch
+          aria-label={`Play on ${name}`}
+          aria-describedby={status ? `${id}-status` : undefined}
+          checked={plays.on}
+          disabled={!connected || !plays.enabled}
+          onCheckedChange={() => void change(plays.action)}
+        />
+      </div>
+      {output && (
+        <Parts
+          row={row}
+          name={name}
+          connected={connected}
+          run={run}
+          change={change}
+        />
+      )}
+    </>
   );
 }
 

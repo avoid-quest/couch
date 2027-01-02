@@ -32,6 +32,49 @@ const QueuePanel = lazyPart(() =>
 
 const listLength = 4;
 
+function UpNextEntry({
+  entry,
+  meta,
+  ends,
+  disabled,
+  onPlay,
+  verbs,
+  pageFirst,
+}: {
+  entry: QueueEntry;
+  meta?: string;
+  ends?: string;
+  disabled: boolean;
+  onPlay: () => void;
+  verbs: QueueActionsProps;
+  pageFirst: boolean;
+}) {
+  const caption = mediaCaption(entry);
+  return (
+    <MediaRow
+      pageFirst={pageFirst}
+      related={{ collection: entry.collection, creator: entry.creator }}
+      title={caption.title}
+      art={
+        <MediaArtwork
+          thumbnail={entry.thumbnail}
+          images={entry.images}
+          title={entry.title}
+        />
+      }
+      cover={{
+        shape: entryShape(entry),
+        thumbnail: entry.thumbnail,
+        images: entry.images,
+      }}
+      meta={metaLine(caption.lead, meta)}
+      value={ends}
+      primary={{ label: "Play", disabled, onClick: onPlay }}
+      menu={useQueueActions(verbs)}
+    />
+  );
+}
+
 export function UpNextRow() {
   const { credentials, available, current } = useShell();
   const { state, connected, run } = useSessionGate();
@@ -145,48 +188,5 @@ export function UpNextRow() {
         </Pane>
       )}
     </section>
-  );
-}
-
-function UpNextEntry({
-  entry,
-  meta,
-  ends,
-  disabled,
-  onPlay,
-  verbs,
-  pageFirst,
-}: {
-  entry: QueueEntry;
-  meta?: string;
-  ends?: string;
-  disabled: boolean;
-  onPlay: () => void;
-  verbs: QueueActionsProps;
-  pageFirst: boolean;
-}) {
-  const caption = mediaCaption(entry);
-  return (
-    <MediaRow
-      pageFirst={pageFirst}
-      related={{ collection: entry.collection, creator: entry.creator }}
-      title={caption.title}
-      art={
-        <MediaArtwork
-          thumbnail={entry.thumbnail}
-          images={entry.images}
-          title={entry.title}
-        />
-      }
-      cover={{
-        shape: entryShape(entry),
-        thumbnail: entry.thumbnail,
-        images: entry.images,
-      }}
-      meta={metaLine(caption.lead, meta)}
-      value={ends}
-      primary={{ label: "Play", disabled, onClick: onPlay }}
-      menu={useQueueActions(verbs)}
-    />
   );
 }

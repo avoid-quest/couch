@@ -15,6 +15,42 @@ const labelOf = (kind: ShareKind) =>
     ? `${lineStart(thisDevice())}'s sound`
     : kind.label;
 
+function KindRow({
+  kind,
+  label,
+  help,
+  reason,
+  onPick,
+}: {
+  kind: ShareKind;
+  label: ReactNode;
+  help?: string;
+  reason?: string;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-opens={kind.id}
+      disabled={!!reason}
+      title={reason}
+      className={cn(
+        "text-body flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left disabled:opacity-50",
+        !reason && "hover:bg-secondary cursor-pointer"
+      )}
+      onClick={onPick}
+    >
+      <kind.icon aria-hidden="true" className="size-5 shrink-0" />
+      <span className="grid py-1">
+        {label}
+        {help && (
+          <span className="text-meta text-muted-foreground">{help}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 export function StartShare({ onDone }: { onDone: () => void }) {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The part that shares loads while somebody chooses.
   useEffect(() => prepare(loadLive), []);
@@ -88,41 +124,5 @@ export function StartShare({ onDone }: { onDone: () => void }) {
         </>
       )}
     </div>
-  );
-}
-
-function KindRow({
-  kind,
-  label,
-  help,
-  reason,
-  onPick,
-}: {
-  kind: ShareKind;
-  label: ReactNode;
-  help?: string;
-  reason?: string;
-  onPick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      data-opens={kind.id}
-      disabled={!!reason}
-      title={reason}
-      className={cn(
-        "text-body flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left disabled:opacity-50",
-        !reason && "hover:bg-secondary cursor-pointer"
-      )}
-      onClick={onPick}
-    >
-      <kind.icon aria-hidden="true" className="size-5 shrink-0" />
-      <span className="grid py-1">
-        {label}
-        {help && (
-          <span className="text-meta text-muted-foreground">{help}</span>
-        )}
-      </span>
-    </button>
   );
 }

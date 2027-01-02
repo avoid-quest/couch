@@ -21,15 +21,34 @@ import { StreamingCommunitySettings } from "./sources/StreamingCommunitySettings
 const plural = (count: number, one: string) =>
   `${count.toLocaleString(language)} ${one}${count === 1 ? "" : "s"}`;
 
-export function SettingsSources({
-  source,
-  ...props
-}: SourceSettingsProps & { source?: SourceKind }) {
-  if (source === "radio") return <RadioSettings {...props} />;
-  if (source === "streaming-community")
-    return <StreamingCommunitySettings {...props} />;
-  if (source === "iptv") return <IptvSettings {...props} />;
-  return <SourcesOverview {...props} />;
+function SourceLink({
+  page,
+  status,
+}: {
+  page: "source-iptv" | "source-radio" | "source-streaming-community";
+  status?: string;
+}) {
+  return (
+    <Link
+      data-slot="field"
+      data-setting={settingsPages[page].label}
+      className="border-border/60 flex min-h-16 items-center gap-6 border-b py-3"
+      to={settingsPages[page].path}
+    >
+      <span className="grid min-w-0 flex-1 gap-0.5 [overflow-wrap:anywhere]">
+        <span className="text-body font-medium">
+          {settingsPages[page].label}
+        </span>
+        {status && (
+          <span className="text-meta text-muted-foreground">{status}</span>
+        )}
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="text-muted-foreground size-4.5"
+      />
+    </Link>
+  );
 }
 
 function SourcesOverview({
@@ -108,32 +127,13 @@ function SourcesOverview({
   );
 }
 
-function SourceLink({
-  page,
-  status,
-}: {
-  page: "source-iptv" | "source-radio" | "source-streaming-community";
-  status?: string;
-}) {
-  return (
-    <Link
-      data-slot="field"
-      data-setting={settingsPages[page].label}
-      className="border-border/60 flex min-h-16 items-center gap-6 border-b py-3"
-      to={settingsPages[page].path}
-    >
-      <span className="grid min-w-0 flex-1 gap-0.5 [overflow-wrap:anywhere]">
-        <span className="text-body font-medium">
-          {settingsPages[page].label}
-        </span>
-        {status && (
-          <span className="text-meta text-muted-foreground">{status}</span>
-        )}
-      </span>
-      <ChevronRight
-        aria-hidden="true"
-        className="text-muted-foreground size-4.5"
-      />
-    </Link>
-  );
+export function SettingsSources({
+  source,
+  ...props
+}: SourceSettingsProps & { source?: SourceKind }) {
+  if (source === "radio") return <RadioSettings {...props} />;
+  if (source === "streaming-community")
+    return <StreamingCommunitySettings {...props} />;
+  if (source === "iptv") return <IptvSettings {...props} />;
+  return <SourcesOverview {...props} />;
 }

@@ -31,6 +31,41 @@ export type Leading = {
   tile: ReactElement;
 };
 
+function Verbs({ item }: { item: Leading }) {
+  const playing = waysOf(item.menu);
+  const options = useItemMenu([
+    ...item.menu.filter(
+      (action) =>
+        !playing.includes(action) &&
+        ![item.play.label, "Details"].includes(action.label)
+    ),
+    ...useRelatedMenu(item.related),
+  ]);
+  const details = useDetailNavigation();
+  return (
+    <div data-nav-row className={verbRow}>
+      <PlayButton
+        pageFirst
+        title={item.title}
+        label={item.play.label}
+        disabled={item.play.disabled}
+        onPlay={item.play.run}
+        actions={waysOf(item.menu)}
+      />
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={`Details ${item.title}`}
+        title="Details"
+        onClick={() => details.open(item.href)}
+      >
+        <Info aria-hidden="true" />
+      </Button>
+      <ItemMenu variant="secondary" menu={options} title={item.title} />
+    </div>
+  );
+}
+
 export function Lead({
   label,
   heading,
@@ -73,41 +108,6 @@ export function Lead({
     >
       <Verbs item={shown} />
     </BigPicture>
-  );
-}
-
-function Verbs({ item }: { item: Leading }) {
-  const playing = waysOf(item.menu);
-  const options = useItemMenu([
-    ...item.menu.filter(
-      (action) =>
-        !playing.includes(action) &&
-        ![item.play.label, "Details"].includes(action.label)
-    ),
-    ...useRelatedMenu(item.related),
-  ]);
-  const details = useDetailNavigation();
-  return (
-    <div data-nav-row className={verbRow}>
-      <PlayButton
-        pageFirst
-        title={item.title}
-        label={item.play.label}
-        disabled={item.play.disabled}
-        onPlay={item.play.run}
-        actions={waysOf(item.menu)}
-      />
-      <Button
-        variant="secondary"
-        size="icon"
-        aria-label={`Details ${item.title}`}
-        title="Details"
-        onClick={() => details.open(item.href)}
-      >
-        <Info aria-hidden="true" />
-      </Button>
-      <ItemMenu variant="secondary" menu={options} title={item.title} />
-    </div>
   );
 }
 
