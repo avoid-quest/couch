@@ -4,7 +4,6 @@
     "tests/ts-repack.test.ts"
   ],
   "complexity": [
-    "app/capture.ts",
     "app/live-audio.ts",
     "src/client/collection-pagination.ts",
     "src/client/components/BigPicture.tsx",
@@ -292,7 +291,6 @@
     "src/server/hub.ts"
   ],
   "typescript/consistent-type-assertions": [
-    "app/capture.ts",
     "app/live-audio.ts",
     "app/main.ts",
     "src/server/airplay.ts",
@@ -327,7 +325,6 @@
     "src/server/audio-worker.ts"
   ],
   "typescript/no-non-null-assertion": [
-    "app/capture.ts",
     "app/main.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live-video.ts",
@@ -424,7 +421,6 @@
     "src/server/hub.ts"
   ],
   "unicorn/consistent-function-scoping": [
-    "app/capture.ts",
     "src/client/session/live.ts",
     "src/server/audio-packets.ts",
     "src/server/helpers.ts",
