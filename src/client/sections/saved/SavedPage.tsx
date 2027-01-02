@@ -395,6 +395,61 @@ function SavedContent({
   );
 }
 
+function SavedFilters({
+  shownTab,
+  isIdentified,
+  hasActions,
+  sort,
+  picked,
+  onSort,
+  onPick,
+  onTab,
+}: {
+  shownTab: SavedTab | "all";
+  isIdentified: boolean;
+  hasActions: boolean;
+  sort: SavedSort;
+  picked: ReadonlySet<string> | undefined;
+  onSort: (next: SavedSort) => void;
+  onPick: () => void;
+  onTab: (next: SavedTab | "all") => void;
+}) {
+  return (
+    <Strip
+      label="Saved filters"
+      actions={
+        !isIdentified &&
+        hasActions && (
+          <>
+            <FilterSelect
+              label="Sort by"
+              sign={ArrowUpDown}
+              value={sort}
+              options={options(sortLabels, savedSorts)}
+              onChange={onSort}
+            />
+            <Button
+              variant="ghost"
+              aria-label={picked ? "Done" : "Select"}
+              title={picked ? "Done" : "Select"}
+              onClick={onPick}
+            >
+              {picked ? "Done" : <ListChecks aria-hidden="true" />}
+            </Button>
+          </>
+        )
+      }
+    >
+      <FilterChoice
+        label="Show"
+        value={shownTab}
+        options={tabOptions}
+        onChange={onTab}
+      />
+    </Strip>
+  );
+}
+
 function SavedList() {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
@@ -510,43 +565,22 @@ function SavedList() {
         }
       />
       <div ref={chips} className="contents">
-        <Strip
-          label="Saved filters"
-          actions={
-            !isIdentified && (
-              <>
-                <FilterSelect
-                  label="Sort by"
-                  sign={ArrowUpDown}
-                  value={sort}
-                  options={options(sortLabels, savedSorts)}
-                  onChange={(next) => {
-                    storage.setItem(sortKey, next);
-                    setSort(next);
-                  }}
-                />
-                <Button
-                  variant="ghost"
-                  aria-label={picked ? "Done" : "Select"}
-                  title={picked ? "Done" : "Select"}
-                  onClick={() => setPicked(picked ? undefined : new Set())}
-                >
-                  {picked ? "Done" : <ListChecks aria-hidden="true" />}
-                </Button>
-              </>
-            )
-          }
-        >
-          <FilterChoice
-            label="Show"
-            value={shownTab}
-            options={tabOptions}
-            onChange={(next) => {
-              if (picked) setPicked(new Set());
-              change({ tab: next, ...(q ? { q } : {}) });
-            }}
-          />
-        </Strip>
+        <SavedFilters
+          shownTab={shownTab}
+          isIdentified={isIdentified}
+          hasActions={shown.length > 0 || !!picked}
+          sort={sort}
+          picked={picked}
+          onSort={(next) => {
+            storage.setItem(sortKey, next);
+            setSort(next);
+          }}
+          onPick={() => setPicked(picked ? undefined : new Set())}
+          onTab={(next) => {
+            if (picked) setPicked(new Set());
+            change({ tab: next, ...(q ? { q } : {}) });
+          }}
+        />
       </div>
       {tab === "lists" && <SaveUpNext listCount={listCount} />}
       <Problem what="Couldn't save the order." error={moveError} />

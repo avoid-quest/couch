@@ -23,10 +23,25 @@ export function Strip({
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The line slides to the filter that was chosen.
   useLayoutEffect(() => {
     const row = line.current;
-    const on = row?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (!row || !on || shown.current === on.textContent) return;
+    const on = row?.querySelector<HTMLElement>(
+      "[aria-pressed=true], [data-pressed]"
+    );
+    if (!row || !row.clientWidth) return;
+    if (!on) {
+      shown.current = undefined;
+      return;
+    }
+    if (shown.current === on.textContent) return;
     shown.current = on.textContent;
-    row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    const rowRect = row.getBoundingClientRect();
+    const onRect = on.getBoundingClientRect();
+    const scale = rowRect.width / row.clientWidth || 1;
+    row.scrollLeft = Math.max(
+      0,
+      row.scrollLeft +
+        (onRect.left - rowRect.left) / scale -
+        (row.clientWidth - onRect.width / scale) / 2
+    );
   });
   return (
     <fieldset aria-label={label} data-nav-row className="strip tabs min-w-auto">

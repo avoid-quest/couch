@@ -106,7 +106,28 @@ function RadioFilters({
   onGenre: (next: string) => void;
 }) {
   return (
-    <Strip label="Radio filters">
+    <Strip
+      label="Radio filters"
+      actions={
+        (genres.length > 0 || genre) && (
+          <FilterSelect
+            label="Genre"
+            className="max-w-36 sm:max-w-64"
+            value={genre || "__all"}
+            onChange={(value) => onGenre(value === "__all" ? "" : value)}
+            options={[
+              { value: "__all", label: "All genres" },
+              ...radioLabels([...genres, ...(genre ? [genre] : [])]).map(
+                (value) => ({
+                  value,
+                  label: value,
+                })
+              ),
+            ]}
+          />
+        )
+      }
+    >
       <FilterChoice
         label="Source"
         value={source}
@@ -116,22 +137,6 @@ function RadioFilters({
           label: sourceLabels[value],
         }))}
       />
-      {(genres.length > 0 || genre) && (
-        <FilterSelect
-          label="Genre"
-          value={genre || "__all"}
-          onChange={(value) => onGenre(value === "__all" ? "" : value)}
-          options={[
-            { value: "__all", label: "All genres" },
-            ...radioLabels([...genres, ...(genre ? [genre] : [])]).map(
-              (value) => ({
-                value,
-                label: value,
-              })
-            ),
-          ]}
-        />
-      )}
     </Strip>
   );
 }

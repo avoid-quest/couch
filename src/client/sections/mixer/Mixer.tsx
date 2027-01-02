@@ -1,5 +1,5 @@
 import { lazyPart } from "@avoid.quest/ui";
-import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { LoadBoundary } from "@/components/LoadBoundary";
@@ -179,7 +179,7 @@ export function Mixer({
             onFocus={SoundPage.preload}
             onClick={() => onView("sound")}
           >
-            <SlidersHorizontal
+            <AudioLines
               aria-hidden="true"
               className="text-muted-foreground size-5"
             />

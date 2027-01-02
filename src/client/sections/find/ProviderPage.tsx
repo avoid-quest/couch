@@ -7,6 +7,7 @@ import {
   EmptyHeader,
 } from "@avoid.quest/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
@@ -312,6 +313,7 @@ function CatalogueLinks({ catalogue }: { catalogue: Catalogue }) {
           }
         >
           {label}
+          <ChevronRight aria-hidden="true" className="size-4 opacity-70" />
         </ButtonLink>
       ))}
     </Strip>
