@@ -84,6 +84,7 @@ const autoUpdater = Object.assign(updaterEvents, {
     if (installError) updaterEvents.emit("error", installError);
   },
 });
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- `electron-updater`'s own installer runs for real here and asks for Electron by itself, which only exists in the app.
 void mock.module("electron", () => ({
   autoUpdater: nativeEvents,
   shell: { openPath: () => Promise.resolve(shellError) },

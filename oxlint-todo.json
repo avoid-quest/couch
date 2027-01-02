@@ -5,8 +5,7 @@
     "tests/player-controls.test.tsx",
     "tests/renderer.test.ts",
     "tests/sendspin-route.test.ts",
-    "tests/ts-repack.test.ts",
-    "tests/updates.test.ts"
+    "tests/ts-repack.test.ts"
   ],
   "avoid/no-unreasoned-state-sync": [
     "src/client/session/playback-clock.ts"
