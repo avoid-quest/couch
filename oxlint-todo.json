@@ -30,7 +30,6 @@
     "src/client/session/what-failed.ts",
     "src/client/video-quality.ts",
     "src/server/audio-worker.ts",
-    "src/server/capture-ingest.ts",
     "src/server/hub.ts",
     "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
@@ -334,7 +333,6 @@
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
-    "src/server/capture-ingest.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts",
@@ -346,7 +344,6 @@
     "src/client/session/live.ts",
     "src/client/session/sendspin.ts",
     "src/server/audio-worker.ts",
-    "src/server/capture-ingest.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts"
@@ -355,7 +352,6 @@
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live.ts",
     "src/server/audio-worker.ts",
-    "src/server/capture-ingest.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts"
   ],

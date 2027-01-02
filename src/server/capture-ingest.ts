@@ -1,4 +1,5 @@
 import { serverNowUs } from "@sonn-audio/node-sendspin";
+import { Predicate } from "effect";
 import type { WebSocket, RawData } from "ws";
 
 import { decodeCapturePacket, type CaptureAudioPacket } from "./capture-audio";
@@ -40,6 +41,40 @@ export function acceptCaptureUpload(
     stopped = true;
     clearTimeout(timer);
   });
+  const synchronize = (buffer: Buffer, now: number) => {
+    if (buffer.length > 1024 || ++pings > 16)
+      throw new Error("Invalid capture clock exchange.");
+    const parsed: unknown = JSON.parse(buffer.toString());
+    const message: Record<string, unknown> = Predicate.isObject(parsed)
+      ? parsed
+      : {};
+    if (message.type === "clock" && Number.isSafeInteger(message.clientUs)) {
+      socket.send(
+        JSON.stringify({
+          type: "clock",
+          clientUs: message.clientUs,
+          serverUs: now,
+        })
+      );
+      return;
+    }
+    const { generation: started, offsetUs, rttUs } = message;
+    if (
+      message.type !== "start" ||
+      generation ||
+      !/^[\w-]{1,64}$/u.test(String(started)) ||
+      typeof offsetUs !== "number" ||
+      !Number.isSafeInteger(offsetUs) ||
+      typeof rttUs !== "number" ||
+      !Number.isFinite(rttUs) ||
+      rttUs < 0 ||
+      rttUs > 100_000
+    )
+      throw new Error("The capture clock could not be synchronized.");
+    generation = typeof started === "string" ? started : undefined;
+    offset = offsetUs;
+    arm();
+  };
   socket.on("message", (data: RawData, binary: boolean) => {
     if (stopped) return;
     try {
@@ -59,35 +94,7 @@ export function acceptCaptureUpload(
       if (bytes > 1_600_000)
         throw new Error("The capture exceeded its upload rate limit.");
       if (!binary) {
-        if (buffer.length > 1024 || ++pings > 16)
-          throw new Error("Invalid capture clock exchange.");
-        const message = JSON.parse(buffer.toString());
-        if (
-          message.type === "clock" &&
-          Number.isSafeInteger(message.clientUs)
-        ) {
-          socket.send(
-            JSON.stringify({
-              type: "clock",
-              clientUs: message.clientUs,
-              serverUs: now,
-            })
-          );
-          return;
-        }
-        if (
-          message.type !== "start" ||
-          generation ||
-          !/^[\w-]{1,64}$/u.test(message.generation) ||
-          !Number.isSafeInteger(message.offsetUs) ||
-          !Number.isFinite(message.rttUs) ||
-          message.rttUs < 0 ||
-          message.rttUs > 100_000
-        )
-          throw new Error("The capture clock could not be synchronized.");
-        generation = message.generation;
-        offset = message.offsetUs;
-        arm();
+        synchronize(buffer, now);
         return;
       }
       if (!generation || offset === undefined)
