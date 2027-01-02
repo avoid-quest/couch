@@ -2919,13 +2919,14 @@ export async function createHub(options: HubOptions) {
     hasSound: boolean,
     resolved: NonNullable<Playback["resolved"]>,
     signal: AbortSignal,
-    isNext = false
+    isNext = false,
+    preparation?: ReturnType<typeof createSourcePreparation>
   ) => {
     const picked =
       hasSound && !entry?.liveSourceId
-        ? await createSourcePreparation(
-            signal,
-            passThrough.reader(playbackId)
+        ? await (
+            preparation ??
+            createSourcePreparation(signal, passThrough.reader(playbackId))
           ).select(
             { ...media, headers },
             { picture: false, sound: true },
@@ -3510,7 +3511,7 @@ export async function createHub(options: HubOptions) {
         })
         .catch(() => false);
     if (!isLiveMedia && preview) resolved.preview ??= preview;
-    return { picked, isLiveMedia };
+    return { picked, isLiveMedia, preparation };
   };
   const validatePrepareStillCurrent = (
     playback: Playback,
@@ -3561,7 +3562,7 @@ export async function createHub(options: HubOptions) {
       stateOf(playback).queue.find(
         (item) => item.id === stateOf(playback).currentEntryId
       );
-    const { picked, isLiveMedia } = await selectPreparedSource(
+    const { picked, isLiveMedia, preparation } = await selectPreparedSource(
       playback,
       playbackId,
       resolved,
@@ -3595,7 +3596,8 @@ export async function createHub(options: HubOptions) {
       groupSound,
       pending.resolved,
       signal,
-      !!next
+      !!next,
+      preparation
     );
     signal.throwIfAborted();
     if (!validatePrepareStillCurrent(playback, pending, playbackId, next))

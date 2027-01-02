@@ -1302,44 +1302,51 @@ export function createScheduledAudio(options: {
           timelineOnly(current, startSec, joins, joins);
         return;
       }
-      const graph = buildFilterGraph({
-        audioStream,
-        live,
-        speed,
-        seek,
-        radio: !!current.radio,
-        compressor: current.compressor,
-        liveSourceId: current.liveSourceId,
-      });
-      const child = spawn(
-        executable.path,
-        buildFfmpegArgs({
-          source,
-          headers,
-          proxyUrl: proxy?.url,
+      let child: ReturnType<typeof spawn>;
+      try {
+        const graph = buildFilterGraph({
+          audioStream,
           live,
-          hls,
-          segmentsBack,
+          speed,
           seek,
-          startSec,
-          graph,
-        }),
-        {
-          stdio: ["ignore", "pipe", "pipe", "pipe"],
-          ...(proxy ? { env: buildProxyEnv(proxy.url) } : {}),
-        }
-      );
-      child.on("error", () => {
-        if (attempt === generation) fail("Couch couldn't start FFmpeg.");
-      });
-      childStarted(child);
-      child.once("close", executable.release);
-      if (proxy) {
-        const activeProxy = proxy;
-        child.once("close", () => {
-          void activeProxy.close();
+          radio: !!current.radio,
+          compressor: current.compressor,
+          liveSourceId: current.liveSourceId,
         });
+        child = spawn(
+          executable.path,
+          buildFfmpegArgs({
+            source,
+            headers,
+            proxyUrl: proxy?.url,
+            live,
+            hls,
+            segmentsBack,
+            seek,
+            startSec,
+            graph,
+          }),
+          {
+            stdio: ["ignore", "pipe", "pipe", "pipe"],
+            ...(proxy ? { env: buildProxyEnv(proxy.url) } : {}),
+          }
+        );
+        child.on("error", () => {
+          if (attempt === generation) fail("Couch couldn't start FFmpeg.");
+        });
+        child.once("close", executable.release);
+        if (proxy) {
+          const activeProxy = proxy;
+          child.once("close", () => {
+            void activeProxy.close();
+          });
+        }
+      } catch (error) {
+        executable.release();
+        await proxy?.close();
+        throw error;
       }
+      childStarted(child);
       const { stdout, stderr } = child;
       if (!stdout || !stderr) return;
       const next: Run = {
