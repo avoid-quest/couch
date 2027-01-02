@@ -54,9 +54,9 @@ export function useFilledRows(
   const favorites = useQuery({
     ...providerFavoritesQuery(credentials),
     enabled: has(...sourceHomes),
-    select: ({ favorites }) =>
+    select: ({ favorites: found }) =>
       sourceHomes.filter((provider) =>
-        favorites.some((item) => item.provider === provider && isLiveNow(item))
+        found.some((item) => item.provider === provider && isLiveNow(item))
       ),
     notifyOnChangeProps: ["data"],
   });
@@ -77,13 +77,13 @@ export function useFilledRows(
   const saved = useQuery({
     ...radioFavoritesListQuery(credentials),
     ...stations,
-    select: ({ favorites }) => favorites.length > 0,
+    select: ({ favorites: found }) => found.length > 0,
     notifyOnChangeProps: ["data", "isPending"],
   });
   const builtIn = useQuery({
     ...radioSearchQuery(credentials, "avoid radio", ""),
     ...stations,
-    select: ({ stations }) => stations.length > 0,
+    select: ({ stations: found }) => found.length > 0,
     notifyOnChangeProps: ["data"],
   });
   return (id: HomeRow["id"]): boolean | undefined => {

@@ -59,7 +59,7 @@ import { useAutoplayList } from "./autoplay-list";
 import { useQueueActions, type QueueActionsProps } from "./QueueActions";
 
 const rowsAtOnce = 50;
-const rows = "-mx-2.5 row-menus-always";
+const rowsClass = "-mx-2.5 row-menus-always";
 const column = "grid min-w-0 grid-cols-[minmax(0,1fr)]";
 
 type Props = {
@@ -199,7 +199,7 @@ export function QueuePanel({
         "[data-queue-entry-id]"
       ) ?? []),
     ];
-    const row = rows.find((row) => row.dataset.queueEntryId === focused.id);
+    const row = rows.find((other) => other.dataset.queueEntryId === focused.id);
     const adjacent = rows[Math.min(focused.index, rows.length - 1)];
     const replacement =
       [...(row?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
@@ -257,7 +257,7 @@ export function QueuePanel({
       {current && (
         <section aria-label={currentLabel} className={cn(column, "gap-1")}>
           <h3 className="text-muted-foreground text-sm">{currentLabel}</h3>
-          <ul className={rows}>
+          <ul className={rowsClass}>
             <QueueRow
               entry={current}
               sign={signOf(current)}
@@ -327,7 +327,7 @@ export function QueuePanel({
               }
             >
               {(entries) => (
-                <ul aria-label="Up next" className={rows}>
+                <ul aria-label="Up next" className={rowsClass}>
                   {board(entries.slice(0, drawn), startsIn).map(
                     ({ entry, time, length }) => {
                       const by = entry.addedBy;
@@ -394,7 +394,7 @@ export function QueuePanel({
             </Label>
           </div>
           {autoplayUpcoming.length > 0 && (
-            <ul aria-label="Autoplay" className={rows}>
+            <ul aria-label="Autoplay" className={rowsClass}>
               {board(autoplayUpcoming, doneIn).map(
                 ({ entry, time, length }) => (
                   <QueueRow
@@ -431,7 +431,7 @@ export function QueuePanel({
             <ChevronDown aria-hidden="true" />
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul aria-label="Played" className={rows}>
+            <ul aria-label="Played" className={rowsClass}>
               {previous.toReversed().map((entry) => (
                 <QueueRow
                   key={entry.id}

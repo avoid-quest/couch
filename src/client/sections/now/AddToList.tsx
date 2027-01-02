@@ -73,26 +73,28 @@ export function AddToList({
       }}
     >
       <ul className="grid">
-        {lists.data?.playlists.map(({ id, name, entryCount, revision }) => (
-          <li key={id}>
-            <Button
-              variant="ghost"
-              className="h-11 w-full justify-between gap-3 font-normal"
-              disabled={!connected || add.isPending}
-              onClick={() =>
-                add.mutate({
-                  path: `/api/playlists/${encodeURIComponent(id)}`,
-                  body: { revision, operation: "add" },
-                })
-              }
-            >
-              <span className="truncate">{name}</span>
-              <span className="text-muted-foreground tabular-nums">
-                {entryCount}
-              </span>
-            </Button>
-          </li>
-        ))}
+        {lists.data?.playlists.map(
+          ({ id, name: listName, entryCount, revision }) => (
+            <li key={id}>
+              <Button
+                variant="ghost"
+                className="h-11 w-full justify-between gap-3 font-normal"
+                disabled={!connected || add.isPending}
+                onClick={() =>
+                  add.mutate({
+                    path: `/api/playlists/${encodeURIComponent(id)}`,
+                    body: { revision, operation: "add" },
+                  })
+                }
+              >
+                <span className="truncate">{listName}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {entryCount}
+                </span>
+              </Button>
+            </li>
+          )
+        )}
       </ul>
       <form
         className="flex items-center gap-2 pt-2"

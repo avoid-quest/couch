@@ -154,16 +154,16 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
     <div className="space-y-6" data-update-review>
       <div className="@container **:scroll-mb-[calc(var(--update-actions)+.5rem)]">
         {targets.map((target) => {
-          const state = target.state;
+          const about = target.state;
           const item = center.batch?.items.find(
-            (item) =>
-              item.id === target.id &&
-              (item.status !== "updated" ||
-                (state?.version === item.version && !state.available))
+            (other) =>
+              other.id === target.id &&
+              (other.status !== "updated" ||
+                (about?.version === other.version && !about.available))
           );
-          const available = updateReady(state);
+          const available = updateReady(about);
           const selectable = available && ready.length > 1;
-          const problem = item?.error ?? target.error ?? state?.error;
+          const problem = item?.error ?? target.error ?? about?.error;
           return (
             <SettingsRow
               key={target.id}
@@ -173,17 +173,17 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               description={
                 <>
                   <span className="block">
-                    {state
-                      ? `${state.version}${state.available ? ` to ${state.available}` : ""}`
+                    {about
+                      ? `${about.version}${about.available ? ` to ${about.available}` : ""}`
                       : "Waiting for update information…"}
                   </span>
-                  {state && (
+                  {about && (
                     <>
                       <span className="block">
-                        {updateInstallHint(state, target.local)}
+                        {updateInstallHint(about, target.local)}
                       </span>
                       <span className="block">
-                        {automaticUpdateStatus(state)}
+                        {automaticUpdateStatus(about)}
                       </span>
                     </>
                   )}
@@ -214,16 +214,16 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               >
                 {(item?.status === "waiting" ||
                   item?.status === "installing" ||
-                  updateBusy(state)) && <Spinner />}
+                  updateBusy(about)) && <Spinner />}
                 {item
                   ? batchStatuses[item.status]
-                  : state
-                    ? updateStatuses[state.status]
+                  : about
+                    ? updateStatuses[about.status]
                     : ""}
               </span>
-              {state?.status === "downloading" && state.progress !== null && (
+              {about?.status === "downloading" && about.progress !== null && (
                 <Progress
-                  value={state.progress}
+                  value={about.progress}
                   aria-label={`Downloading update for ${target.name}`}
                   className="basis-full"
                 />
@@ -291,8 +291,8 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               <Button
                 disabled={disabled}
                 onClick={() => {
-                  const remaining = confirmation.filter((id) =>
-                    ready.some((target) => target.id === id)
+                  const remaining = confirmation.filter((wanted) =>
+                    ready.some((target) => target.id === wanted)
                   );
                   if (remaining.length) void update(remaining, true);
                   else setConfirmation(null);

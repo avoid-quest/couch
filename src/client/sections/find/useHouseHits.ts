@@ -169,10 +169,10 @@ function fromHistory(
         soundOnly: hasOnlySound(item.sourceLabel),
         play: (on) =>
           void latest.current.play(
-            (on) =>
+            (where) =>
               latest.current.shell.playHistory(item, {
                 fromStart: !isLeft,
-                on,
+                on: where,
               }),
             on
           ),
@@ -419,7 +419,8 @@ export function useHouseHits(query: string): {
             play: (on) =>
               attempt("Couldn't play", () =>
                 latest.current.play(
-                  (on) => loadForLater(latest.current.api, item.id, "play", on),
+                  (where) =>
+                    loadForLater(latest.current.api, item.id, "play", where),
                   on
                 )
               ),
@@ -473,8 +474,10 @@ export function useHouseHits(query: string): {
                 soundOnly: hasOnlySound(source),
                 play: (on) =>
                   void latest.current.play(
-                    (on) =>
-                      latest.current.shell.enqueueProvider(item, true, { on }),
+                    (where) =>
+                      latest.current.shell.enqueueProvider(item, true, {
+                        on: where,
+                      }),
                     on
                   ),
                 queue: (placement) =>
@@ -520,8 +523,10 @@ export function useHouseHits(query: string): {
             soundOnly: true,
             play: (on) =>
               void latest.current.play(
-                (on) =>
-                  latest.current.shell.enqueueRadio(station, true, { on }),
+                (where) =>
+                  latest.current.shell.enqueueRadio(station, true, {
+                    on: where,
+                  }),
                 on
               ),
             queue: (placement) =>
@@ -570,7 +575,7 @@ export function useHouseHits(query: string): {
           disabled: !canPlay || !list.entryCount,
           play: (on) =>
             attempt("Couldn't play", () =>
-              latest.current.play((on) => load("play", on), on)
+              latest.current.play((where) => load("play", where), on)
             ),
           queue: (placement) =>
             attempt("Couldn't queue", () =>

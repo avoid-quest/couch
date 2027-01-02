@@ -77,7 +77,8 @@ export function HomePage() {
     : arrangeHome(visible, isFilled, isFirstVisit);
   const firstSource = shown.find(
     (row) =>
-      sourceHomes.some((home) => home === row.id) && isFilled(row.id) !== false
+      sourceHomes.some((source) => source === row.id) &&
+      isFilled(row.id) !== false
   )?.id;
   const row = ({ id, name = "" }: HomeRow): ReactNode => {
     if (isHomePage(id)) {

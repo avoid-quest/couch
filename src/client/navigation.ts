@@ -230,11 +230,11 @@ function moveFocus(key: string) {
     if (later && element.closest(later)) return true;
     const strip = key === "ArrowUp" ? element.closest(".strip") : null;
     if (strip && !strip.contains(active)) {
-      const page = strip.closest("[data-page]");
+      const stripPage = strip.closest("[data-page]");
       return destinations.some(
         (other) =>
           other !== active &&
-          !!page?.contains(other) &&
+          !!stripPage?.contains(other) &&
           strip.compareDocumentPosition(other) ===
             Node.DOCUMENT_POSITION_FOLLOWING &&
           past(box(other)) >= 0
@@ -294,8 +294,12 @@ function moveFocus(key: string) {
   const reach =
     !horizontal && (own || content?.contains(active))
       ? candidates.map((candidate) => {
-          const row = candidate.element.closest<HTMLElement>(navigationRow);
-          const unit = row && !row.contains(active) ? row : null,
+          const candidateRow =
+            candidate.element.closest<HTMLElement>(navigationRow);
+          const unit =
+              candidateRow && !candidateRow.contains(active)
+                ? candidateRow
+                : null,
             to = box(unit ?? candidate.element);
           const sameColumn =
             content?.contains(active) && content.contains(candidate.element);

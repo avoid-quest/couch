@@ -38,7 +38,7 @@ export const choosesHere = (
   const playback = after.playbacks?.find((item) => item.id === after.playback);
   if (!playback?.liveSourceId) return false;
   const source = after.liveSources?.find(
-    (source) => source.id === playback.liveSourceId
+    (item) => item.id === playback.liveSourceId
   );
   if (action.type === "play")
     return (

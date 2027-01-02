@@ -35,9 +35,9 @@ export function usePlayOn() {
     on,
     play: async <T,>(
       work: (on?: PlayOutput[]) => Promise<T>,
-      on?: PlayOutput[]
+      where?: PlayOutput[]
     ) => {
-      const result = await work(on);
+      const result = await work(where);
       return result;
     },
   };

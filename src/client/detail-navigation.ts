@@ -42,7 +42,7 @@ export function readItemSearch(search: Record<string, unknown>): {
   id?: string;
   from?: string;
 } {
-  const kind = itemKinds.find((kind) => kind === search.kind);
+  const kind = itemKinds.find((known) => known === search.kind);
   const from = readFrom(search.from);
   return {
     ...(kind &&

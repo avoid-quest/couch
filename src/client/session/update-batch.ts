@@ -41,7 +41,7 @@ export function createUpdateBatch(
 ): UpdateBatch {
   const selected = new Set(ids);
   for (const id of selected) {
-    const target = targets.find((target) => target.id === id);
+    const target = targets.find((item) => item.id === id);
     if (
       !target?.state ||
       target.state.status !== "ready" ||

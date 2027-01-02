@@ -286,19 +286,18 @@ export function useSession(
     let advertised: DeviceSharing | undefined;
     const advertiseSharing = () => {
       const connection = socket.current,
-        sharing = localDeviceSharing();
+        own = localDeviceSharing();
       if (
         connection?.readyState === WebSocket.OPEN &&
         sameCredentials(credentials, socketCredentials.current) &&
-        (sharing.audio !== advertised?.audio ||
-          sharing.video !== advertised?.video)
+        (own.audio !== advertised?.audio || own.video !== advertised?.video)
       ) {
-        advertised = sharing;
+        advertised = own;
         connection.send(
           JSON.stringify({
             type: "command",
             requestId: createId(),
-            action: { type: "sharing", sharing },
+            action: { type: "sharing", sharing: own },
           } satisfies ClientMessage)
         );
       }
@@ -387,23 +386,23 @@ export function useSession(
           return;
         }
         if (authenticate && credentials) {
-          const { token } = credentials;
+          const { token: bearer } = credentials;
           const read = async <T>(path: string) => {
-            const response = await fetch(`${origin}${path}`, {
-              headers: { Authorization: `Bearer ${token}` },
+            const answer = await fetch(`${origin}${path}`, {
+              headers: { Authorization: `Bearer ${bearer}` },
               signal,
             });
             if (disposed || !authenticate) return;
-            if (response.status === 401) {
+            if (answer.status === 401) {
               pairingRequired();
               return;
             }
-            if (response.status === 403) {
+            if (answer.status === 403) {
               setStatus("connection-rejected");
               return;
             }
-            if (!response.ok) throw new Error("Server unavailable");
-            return answerOf<T>(response);
+            if (!answer.ok) throw new Error("Server unavailable");
+            return answerOf<T>(answer);
           };
           const asset = buildKey(loadedBuild);
           const identified = read<DeviceIdentity>("/api/devices/me");
@@ -550,14 +549,14 @@ export function useSession(
           openLive,
         });
         player = connectPlayer({
-          report: (state) => {
-            rendererStatus = state.status;
+          report: (playing) => {
+            rendererStatus = playing.status;
             reportPlayback();
             if (connection.readyState === WebSocket.OPEN)
               connection.send(
                 JSON.stringify({
                   type: "player",
-                  state,
+                  state: playing,
                 } satisfies PlayerMessage)
               );
           },
@@ -613,25 +612,25 @@ export function useSession(
             )?.status ?? "idle";
           reportPlayback();
           reportVersions(whole.versions);
-          const { position, duration, ...player } = whole.player;
-          const nextState: ClientSessionState = { ...whole, player };
+          const { position, duration, ...steady } = whole.player;
+          const nextState: ClientSessionState = { ...whole, player: steady };
           const nextClock: PlaybackClock = {
-            playbackId: player.playbackId,
+            playbackId: steady.playbackId,
             position,
             duration,
             at: whole.positionAt ?? coreNow(),
             rate:
-              player.status === "playing" && !player.buffering
-                ? (player.speed ?? 1)
+              steady.status === "playing" && !steady.buffering
+                ? (steady.speed ?? 1)
                 : 0,
           };
           startTransition(() => {
             setDevicesVersion(whole.versions?.devices);
-            setState((previous) =>
-              sameSessionState(previous, nextState) ? previous : nextState
+            setState((shown) =>
+              sameSessionState(shown, nextState) ? shown : nextState
             );
-            setClock((previous) =>
-              sameClock(previous, nextClock) ? previous : nextClock
+            setClock((shown) =>
+              sameClock(shown, nextClock) ? shown : nextClock
             );
             setStatus("connected");
           });
@@ -689,8 +688,8 @@ export function useSession(
             at: message.at,
             rate: message.rate,
           };
-          setClock((previous) =>
-            sameClock(previous, nextClock) ? previous : nextClock
+          setClock((shown) =>
+            sameClock(shown, nextClock) ? shown : nextClock
           );
         } else if (message.type === "time") {
           if (
@@ -713,7 +712,7 @@ export function useSession(
               );
           };
           void couchApp.update(message.action).then(
-            (state) => reply({ state }),
+            (update) => reply({ state: update }),
             (reason: unknown) => reply({ error: messageOf(reason) })
           );
         } else if (message.type === "player") {

@@ -29,11 +29,11 @@ export const NewRow = memo(function NewRow() {
     (item) => item.id,
     !isReading
   ).slice(0, shelfLength);
-  const title = homeRowLabels.new;
+  const label = homeRowLabels.new;
   if (newest.error && !newest.data)
     return (
       <DidntLoadShelf
-        title={title}
+        title={label}
         error={newest.error}
         onRetry={newest.refetch}
       />
@@ -41,14 +41,14 @@ export const NewRow = memo(function NewRow() {
   return (
     <RowPlace
       id="new"
-      title={title}
+      title={label}
       shape="video"
       loading={isReading && !items.length}
       error={newest.error}
       onRetry={newest.refetch}
     >
       {!!items.length && (
-        <Shelf title={title}>
+        <Shelf title={label}>
           {items.map((item, index) => {
             const { title, lead } = mediaCaption(item);
             return (

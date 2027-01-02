@@ -21,9 +21,7 @@ export function usePlaying() {
   } = useSessionGate();
   const { show, title, episode, byline, artwork, station } = useWhatPlays();
   const player = state?.player;
-  const playback = state?.playbacks?.find(
-    (playback) => playback.id === state.playback
-  );
+  const playback = state?.playbacks?.find((item) => item.id === state.playback);
   const separate = !!playback?.hostOnly && showsPicture(state);
   const picture = showsPicture(state) && !separate;
   const music =

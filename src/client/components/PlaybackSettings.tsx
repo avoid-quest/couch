@@ -538,20 +538,20 @@ export function PlaybackMenu({
         disabled={idle}
         value={String(chapter.index)}
         onValueChange={(value) => {
-          const chapter = chapters[Number(value)];
-          if (chapter)
+          const chosen = chapters[Number(value)];
+          if (chosen)
             command((playbackId) => ({
               type: "seek",
               playbackId,
-              position: chapter.startSec,
+              position: chosen.startSec,
             }));
         }}
-        options={chapters.map((chapter, index) => ({
+        options={chapters.map((listed, index) => ({
           value: String(index),
           label: (
             <span className="truncate">{chapterName(chapters, index)}</span>
           ),
-          count: clock(chapter.startSec),
+          count: clock(listed.startSec),
         }))}
       />
     ) : permittedView === "audioDelay" ? (

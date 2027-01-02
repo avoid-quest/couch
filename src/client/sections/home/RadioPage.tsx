@@ -123,9 +123,9 @@ export function RadioPage() {
       <SearchHere
         label="Radio"
         value={filter}
-        onChange={(filter) =>
+        onChange={(next) =>
           void navigate({
-            href: radioBrowseLocation(source, 1, filter, genre),
+            href: radioBrowseLocation(source, 1, next, genre),
             replace: true,
             resetScroll: false,
           })
@@ -135,9 +135,9 @@ export function RadioPage() {
         <FilterChoice
           label="Source"
           value={source}
-          onChange={(source) =>
+          onChange={(next) =>
             void navigate({
-              href: radioBrowseLocation(source, 1, filter, genre),
+              href: radioBrowseLocation(next, 1, filter, genre),
               resetScroll: false,
             })
           }

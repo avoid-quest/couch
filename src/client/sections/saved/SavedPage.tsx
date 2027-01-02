@@ -166,9 +166,9 @@ function SavedList() {
     if (!next.delete(key)) next.add(key);
     setPicked(next);
   };
-  const act = (run: (all: Kept[]) => unknown, all = chosen) => {
+  const act = (run: (several: Kept[]) => unknown, several = chosen) => {
     setPicked(undefined);
-    void run(all);
+    void run(several);
   };
   const moves = (kept: Kept): MenuAction[] =>
     sort !== "newest" || kept.kind === "played" || isWatched(kept)
@@ -230,7 +230,9 @@ function SavedList() {
       <SearchHere
         label="Saved"
         value={q}
-        onChange={(q) => change({ tab: shownTab, ...(q ? { q } : {}) })}
+        onChange={(next) =>
+          change({ tab: shownTab, ...(next ? { q: next } : {}) })
+        }
       />
       <div ref={chips} className="contents">
         <Strip
@@ -389,7 +391,7 @@ function SavedList() {
             <Button
               variant="secondary"
               disabled={!connected || !chosen.length}
-              onClick={() => act((all) => actions.enqueue(all))}
+              onClick={() => act((several) => actions.enqueue(several))}
             >
               Queue
             </Button>

@@ -387,13 +387,13 @@ function UpdateCenterSession({
                     { version: item.version }
                   );
             if (next.error) throw new Error(next.error);
-          } catch (error) {
+          } catch (reason) {
             if (
               item.id === "app" ||
-              error instanceof ApiError ||
-              !(error instanceof TypeError || error instanceof DOMException)
+              reason instanceof ApiError ||
+              !(reason instanceof TypeError || reason instanceof DOMException)
             )
-              throw error;
+              throw reason;
           }
         },
         confirm: async (item) => {
@@ -403,12 +403,13 @@ function UpdateCenterSession({
             try {
               // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
               next = await read(item.id, signal);
-            } catch (error) {
+            } catch (reason) {
               if (
                 signal.aborted ||
-                (error instanceof ApiError && [401, 403].includes(error.status))
+                (reason instanceof ApiError &&
+                  [401, 403].includes(reason.status))
               )
-                throw error;
+                throw reason;
             }
             if (next?.version === item.version) return;
             if (next?.error) throw new Error(next.error);

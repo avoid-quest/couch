@@ -24,7 +24,7 @@ type SaveGroup = Extract<Action, { type: "saveGroup" }>["group"];
 export function Groups({ state, connected, run }: MixerProps) {
   const groups = state.groups ?? [];
   const playing = (state.outputs ?? []).map((output) => output.deviceId);
-  const outputs = playing.map((deviceId) => ({ deviceId }));
+  const outputs = playing.map((id) => ({ deviceId: id }));
   const current = groupAmong(state, playing);
   const canSave = isNewGroup(state, playing);
   const grown = current && [

@@ -244,8 +244,8 @@ function CollectionPage({
       resetScroll: false,
       state: (previous) => previous,
     });
-  const goToPage = (href: string) => {
-    void navigate({ href, resetScroll: false }).then(() => {
+  const goToPage = (address: string) => {
+    void navigate({ href: address, resetScroll: false }).then(() => {
       const heading = document.getElementById("collection-items");
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: "start" });
@@ -259,7 +259,7 @@ function CollectionPage({
       next={paging.next ? href("next") : undefined}
       disabled={!connected || summary.loading}
       onNavigate={goToPage}
-      onSelectPage={(page) => goToPage(locationFor({ page }))}
+      onSelectPage={(to) => goToPage(locationFor({ page: to }))}
     />
   );
   return (
@@ -387,7 +387,7 @@ function CollectionPage({
             <Wall label={`${collection.title} ${noun.toLocaleLowerCase()}`}>
               {cold && <MediaTilesSkeleton shape="poster" />}
               {hits.slice(paging.start, paging.end).map((hit, index) => {
-                const item = page?.items.find((item) => item.url === hit.url);
+                const item = page?.items.find((other) => other.url === hit.url);
                 return (
                   item && (
                     <MediaTile

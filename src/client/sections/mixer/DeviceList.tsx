@@ -60,8 +60,8 @@ export function DeviceList({
               value={chosen ?? undefined}
               onChange={setFilter}
               onClear={() => setFilter(null)}
-              options={summary.map(({ filter, label, count }) => ({
-                value: filter,
+              options={summary.map(({ filter: kind, label, count }) => ({
+                value: kind,
                 label: `${label} ${count}`,
               }))}
             />

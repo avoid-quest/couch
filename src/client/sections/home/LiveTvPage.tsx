@@ -112,7 +112,7 @@ export function LiveTvPage() {
             <SearchHere
               label="Live TV"
               value={filter}
-              onChange={(filter) => go({ page: 1, filter }, true)}
+              onChange={(next) => go({ page: 1, filter: next }, true)}
             />
             <Strip label="Live TV filters">
               <FilterSelect

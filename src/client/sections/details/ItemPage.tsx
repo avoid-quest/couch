@@ -163,22 +163,22 @@ function LoadedItem({
     if (kind === "saved") {
       const item = client
         .getQueryData(saved)
-        ?.items.find((item) => item.id === id);
+        ?.items.find((other) => other.id === id);
       return item && { kind, item };
     }
     if (kind === "history") {
       const item = client
         .getQueryData(history)
-        ?.items.find((item) => item.mediaId === id);
+        ?.items.find((other) => other.mediaId === id);
       return item && { kind, item };
     }
     const item =
       client
         .getQueryData(radioFavoritesListQuery(credentials).queryKey)
-        ?.favorites.find((item) => item.id === id) ??
+        ?.favorites.find((other) => other.id === id) ??
       client
         .getQueryData(radioSearchQuery(credentials, "avoid radio", "").queryKey)
-        ?.stations.find((item) => item.id === id);
+        ?.stations.find((other) => other.id === id);
     return item && { kind, item };
   };
   const query = useQuery({
@@ -479,7 +479,8 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
         playOn={{
           disabled: !connected || !shell.available || action.isPending,
           soundOnly: hasOnlySound(savedSourceLabel(item)),
-          run: (on) => action.mutate(() => play((on) => load("play", on), on)),
+          run: (on) =>
+            action.mutate(() => play((where) => load("play", where), on)),
         }}
         more={[
           ...browserActions(item.url),
@@ -590,7 +591,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
           soundOnly: true,
           run: (on) =>
             action.mutate(() =>
-              play((on) => shell.enqueueRadio(item, true, { on }), on)
+              play((where) => shell.enqueueRadio(item, true, { on: where }), on)
             ),
         }}
         more={browserActions(programme?.programmeUrl ?? item.homepage)}

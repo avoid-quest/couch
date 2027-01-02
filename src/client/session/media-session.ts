@@ -45,8 +45,8 @@ export function useMediaSession() {
   const listening = livePlayback(state) && !!state?.controls?.leave;
   const source = listening
     ? state?.liveSources?.find(
-        (source) =>
-          source.id ===
+        (item) =>
+          item.id ===
           state.playbacks?.find((playback) => playback.id === state.playback)
             ?.liveSourceId
       )
