@@ -24,6 +24,10 @@ import {
   jsonIn,
 } from "./values.fixture";
 
+type IceServer = Partial<LiveRelay> & Pick<LiveRelay, "urls">;
+const isRelay = (server: IceServer): server is LiveRelay =>
+  server.urls.startsWith("turn:") && !!server.username && !!server.credential;
+
 type OwnRelay = {
   enabled: boolean;
   status: string;
@@ -119,10 +123,10 @@ void test(
         headers: { Authorization: `Bearer ${token}`, Origin: hub.origin },
       });
     const currentRelay = async (token: string) => {
-      const all = await bodyOf<LiveRelay[]>(
+      const all = await bodyOf<IceServer[]>(
         request("/api/live/ice-servers", token)
       );
-      return all.find((value) => value.urls.startsWith("turn:"));
+      return all.find(isRelay);
     };
     const deadline = Date.now() + 4000;
     let original: LiveRelay | undefined;
@@ -185,15 +189,11 @@ void test(
     );
     t.after(() => socket.terminate());
     socket.on("message", (data) => {
-      const message = jsonIn<{ type: string; iceServers?: LiveRelay[] }>(
+      const message = jsonIn<{ type: string; iceServers?: IceServer[] }>(
         textIn(data)
       );
       if (message.type === "liveIceServers")
-        updates.push(
-          present(message.iceServers).filter((value) =>
-            value.urls.startsWith("turn:")
-          )
-        );
+        updates.push(present(message.iceServers).filter(isRelay));
     });
     await once(socket, "open");
     assert.equal(

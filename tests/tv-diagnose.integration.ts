@@ -42,7 +42,7 @@ type Observed = {
   audio: { defaultSink: string; sinks: { state: string }[] };
   display: { connectors: unknown; screens: unknown };
   environment: { gpus: unknown; os: unknown };
-  health: { error: string; ok: boolean };
+  health: { error?: string; ok: boolean };
   helpers: {
     managed: { mpv: unknown[] };
     selected: { ffmpeg: { origin: string }; mpv: unknown };
@@ -57,7 +57,7 @@ type Observed = {
   package: unknown;
   service: unknown;
   timer: unknown;
-  update: { error: string; outcome: string };
+  update: { error: string | null; outcome: string };
   window: unknown;
 };
 type Report = {
@@ -318,7 +318,7 @@ void test(
       "The service's process here is not Couch"
     );
     assert.match(
-      observed("health").error,
+      present(observed("health").error),
       /^Error: /u,
       "The check's error, not Node's version line"
     );
@@ -352,7 +352,7 @@ void test(
     });
     const update = observed("update");
     assert.equal(update.outcome, "rolled-back");
-    assert.match(update.error, /updates\.example/u);
+    assert.match(present(update.error), /updates\.example/u);
     assert.deepEqual(observed("timer"), { state: "masked" });
     assert.deepEqual(observed("display").connectors, [
       {
@@ -440,15 +440,12 @@ void test(
       present(result.observations.package.reason),
       /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[path\]$/u
     );
-    assert.match(
-      result.observations.update.value.error,
-      /^Couch 0\.3\.2 is unhealthy: /u
-    );
+    const updateError = present(result.observations.update.value.error);
+    assert.match(updateError, /^Couch 0\.3\.2 is unhealthy: /u);
     assert.equal(
-      (result.observations.update.value.error.match(/\[credentials\]/gu) ?? [])
-        .length,
+      (updateError.match(/\[credentials\]/gu) ?? []).length,
       6,
-      result.observations.update.value.error
+      updateError
     );
     assert.deepEqual(result.observations.mode, {
       ...result.observations.mode,
