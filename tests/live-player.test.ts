@@ -58,6 +58,7 @@ class FixtureCore {
   }
 }
 let cores: FixtureCore[] = [];
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- LiveCore extends the library's class, so a test can't hand in another.
 void mock.module("@sendspin/sendspin-js", () => ({
   SendspinCore: class extends FixtureCore {
     constructor(config: FixtureCore["config"]) {
@@ -86,6 +87,9 @@ class FixturePort {
   }
   close() {}
 }
+type WorkletPort = Omit<FixturePort, "onmessage"> & {
+  onmessage: (event: { data: WorkletMessage }) => void;
+};
 class FixtureChannel {
   port1 = new FixturePort();
   port2 = new FixturePort();
@@ -128,14 +132,14 @@ class FixtureNode {
   chunks = 0;
   frames: number[] = [];
   lengths: number[] = [];
-  feed: FixturePort | undefined;
+  feed: WorkletPort | undefined;
   ring: LiveRing | undefined;
   port = {
-    postMessage: ({ port, ring }: { port: FixturePort; ring?: LiveRing }) => {
+    postMessage: ({ port, ring }: { port: WorkletPort; ring?: LiveRing }) => {
       this.feed = port;
       this.ring = ring;
-      port.onmessage = ({ data }) => {
-        const message = data as WorkletMessage;
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The fixture's port has this one listener, as Couch sets it.
+      port.onmessage = ({ data: message }) => {
         if (message.type === "reset") {
           this.epoch = message.epoch;
           this.frames = [];
@@ -243,6 +247,11 @@ const readsMs = 150;
 let nowMs = 0;
 let timers: { run: () => void; everyMs: number; dueMs: number }[] = [];
 let spies: { mockRestore(): void }[] = [];
+const clocks: {
+  setInterval: (run: () => void, everyMs: number) => unknown;
+  clearInterval: (timer?: number) => void;
+  setTimeout: (run: () => void) => unknown;
+} = globalThis;
 const passes = (ms: number) => {
   const endMs = nowMs + ms;
   for (;;) {
@@ -267,12 +276,8 @@ beforeEach(() => {
   };
   spies = [
     spyOn(performance, "now").mockImplementation(() => nowMs),
-    spyOn(globalThis, "setInterval").mockImplementation(
-      every as unknown as typeof setInterval
-    ),
-    spyOn(globalThis, "clearInterval").mockImplementation(
-      clear as typeof clearInterval
-    ),
+    spyOn(clocks, "setInterval").mockImplementation(every),
+    spyOn(clocks, "clearInterval").mockImplementation(clear),
   ];
 });
 
@@ -302,7 +307,7 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
   getReady();
   getReady();
   expect(workers).toHaveLength(1);
-  const [ready] = workers as [FixtureWorker];
+  const ready = present(workers[0]);
   new LivePlayer({}, false).destroy();
   expect(ready.feed).toBeUndefined();
   live().destroy();
@@ -368,7 +373,7 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
 const turn = () => Bun.sleep(1);
 const linuxApp = () => {
   const app = {
-    said: [] as (boolean | number)[],
+    said: new Array<boolean | number>(),
     answer: (_stays: boolean) => {},
   };
   liveOutput = (open) => {
@@ -399,9 +404,7 @@ test.each([
   ],
 ])("Live in the Linux app %s", async (_, stays, outputs) => {
   using app = linuxApp();
-  using _fades = spyOn(globalThis, "setTimeout").mockImplementation(((
-    run: () => void
-  ) => run()) as unknown as typeof setTimeout);
+  using _fades = spyOn(clocks, "setTimeout").mockImplementation((run) => run());
   const player = live();
   try {
     const unlocked = player.unlock();
@@ -556,15 +559,11 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
     await unlocked;
     for (const atUs of [200_000, 205_400, 209_700, 220_000, 225_000])
       present(cores[0]).onAudioData(sent(atUs));
-    expect(present(nodes[0]).frames).toEqual([
-      0,
-      240,
-      480,
-      expect.any(Number),
-      expect.any(Number),
-    ]);
+    const { frames } = present(nodes[0]);
+    expect(frames).toHaveLength(5);
+    expect(frames.slice(0, 3)).toEqual([0, 240, 480]);
     const [third = Number.NaN, fourth = Number.NaN, fifth = Number.NaN] =
-      present(nodes[0]).frames.slice(2);
+      frames.slice(2);
     expect((fourth - third) / 48).toBeCloseTo(10.3, 1);
     expect(fifth - fourth).toBe(240);
     present(cores[0]).onStreamClear();
@@ -665,7 +664,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     player = new LivePlayer({ minBufferMs: 0 }, true, false);
   try {
     await player.unlock();
-    const [context] = contexts as [FixtureContext],
+    const context = present(contexts[0]),
       send = (count: number) => {
         for (let i = 0; i < count; i++) {
           passes(5);
@@ -1042,18 +1041,16 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       player = new LivePlayer({ minBufferMs: 0 }, true, false);
     try {
       await player.unlock();
-      const [context] = contexts as [FixtureContext],
-        [written, taken] = [0, 1].map(
-          (at) => () => present(present(present(workers.at(-1)).ring).state[at])
-        ) as [() => number, () => number],
+      const context = present(contexts[0]),
+        state = (at: number) =>
+          present(present(present(workers.at(-1)).ring).state[at]),
         comes = () => {
           passes(5);
           present(cores[0]).onAudioData(sent(nowMs * 1000));
         },
-        soon = () => Bun.sleep(1),
         send = async (count: number) => {
           for (let i = 0; i < count; i++) comes();
-          while (taken() !== written()) await soon();
+          while (state(1) !== state(0)) await turn();
         };
       held = [];
       context.state = "suspended";
@@ -1087,8 +1084,8 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       context.state = "closed";
       context.stateChanged();
       comes();
-      for (let i = 0; i < 5; i++) await soon();
-      expect(taken()).not.toBe(written());
+      for (let i = 0; i < 5; i++) await turn();
+      expect(state(1)).not.toBe(state(0));
       expect(seers.size).toBe(0);
     } finally {
       held = undefined;

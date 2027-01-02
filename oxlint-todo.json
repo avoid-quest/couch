@@ -1,7 +1,4 @@
 {
-  "avoid/no-mock-soup-in-tests": [
-    "tests/live-player.test.ts"
-  ],
   "complexity": [
     "src/client/collection-pagination.ts",
     "src/client/components/BigPicture.tsx",
@@ -94,8 +91,7 @@
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
-    "src/server/session.ts",
-    "tests/live-player.test.ts"
+    "src/server/session.ts"
   ],
   "typescript/no-base-to-string": [
     "src/server/audio-worker.ts",
@@ -136,8 +132,7 @@
     "src/client/session/live.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
-    "src/server/scheduled-audio.ts",
-    "tests/live-player.test.ts"
+    "src/server/scheduled-audio.ts"
   ],
   "typescript/no-unsafe-assignment": [
     "src/client/session/live.ts",
@@ -173,8 +168,7 @@
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
-    "src/server/session.ts",
-    "tests/live-player.test.ts"
+    "src/server/session.ts"
   ],
   "unicorn/error-message": [
     "src/server/live-relay.ts"
@@ -192,9 +186,6 @@
   ],
   "unicorn/no-unreadable-array-destructuring": [
     "src/client/session/parts.ts"
-  ],
-  "unicorn/prefer-add-event-listener": [
-    "tests/live-player.test.ts"
   ],
   "unicorn/prefer-number-properties": [
     "src/server/session.ts"
