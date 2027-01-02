@@ -106,34 +106,36 @@ export function Pane({
         side="bottom"
         showCloseButton={head === "own"}
         {...content}
-        className="mx-auto w-full max-w-xl gap-0 overflow-hidden rounded-t-lg"
+        className="mx-auto w-full max-w-xl overflow-hidden rounded-t-lg"
       >
-        {head ? (
-          <>
-            <SheetTitle className="sr-only">{title}</SheetTitle>
-            {head !== "own" && (
-              <div className="shrink-0 px-(--gutter)">{head}</div>
-            )}
-          </>
-        ) : (
-          <div className="flex min-h-14 shrink-0 items-center justify-between pt-2 pr-2 pl-(--gutter)">
-            <SheetTitle>{title}</SheetTitle>
-            <SheetClose
-              render={<Button variant="ghost" size="icon" />}
-              aria-label="Close"
-              title="Close"
-            >
-              <X aria-hidden="true" />
-            </SheetClose>
-          </div>
-        )}
-        <div
-          className={cn(
-            "min-h-0 overflow-y-auto overscroll-contain px-(--gutter) pb-8",
-            head === "own" && "pt-3"
+        <div className="flex min-h-0 flex-col">
+          {head ? (
+            <>
+              <SheetTitle className="sr-only">{title}</SheetTitle>
+              {head !== "own" && (
+                <div className="shrink-0 px-(--gutter)">{head}</div>
+              )}
+            </>
+          ) : (
+            <div className="flex min-h-14 shrink-0 items-center justify-between pt-2 pr-2 pl-(--gutter)">
+              <SheetTitle>{title}</SheetTitle>
+              <SheetClose
+                render={<Button variant="ghost" size="icon" />}
+                aria-label="Close"
+                title="Close"
+              >
+                <X aria-hidden="true" />
+              </SheetClose>
+            </div>
           )}
-        >
-          {children}
+          <div
+            className={cn(
+              "min-h-0 overflow-y-auto overscroll-contain px-(--gutter) pb-8",
+              head === "own" && "pt-3"
+            )}
+          >
+            {children}
+          </div>
         </div>
       </SheetContent>
     </Sheet>

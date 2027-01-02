@@ -69,7 +69,7 @@ export function CompressorControls({
     setPending(false);
   };
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="px-1">
+    <Collapsible open={open} onOpenChange={setOpen} className="mx-1">
       <div
         data-nav-row
         className="flex min-h-11 items-center gap-2"
@@ -101,108 +101,112 @@ export function CompressorControls({
           {unavailable}
         </p>
       )}
-      <CollapsibleContent className="grid gap-2 pb-2">
-        {parameters.map(([name, label]) => {
-          const { unit, min, max, step } = COMPRESSOR_PARAMETERS[name];
-          const number = Number(value(name)),
-            display = Number.isFinite(number)
-              ? Math.max(min, Math.min(max, number))
-              : settings[name];
-          return (
-            <div
-              key={name}
-              data-nav-row
-              className="grid min-h-11 grid-cols-[6.5rem_minmax(0,1fr)_5rem_2rem] items-center gap-3 max-sm:grid-cols-[6rem_minmax(0,1fr)_4.5rem_1.5rem] max-sm:gap-2"
-            >
-              <Label
-                htmlFor={`${id}-${name}`}
-                title={
-                  name === "gain"
-                    ? "Gain after compression; browser automatic makeup still applies."
-                    : undefined
-                }
+      <CollapsibleContent>
+        <div className="grid gap-2 pb-2">
+          {parameters.map(([name, label]) => {
+            const { unit, min, max, step } = COMPRESSOR_PARAMETERS[name];
+            const number = Number(value(name)),
+              display = Number.isFinite(number)
+                ? Math.max(min, Math.min(max, number))
+                : settings[name];
+            return (
+              <div
+                key={name}
+                data-nav-row
+                className="grid min-h-11 grid-cols-[6.5rem_minmax(0,1fr)_5rem_2rem] items-center gap-3 max-sm:grid-cols-[6rem_minmax(0,1fr)_4.5rem_1.5rem] max-sm:gap-2"
               >
-                {label}
-              </Label>
-              <AudioKnob
-                ariaLabel={label}
-                format={(knob) => `${knob}${unit === ":1" ? unit : ` ${unit}`}`}
-                min={min}
-                max={max}
-                step={step}
-                value={display}
-                disabled={disabled}
-                fineStep={step}
-                onChange={(knob) =>
-                  setDraft((current) => ({
-                    ...current,
-                    [name]: String(
-                      Number((Math.round(knob / step) * step).toFixed(1))
-                    ),
-                  }))
-                }
-                className="justify-self-center"
-              />
-              <Input
-                id={`${id}-${name}`}
-                type="number"
-                inputMode="decimal"
-                min={min}
-                max={max}
-                step={step}
-                value={value(name)}
-                disabled={disabled}
-                aria-invalid={!valid(name)}
-                aria-label={`${label} value`}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    [name]: event.target.value,
-                  }))
-                }
-                className="px-2 text-right"
-              />
-              <span className="text-muted-foreground text-sm">{unit}</span>
-            </div>
-          );
-        })}
-        <div
-          data-nav-row
-          className="flex items-center justify-between gap-2 pt-1"
-        >
-          <Button
-            variant="ghost"
-            disabled={disabled}
-            onClick={() =>
-              setDraft(
-                Object.fromEntries(
-                  parameters.map(([name]) => [
-                    name,
-                    String(DEFAULT_COMPRESSOR_SETTINGS[name]),
-                  ])
+                <Label
+                  htmlFor={`${id}-${name}`}
+                  title={
+                    name === "gain"
+                      ? "Gain after compression; browser automatic makeup still applies."
+                      : undefined
+                  }
+                >
+                  {label}
+                </Label>
+                <AudioKnob
+                  ariaLabel={label}
+                  format={(knob) =>
+                    `${knob}${unit === ":1" ? unit : ` ${unit}`}`
+                  }
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={display}
+                  disabled={disabled}
+                  fineStep={step}
+                  onChange={(knob) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [name]: String(
+                        Number((Math.round(knob / step) * step).toFixed(1))
+                      ),
+                    }))
+                  }
+                  className="justify-self-center"
+                />
+                <Input
+                  id={`${id}-${name}`}
+                  type="number"
+                  inputMode="decimal"
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={value(name)}
+                  disabled={disabled}
+                  aria-invalid={!valid(name)}
+                  aria-label={`${label} value`}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [name]: event.target.value,
+                    }))
+                  }
+                  className="px-2 text-right"
+                />
+                <span className="text-muted-foreground text-sm">{unit}</span>
+              </div>
+            );
+          })}
+          <div
+            data-nav-row
+            className="flex items-center justify-between gap-2 pt-1"
+          >
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() =>
+                setDraft(
+                  Object.fromEntries(
+                    parameters.map(([name]) => [
+                      name,
+                      String(DEFAULT_COMPRESSOR_SETTINGS[name]),
+                    ])
+                  )
                 )
-              )
-            }
-          >
-            Reset to default
-          </Button>
-          <Button
-            disabled={
-              disabled ||
-              !dirty.length ||
-              !parameters.every(([name]) => valid(name))
-            }
-            onClick={() =>
-              void save(
-                Object.fromEntries(
-                  dirty.map((name) => [name, Number(value(name))])
-                ),
-                true
-              )
-            }
-          >
-            {pending ? "Applying…" : "Apply"}
-          </Button>
+              }
+            >
+              Reset to default
+            </Button>
+            <Button
+              disabled={
+                disabled ||
+                !dirty.length ||
+                !parameters.every(([name]) => valid(name))
+              }
+              onClick={() =>
+                void save(
+                  Object.fromEntries(
+                    dirty.map((name) => [name, Number(value(name))])
+                  ),
+                  true
+                )
+              }
+            >
+              {pending ? "Applying…" : "Apply"}
+            </Button>
+          </div>
         </div>
       </CollapsibleContent>
     </Collapsible>

@@ -32,18 +32,20 @@ export default function PlayButtonMenu({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
-          className="gap-0 rounded-t-lg px-(--gutter) pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          className="rounded-t-lg"
           finalFocus={trigger}
         >
           <SheetTitle className="sr-only">{`Play ${title}`}</SheetTitle>
-          <PlayWays
-            actions={ways}
-            parts={sheetParts}
-            act={(run) => {
-              onOpenChange(false);
-              run();
-            }}
-          />
+          <div className="pb-foot px-(--gutter) pt-3">
+            <PlayWays
+              actions={ways}
+              parts={sheetParts}
+              act={(run) => {
+                onOpenChange(false);
+                run();
+              }}
+            />
+          </div>
         </SheetContent>
       </Sheet>
     );
