@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { ShellValue } from "./AppShell";
+import type { ShellValue } from "./useShellValue";
 
 export const ShellContext = createContext<ShellValue | null>(null);
 

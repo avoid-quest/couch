@@ -1,18 +1,8 @@
 import { CouchMark, ScrollArea, lazyPart } from "@avoid.quest/ui";
-import { useMutation } from "@tanstack/react-query";
-import {
-  defaultStringifySearch,
-  Link,
-  Outlet,
-  useLocation,
-  useMatches,
-  useRouter,
-} from "@tanstack/react-router";
+import { Link, Outlet, useLocation, useMatches } from "@tanstack/react-router";
 import {
   Component,
-  useCallback,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,33 +11,18 @@ import {
   type RefObject,
 } from "react";
 
-import { apiSend, unpaired } from "@/api/client";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { Light } from "@/components/Light";
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { DidntLoad, Problem } from "@/components/Problem";
 import { deviceName } from "@/copy";
 import { coverAt } from "@/cover";
-import {
-  collectionLocation,
-  DetailFocusRestoration,
-  useDetailNavigation,
-} from "@/detail-navigation";
+import { DetailFocusRestoration } from "@/detail-navigation";
 import { ignore } from "@/ignore";
 import { cn } from "@/lib/utils";
 import { logFailure } from "@/log";
 import { useNativeWindowTitle } from "@/native-window-title";
-import { useNavigation } from "@/navigation";
-import { useRadioClock } from "@/radio-clock";
-import {
-  readSearchState,
-  searchLocation,
-  type SearchRouteState,
-} from "@/search-route";
-import type { SearchScope } from "@/search-scope";
-import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
-import { pageLabel } from "@/sections/settings/settings-scope";
 import { ShareControl, SharingLine } from "@/sections/share/ShareControl";
 import { CouchSwitch } from "@/sections/shell/CouchSwitch";
 import {
@@ -57,45 +32,28 @@ import {
   useShellReady,
 } from "@/sections/shell/PlaybackDevice";
 import { UpdateCue } from "@/sections/updates/UpdateCue";
-import { deviceId, showsPicture } from "@/session/device-id";
-import { providerAction, radioAction } from "@/session/enqueue";
+import { deviceId } from "@/session/device-id";
 import { useMediaSession } from "@/session/media-session";
-import { whenIdle } from "@/session/parts";
 import { livePlayback } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { hear, onBlocked } from "@/session/tap-to-hear";
-import { wasAnswered } from "@/session/what-failed";
 import { dismiss, failed, waitingForTap } from "@/toasts";
 import { useIdleCursor } from "@/useIdleCursor";
 
-import {
-  browsePaths,
-  pathForSection,
-  sectionForPath,
-  welcomePath,
-} from "../../../shared/page-paths";
-import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
-import type { ProviderItem } from "../../../shared/providers";
-import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
-import {
-  settingsPageForPath,
-  settingsPagePath,
-  type SettingsPage,
-} from "../../../shared/settings-pages";
-import type { HistorySelection } from "../../../shared/viewing";
+import { welcomePath } from "../../../shared/page-paths";
+import { settingsPageForPath } from "../../../shared/settings-pages";
 import { useBottomBar } from "./bottom-bar";
 import { HeaderSearch } from "./HeaderSearch";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { NoticeAlone, useLine } from "./NoticeLine";
 import { NowPlayingBar, PlaceBar } from "./NowPlayingBar";
-import { heardOrSeen, pictureFollows } from "./picture-follows";
 import { PlayingNowButton } from "./PlayingNow";
-import { readRadioRecents, writeRadioRecents } from "./radio-recents";
 import { ShellContext, useShell } from "./shell-context";
 import { StatusLine } from "./StatusLine";
 import { useTrayStatus } from "./tray-status";
 import { useTvKeys } from "./tv-keys";
 import { useTvName } from "./tv-name";
+import { useShellValue } from "./useShellValue";
 
 const DigitalClock = lazyPart(() =>
   import("@/components/DigitalClock").then((loaded) => ({
@@ -119,374 +77,7 @@ const PairingPage = lazyPart(() => import("./PairingPage"));
 
 const sections = ["Home", "Saved", "Remote", "Settings"];
 
-const focus = () => {
-  const field = document.getElementById("media-search");
-  field?.focus();
-  if (field instanceof HTMLInputElement) field.select();
-};
-
-function useShellValue() {
-  const {
-    nativeHost,
-    credentials,
-    state,
-    status,
-    details,
-    connected,
-    run,
-    booting,
-    videoQualityPreference,
-    playerTarget,
-    tvPresentation,
-  } = useSessionGate();
-  const router = useRouter();
-  const detailNavigation = useDetailNavigation();
-  const location = useLocation();
-  const section =
-    sectionForPath(location.pathname, location.searchStr) ?? "Home";
-  const settingsSection = settingsPageForPath(location.pathname);
-  const at = location.pathname + location.searchStr;
-  const [lastSearch, setLastSearch] = useState("");
-  if (location.pathname === "/search" && lastSearch !== location.searchStr)
-    setLastSearch(location.searchStr);
-  const [lastBrowsePath, setLastBrowsePath] = useState("/");
-  if (section !== "Now" && lastBrowsePath !== at) setLastBrowsePath(at);
-  const hasNothingToShow =
-    section === "Now" &&
-    !playerTarget &&
-    !!state &&
-    !state.currentEntryId &&
-    location.search.queue !== true;
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The router leaves the player when Core says that its item is over.
-  useEffect(() => {
-    if (hasNothingToShow) router.history.replace(lastBrowsePath);
-  }, [hasNothingToShow, lastBrowsePath, router]);
-  const installationId = credentials?.installationId ?? details?.installationId;
-  const [recentRadio, setRecentRadio] = useState<{
-    installationId?: string;
-    stations: RadioStation[];
-  }>({ stations: [] });
-  if (recentRadio.installationId !== installationId)
-    setRecentRadio({
-      installationId,
-      stations: installationId ? readRadioRecents(installationId) : [],
-    });
-
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser's tab shows the page's name.
-  useEffect(() => {
-    if (nativeHost) return;
-    document.title = settingsSection
-      ? `${pageLabel(settingsSection)} · Settings · Couch`
-      : section === "Now" || section === "Home"
-        ? "Couch"
-        : `${section} · Couch`;
-  }, [nativeHost, section, settingsSection]);
-
-  const sectionUrl = (name: string) =>
-    name === "Search"
-      ? searchLocation(readSearchState(lastSearch))
-      : pathForSection(name);
-  const changePage = (name: string) => {
-    const to = sectionUrl(name);
-    if (to !== at) {
-      if (name === "Now") {
-        if (section === "Now")
-          void router.navigate({
-            href: to,
-            replace: true,
-            state: (previous) => previous,
-          });
-        else detailNavigation.open(to);
-      } else router.history.push(to);
-    }
-  };
-  const changeSection = changePage;
-  const openPlayer = (panel?: "queue" | "info", onDevice?: string) => {
-    const targetDeviceId = onDevice ?? playerTarget?.id;
-    const href = `/now${defaultStringifySearch({ queue: panel === "queue" || undefined, targetDeviceId })}`;
-    if (playerTarget && targetDeviceId === playerTarget.id)
-      void router.navigate({ href, replace: true, state: location.state });
-    else if (targetDeviceId)
-      detailNavigation.open(
-        href,
-        section === "Remote" && panel === "queue"
-          ? '[data-remote-page] button[aria-label="Up next"]'
-          : undefined
-      );
-    else if (section === "Now")
-      void router.navigate({
-        href,
-        replace: true,
-        state: (previous) => previous,
-      });
-    else
-      detailNavigation.open(
-        href,
-        undefined,
-        panel === "info" ? { playerInfo: true } : undefined
-      );
-  };
-  const picture = showsPicture(state) ? state?.playback : null;
-  const pickedPicture = useRef<string | null>(null);
-  const selectPlayback = async (id: string) => {
-    const picked = state?.playbacks?.find((playback) => playback.id === id);
-    pickedPicture.current =
-      id !== state?.playback && showsPicture(picked) ? id : null;
-    if (!(await run({ type: "selectPlayback", playbackId: id }))) {
-      if (pickedPicture.current === id) pickedPicture.current = null;
-      return;
-    }
-    if (playerTarget) changePage("Now");
-  };
-  const playback = state?.playbacks?.find((item) => item.id === state.playback);
-  const pictured = !!picture && !playback?.audioOnly;
-  const presentation = state?.presentationId;
-  const shownPicture = useRef<{
-    picture?: string | null;
-    presentation?: string | null;
-    settled: boolean;
-  } | null>(null);
-  const isKnown = !!state;
-  const isByHand = !!state?.playedBy;
-  const followPicture = useEffectEvent(
-    (
-      now: {
-        picture?: string | null;
-        presentation?: string | null;
-        pictured: boolean;
-        isByHand: boolean;
-      } | null
-    ) => {
-      const before = now && shownPicture.current;
-      if (!now || !before) {
-        shownPicture.current = now && { ...now, settled: true };
-        return;
-      }
-      const isSame = before.presentation === now.presentation;
-      const settled = isSame ? before.settled : !now.presentation;
-      const newlySelected = now.picture && now.picture !== before.picture;
-      const picked = now.picture && now.picture === pickedPicture.current;
-      if (picked) pickedPicture.current = null;
-      const explicitlyStarted = now.isByHand && !settled;
-      shownPicture.current = { ...now, settled: settled || explicitlyStarted };
-      if (
-        now.pictured &&
-        !picked &&
-        shownPicture.current.settled &&
-        (newlySelected || explicitlyStarted) &&
-        section !== "Now" &&
-        (tvPresentation || location.pathname !== welcomePath)
-      ) {
-        const from = router.latestLocation.href;
-        whenIdle(() => router.latestLocation.href === from && openPlayer(), {
-          timeout: 50,
-        });
-      }
-    }
-  );
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core starts a picture, and the router opens the player for it.
-  useEffect(
-    () =>
-      followPicture(
-        isKnown ? { picture, presentation, pictured, isByHand } : null
-      ),
-    [picture, presentation, pictured, isByHand, isKnown]
-  );
-  const wasHeard = useRef(false);
-  const playsAs = heardOrSeen(state?.player, playback, !!picture);
-  const followSound = useEffectEvent(
-    (now: typeof playsAs, startedByHand: boolean) => {
-      const next = pictureFollows(wasHeard.current, now, {
-        isTv: tvPresentation,
-        isByHand: startedByHand,
-      });
-      wasHeard.current = next.wasHeard;
-      if (next.opens && section !== "Now") openPlayer();
-    }
-  );
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core goes from sound to a picture, and the router opens the player for it.
-  useEffect(() => followSound(playsAs, isByHand), [playsAs, isByHand]);
-  const focusSearch = () => {
-    if (section === "Now")
-      void router.navigate({ href: lastBrowsePath }).then(focus);
-    else focus();
-  };
-  const [searchScope, setSearchScope] = useState<SearchScope | null>(null);
-  if (location.pathname === "/search" && searchScope) setSearchScope(null);
-  const scopeSearch = (source: string) => {
-    setSearchScope({ source });
-    focusSearch();
-  };
-  const leavePlayer = () => {
-    detailNavigation.back(playerTarget ? "/remote" : lastBrowsePath);
-  };
-  const changeSettingsSection = (page: SettingsPage | null) => {
-    const to = settingsPagePath(page);
-    if (to !== location.pathname) router.history.push(to);
-  };
-  const changeSearch = (next: SearchRouteState) => {
-    const to = searchLocation(next);
-    if (to !== at) router.history.replace(to);
-  };
-  useNavigation(() => {
-    if (["/collection", "/item", ...browsePaths].includes(location.pathname)) {
-      detailNavigation.back(pathForSection(section));
-      return;
-    }
-    if (section === "Now") leavePlayer();
-    else if (section !== "Home" || location.search.edit) changeSection("Home");
-  });
-
-  const enqueueProvider = (
-    item: ProviderItem,
-    playNow: boolean,
-    how: PlayHow = {}
-  ) => run(providerAction(item, playNow, how, videoQualityPreference.quality));
-  const enqueueRadio = (
-    station: RadioStation,
-    playNow: boolean,
-    how: PlayHow = {}
-  ) => {
-    const owner = installationId;
-    const result = run(radioAction(station, playNow, how));
-    if (playNow)
-      void result.then((ok) => {
-        if (!ok || !owner) return;
-        setRecentRadio((current) => {
-          const next = [
-            station,
-            ...(current.installationId === owner
-              ? current.stations
-              : readRadioRecents(owner)
-            ).filter((entry) => entry.id !== station.id),
-          ].slice(0, 8);
-          writeRadioRecents(owner, next);
-          return { installationId: owner, stations: next };
-        });
-      });
-    return result;
-  };
-  const openProvider = useCallback(
-    (item: ProviderItem, focusSelector?: string) =>
-      detailNavigation.open(collectionLocation(item), focusSelector),
-    [detailNavigation]
-  );
-
-  const { mutateAsync: playProgress } = useMutation({
-    mutationFn: ({
-      mediaId,
-      on,
-      ...body
-    }: {
-      mediaId: string;
-      on?: PlayOutput[];
-      fromStart: boolean;
-      position?: number;
-      profileId: string;
-      selection?: HistorySelection;
-    }) =>
-      apiSend(
-        credentials ?? unpaired,
-        `/api/progress/${encodeURIComponent(mediaId)}/play${playOnQuery(on)}`,
-        body,
-        "POST",
-        35_000
-      ),
-  });
-  const profileId = state?.activeProfile.id;
-  const playHistory = useCallback<HistoryPlayback>(
-    async function playHistory(item, options) {
-      if (item.playable && credentials && profileId !== undefined) {
-        try {
-          await playProgress({
-            mediaId: item.mediaId,
-            on: options.on,
-            fromStart: options.fromStart === true,
-            position: options.position,
-            profileId,
-            ...(options.selection ? { selection: options.selection } : {}),
-          });
-          return true;
-        } catch (reason) {
-          failed("Couldn't play", reason, {
-            retry: wasAnswered(reason)
-              ? () => void playHistory(item, options)
-              : undefined,
-          });
-          return false;
-        }
-      }
-      if (item.queueEntryId)
-        return run({
-          type: "play",
-          entryId: item.queueEntryId,
-          fromStart: options.fromStart,
-        });
-      failed("Can't play this anymore");
-      return false;
-    },
-    [credentials, profileId, playProgress, run]
-  );
-
-  const player = state?.player;
-  const metadataNow = useRadioClock([], state?.radioProgramme);
-  const programme =
-    connected && freshRadioProgramme(state?.radioProgramme, metadataNow)
-      ? state?.radioProgramme
-      : null;
-  const current = state?.queue.find(
-    (entry) => entry.id === state.currentEntryId
-  );
-  const available = connected && !!player && player.status !== "unavailable";
-  const active =
-    !!player?.playbackId &&
-    ["loading", "playing", "paused"].includes(player.status);
-  const statusLabel = booting
-    ? "Starting"
-    : {
-        connecting: "Connecting",
-        syncing: "Syncing",
-        connected:
-          player?.status === "unavailable" ? "Can't play" : "Connected",
-        reconnecting: "Reconnecting",
-        "server-unavailable": "Can't reach Couch",
-        "pairing-required": credentials ? "Pairing required" : "Not paired",
-        "connection-rejected": "Wrong address",
-        "build-mismatch": "Couch updated",
-      }[status];
-
-  const [browsePath = "/", browseSearch] = lastBrowsePath.split("?");
-
-  return {
-    credentials: credentials ?? unpaired,
-    section,
-    settingsSection,
-    statusLabel,
-    available,
-    active,
-    programme,
-    current,
-    playerBackLabel: sectionForPath(browsePath, browseSearch) ?? "Home",
-    recentRadio: recentRadio.stations,
-    changeSection,
-    selectPlayback,
-    openPlayer,
-    leavePlayer,
-    focusSearch,
-    changeSearch,
-    changeSettingsSection,
-    searchScope,
-    setSearchScope,
-    scopeSearch,
-    openProvider,
-    enqueueProvider,
-    enqueueRadio,
-    playHistory,
-    sectionUrl,
-  };
-}
-
-export type ShellValue = ReturnType<typeof useShellValue>;
+export type { ShellValue } from "./useShellValue";
 export { useShell } from "./shell-context";
 
 class ShellErrorBoundary extends Component<
