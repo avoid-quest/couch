@@ -1,11 +1,9 @@
-import { spawn } from "node:child_process";
+import type { SpawnOptions } from "node:child_process";
 import { createHash } from "node:crypto";
-import { once } from "node:events";
+import { once, type EventEmitter } from "node:events";
 import { createReadStream, existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
-
-import { session } from "electron";
 
 import {
   appUpdateName,
@@ -14,10 +12,12 @@ import {
 } from "../src/shared/updates";
 
 const releases = "https://github.com/avoid-quest/couch/releases/download";
-const release = (file: string) =>
-  session
-    .fromPartition("couch-updates", { cache: false })
-    .fetch(`${releases}/${file}`);
+export type Fetch = (url: string) => Promise<Response>;
+export type Start = (
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions
+) => EventEmitter & { unref: () => void };
 const next = () => join(process.resourcesPath, "app.next");
 
 const sha256 = async (path: string) => {
@@ -27,9 +27,12 @@ const sha256 = async (path: string) => {
 };
 
 export async function findAppUpdate(
-  version: string
+  version: string,
+  fetch: Fetch
 ): Promise<AppManifest | null> {
-  const response = await release(`v${version}/${appUpdateName(version)}.json`);
+  const response = await fetch(
+    `${releases}/v${version}/${appUpdateName(version)}.json`
+  );
   if (response.status === 404) return null;
   if (!response.ok)
     throw new Error(`Couldn't read the update manifest (${response.status}).`);
@@ -46,8 +49,13 @@ export async function findAppUpdate(
   return manifest;
 }
 
-export async function downloadAppUpdate({ version, asar }: AppManifest) {
-  const response = await release(`v${version}/${appUpdateName(version)}.asar`);
+export async function downloadAppUpdate(
+  { version, asar }: AppManifest,
+  fetch: Fetch
+) {
+  const response = await fetch(
+    `${releases}/v${version}/${appUpdateName(version)}.asar`
+  );
   if (!response.ok)
     throw new Error(`Couldn't download the update (${response.status}).`);
   const data = Buffer.from(await response.arrayBuffer());
@@ -81,8 +89,8 @@ const attempt = () => {
 attempt();
 `;
 
-export async function swapAppOnExit(relaunch: boolean) {
-  const helper = spawn(
+export async function swapAppOnExit(relaunch: boolean, start: Start) {
+  const helper = start(
     process.execPath,
     [
       "-e",
