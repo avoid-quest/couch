@@ -16,11 +16,9 @@ import {
   providerPageQuery,
 } from "@/api/providers";
 import type { MenuAction } from "@/components/RowMenu";
-import { collectionLocation } from "@/detail-navigation";
 import { errorText } from "@/error-text";
 import { useLatest } from "@/latest";
 import { useLifetime } from "@/lifetime";
-import { browserActions } from "@/original-page";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { type Save, useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
@@ -34,17 +32,14 @@ import type {
   MediaCollection,
   CoverSizes,
 } from "../../../shared/media";
-import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import type { Action } from "../../../shared/protocol";
-import {
-  type ProviderId,
-  type ProviderItem,
-  type VideoQuality,
-  pageSection,
-  providerShape,
-  providerNames,
+import type {
+  ProviderId,
+  ProviderItem,
+  VideoQuality,
 } from "../../../shared/providers";
 import { collectionLabel } from "./collection-label";
+import { useSourceHits } from "./source-hits";
 
 export type SearchHit = {
   kind: "Video" | "Music" | "Stream" | "Radio" | "Channels";
@@ -170,12 +165,6 @@ export function useSearchAction(
 }
 export { collectionLabel };
 const emptyItems: ProviderItem[] = [];
-const emptyHits: SearchHit[] = [];
-export const isMusicProvider = (provider: ProviderId) =>
-  ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"].includes(
-    provider
-  );
-
 export type SharedOnlineCatalogs = {
   save: Save;
   isHidden: ReturnType<typeof useHidden>["isHidden"];
@@ -211,193 +200,6 @@ function mergeBrowsePages(
     nextCursor: pages.at(-1)?.nextCursor,
     ...(warning ? { warning } : {}),
   };
-}
-
-type ProviderActs = {
-  play: (
-    item: ProviderItem,
-    playNow: boolean,
-    placement?: "next",
-    on?: PlayOutput[],
-    fromStart?: boolean
-  ) => void;
-  hide: ReturnType<typeof useHidden>["hide"];
-  onOpenCollection?: (item: ProviderItem) => void;
-};
-
-function createProviderPlay({
-  music,
-  quality,
-  onCommand,
-  onEnqueued,
-  start,
-  action,
-}: {
-  music: boolean;
-  quality: VideoQuality;
-  onCommand?: (action: Action) => Promise<boolean>;
-  onEnqueued?: () => void;
-  start: ReturnType<typeof useSearchAction>["start"];
-  action: ReturnType<typeof useSearchAction>["action"];
-}) {
-  return function play(
-    item: ProviderItem,
-    playNow: boolean,
-    placement?: "next",
-    on?: PlayOutput[],
-    fromStart = false
-  ) {
-    const send = async (signal: AbortSignal) => {
-      const ok = await onCommand?.({
-        type: "enqueueProvider",
-        provider: item.provider,
-        url: item.url,
-        shape: providerShape(item),
-        title: item.title,
-        thumbnail: item.thumbnail,
-        ...(item.collection ? { collection: item.collection } : {}),
-        ...(!music ? { quality } : {}),
-        playNow,
-        ...(fromStart ? { fromStart } : {}),
-        ...(placement ? { placement } : {}),
-        ...(on ? { outputs: on } : {}),
-      });
-      if (ok && !signal.aborted) onEnqueued?.();
-      return ok ?? false;
-    };
-    const single =
-      item.kind === "media" ? `${item.url} ${playOnQuery(on)}` : undefined;
-    if (playNow) void start(single, "Couldn't play", send);
-    else void action("Couldn't queue", send);
-  };
-}
-
-function buildProviderHits({
-  visibleShown,
-  provider,
-  music,
-  save,
-  collectionHomeVerb,
-  collectionPageItem,
-  connected,
-  busy,
-  canPlay,
-  hasCommand,
-  acts,
-}: {
-  visibleShown: ProviderItem[];
-  provider: ProviderId;
-  music: boolean;
-  save: Save;
-  collectionHomeVerb: ReturnType<typeof useHomeVerb> | null;
-  collectionPageItem: ProviderItem | undefined;
-  connected: boolean;
-  busy: boolean;
-  canPlay: boolean;
-  hasCommand: boolean;
-  acts: { current: ProviderActs };
-}): SearchHit[] {
-  if (!visibleShown.length) return emptyHits;
-  return visibleShown.map((item) => {
-    const saveAction = save({ kind: "found", item });
-    const label = collectionLabel(item);
-    return {
-      id: `${provider}:${item.id}${Predicate.isNullish(item.collection?.index) ? "" : `:${item.collection.index}`}`,
-      url: item.url,
-      context: item.collection,
-      creator: item.creator,
-      source: providerNames[provider],
-      title: item.title,
-      meta: [item.subtitle, providerNames[provider]]
-        .filter(Boolean)
-        .join(" · "),
-      description: item.description,
-      kind: music
-        ? "Music"
-        : item.kind !== "media"
-          ? "Channels"
-          : item.live
-            ? "Stream"
-            : "Video",
-      duration: item.duration,
-      live: item.live,
-      collection: label,
-      thumbnail: item.thumbnail,
-      images: item.images,
-      ...(item.copies ? { copies: item.copies } : {}),
-      primary: {
-        label: "Open",
-        href: collectionLocation(item),
-        run: () => acts.current.onOpenCollection?.(item),
-      },
-      actions: [
-        ...(item.kind === "media"
-          ? [
-              {
-                label: "Play",
-                disabled: !canPlay || !hasCommand,
-                run: () => acts.current.play(item, true),
-              },
-              {
-                label: "Play on",
-                disabled: !canPlay || busy || !hasCommand,
-                soundOnly: music,
-                playOn: (on: PlayOutput[]) =>
-                  acts.current.play(item, true, undefined, on),
-              },
-              {
-                label: "Play next",
-                disabled: busy || !hasCommand,
-                run: () => acts.current.play(item, false, "next"),
-              },
-              {
-                label: "Queue",
-                disabled: busy || !hasCommand,
-                run: () => acts.current.play(item, false),
-              },
-              saveAction,
-            ]
-          : [
-              ...(["List", "Album"].includes(label ?? "")
-                ? [
-                    {
-                      label: "Play all",
-                      disabled: !canPlay || busy || !hasCommand,
-                      run: () => acts.current.play(item, true),
-                    },
-                    {
-                      label: "Play on",
-                      disabled: !canPlay || busy || !hasCommand,
-                      soundOnly: music,
-                      playOn: (on: PlayOutput[]) =>
-                        acts.current.play(item, true, undefined, on),
-                    },
-                    {
-                      label: "Play next",
-                      disabled: busy || !hasCommand,
-                      run: () => acts.current.play(item, false, "next"),
-                    },
-                    {
-                      label: "Queue all",
-                      disabled: busy || !hasCommand,
-                      run: () => acts.current.play(item, false),
-                    },
-                  ]
-                : []),
-              ...(pageSection(item) && !saveAction.saved ? [] : [saveAction]),
-              ...(collectionHomeVerb
-                ? collectionHomeVerb(item, collectionPageItem)
-                : []),
-            ]),
-        ...browserActions(item.url),
-        {
-          label: "Hide",
-          disabled: !connected,
-          run: () => void acts.current.hide(item),
-        },
-      ],
-    };
-  });
 }
 
 const settledBrowseProps: Array<keyof InfiniteQueryObserverResult> = [
@@ -438,8 +240,8 @@ export function useOnlineSearchSource({
   canPlay: boolean;
   active: boolean;
   quality: VideoQuality;
-  onCommand?: (action: Action) => Promise<boolean>;
-  onOpenCollection?: (item: ProviderItem) => void;
+  onCommand: (action: Action) => Promise<boolean>;
+  onOpenCollection: (item: ProviderItem) => void;
   catalogs: SharedOnlineCatalogs;
   actions: ReturnType<typeof useSearchAction>;
 }): SearchResultSummary | undefined {
@@ -478,86 +280,33 @@ export function useOnlineSearchSource({
   }, [visibleKey, enabled, page, isCarried]);
   const loading = enabled && (!page || isCarried) && browse.isFetching;
   const error = enabled && browse.error ? errorText(browse.error) : "";
-  const [count, setCount] = useStateFor(visibleKey, () => 60);
-  const visible = Math.max(count, page?.items.length ?? 0);
   const { isHidden } = catalogs;
   const shown = useMemo(
     () => (page ? page.items.filter((item) => !isHidden(item)) : emptyItems),
     [page, isHidden]
   );
-  const visibleShown = useMemo(() => shown.slice(0, visible), [shown, visible]);
-  const music = isMusicProvider(provider);
-  const play = createProviderPlay({
-    music,
+  const { hits } = useSourceHits({
+    items: shown,
+    pageItem: page?.item,
+    provider,
     quality,
+    connected,
+    canPlay,
+    catalogs,
+    actions,
     onCommand,
-    start: actions.start,
-    action: actions.action,
-  });
-  const acts = useLatest<ProviderActs>({
-    play,
-    hide: catalogs.hide,
     onOpenCollection,
   });
-  const hasNonMedia = visibleShown.some((item) => item.kind !== "media");
-  const hasCommand = !!onCommand;
-  const { save } = catalogs;
-  const collectionHomeVerb = hasNonMedia ? catalogs.homeVerb : null;
-  const collectionPageItem = hasNonMedia ? page?.item : undefined;
-  const hits = useMemo(
-    () =>
-      buildProviderHits({
-        visibleShown,
-        provider,
-        music,
-        save,
-        collectionHomeVerb,
-        collectionPageItem,
-        connected,
-        busy: actions.busy,
-        canPlay,
-        hasCommand,
-        acts,
-      }),
-    [
-      visibleShown,
-      provider,
-      music,
-      save,
-      collectionHomeVerb,
-      collectionPageItem,
-      connected,
-      actions.busy,
-      canPlay,
-      hasCommand,
-      acts,
-    ]
-  );
-  async function more() {
-    if (!page || browse.isFetchingNextPage || loading || !connected) return;
-    if (visible < shown.length) {
-      setCount(visible + 6);
-      return;
-    }
-    if (!browse.hasNextPage) return;
-    const signal = actions.lifetime.current?.signal;
-    const result = await browse.fetchNextPage({ cancelRefetch: false });
-    if (!signal?.aborted && !result.isError) setCount(visible + 6);
-  }
+  const isStill = !connected || loading || browse.isFetchingNextPage;
+  const more = async () => {
+    if (page && !isStill && browse.hasNextPage)
+      await browse.fetchNextPage({ cancelRefetch: false });
+  };
   const controls = useLatest({ more, browse });
-  const hasMore = visible < shown.length || browse.hasNextPage;
-  const moreDisabled = !connected || loading || browse.isFetchingNextPage;
+  const hasMore = browse.hasNextPage;
   return useMemo<SearchResultSummary | undefined>(() => {
-    if (!enabled || (!connected && !page)) return undefined;
-    if (
-      loading &&
-      !hits.length &&
-      !error &&
-      !page?.warning &&
-      !hasMore &&
-      !page
-    )
-      return undefined;
+    if (!enabled) return undefined;
+    if (!page && (!connected || (loading && !error))) return undefined;
     return {
       page: page ?? undefined,
       count: shown.length,
@@ -571,7 +320,7 @@ export function useOnlineSearchSource({
       },
       warning: page?.warning,
       more: hasMore ? () => void controls.current.more() : undefined,
-      moreDisabled,
+      moreDisabled: isStill,
       hits,
     };
   }, [
@@ -582,7 +331,7 @@ export function useOnlineSearchSource({
     loading,
     error,
     hasMore,
-    moreDisabled,
+    isStill,
     hits,
     controls,
   ]);
@@ -590,51 +339,66 @@ export function useOnlineSearchSource({
 
 const firstShown = 60;
 
-export function useSourceList({
-  provider,
-  url,
-  cursor,
-  isPaged = false,
-  isWanted = true,
-  refreshEvery,
-  quality,
-  onQueued,
-}: {
+type Listed = {
   provider: ProviderId;
   url?: string;
   cursor?: string;
   isPaged?: boolean;
   isWanted?: boolean;
   refreshEvery?: number;
-  quality?: VideoQuality;
-  onQueued?: () => void;
-}) {
-  const { credentials, available, openProvider } = useShell();
-  const { connected, run, videoQualityPreference } = useSessionGate();
+};
+
+function useSourcePage({
+  provider,
+  url,
+  cursor,
+  isPaged = false,
+  isWanted = true,
+  refreshEvery = 0,
+}: Listed) {
+  const { credentials } = useShell();
+  const { connected } = useSessionGate();
   const isAsked = connected && isWanted;
   const request = url ? { url } : { query: "" };
-  const refetchInterval =
-    isAsked && (provider === "twitch" ? 20_000 : (refreshEvery ?? false));
+  const pause = provider === "twitch" ? 20_000 : refreshEvery;
+  const refresh = {
+    refetchInterval: isAsked && pause > 0 && pause,
+    refetchIntervalInBackground: false,
+  };
   const browse = useInfiniteQuery({
     ...providerBrowseQuery(credentials, provider, request),
+    ...refresh,
     enabled: isAsked && !isPaged,
-    refetchInterval,
-    refetchIntervalInBackground: false,
     refetchOnMount: true,
   });
   const single = useQuery({
     ...providerPageQuery(credentials, provider, { ...request, cursor }),
+    ...refresh,
     enabled: isAsked && isPaged,
-    refetchInterval,
-    refetchIntervalInBackground: false,
   });
   const page = useMemo<ProviderSearchPage | null>(
     () => (isPaged ? (single.data ?? null) : mergeBrowsePages(browse.data)),
     [browse.data, single.data, isPaged]
   );
-  const fetching = isAsked && (isPaged ? single : browse).isFetching;
-  const loading = fetching && !page;
-  const failure = isPaged ? single.error : browse.error;
+  const read = isPaged ? single : browse;
+  return {
+    browse,
+    page,
+    isFetching: isAsked && read.isFetching,
+    error: read.error ? errorText(read.error) : "",
+    readAgain: () => void read.refetch(),
+  };
+}
+
+export function useSourceList({
+  quality,
+  onQueued,
+  ...listed
+}: Listed & { quality?: VideoQuality; onQueued?: () => void }) {
+  const { provider, url, cursor, isPaged = false } = listed;
+  const { credentials, available, openProvider } = useShell();
+  const { connected, run, videoQualityPreference } = useSessionGate();
+  const { browse, page, isFetching, error, readAgain } = useSourcePage(listed);
   const { origin, token } = credentials;
   const key = JSON.stringify([origin, token, provider, url, cursor]);
   const [visible, setVisible] = useStateFor(key, () =>
@@ -647,85 +411,49 @@ export function useSourceList({
     () => (page ? page.items.filter((item) => !isHidden(item)) : emptyItems),
     [page, isHidden]
   );
-  const visibleShown = useMemo(
+  const items = useMemo(
     () => (isPaged ? shown : shown.slice(0, visible)),
     [shown, isPaged, visible]
   );
   const actions = useSearchAction({ origin, token, connected }, key);
-  const music = isMusicProvider(provider);
-  async function more() {
-    if (!page || fetching || !connected) return;
-    if (visible < shown.length) {
-      setVisible((value) => value + 6);
-      return;
-    }
-    if (!browse.hasNextPage) return;
-    const signal = actions.lifetime.current?.signal;
-    const result = await browse.fetchNextPage({ cancelRefetch: false });
-    if (!signal?.aborted && !result.isError) setVisible((value) => value + 6);
-  }
-  const play = createProviderPlay({
-    music,
+  const { play, hits } = useSourceHits({
+    items,
+    pageItem: page?.item,
+    provider,
     quality: quality ?? videoQualityPreference.quality,
+    connected,
+    canPlay: available,
+    catalogs: { save, hide, homeVerb },
+    actions,
     onCommand: run,
-    onEnqueued: onQueued,
-    start: actions.start,
-    action: actions.action,
-  });
-  const acts = useLatest<ProviderActs>({
-    play,
-    hide,
     onOpenCollection: openProvider,
+    onQueued,
   });
-  const hasNonMedia = visibleShown.some((item) => item.kind !== "media");
-  const collectionHomeVerb = hasNonMedia ? homeVerb : null;
-  const collectionPageItem = hasNonMedia ? page?.item : undefined;
-  const hits = useMemo(
-    () =>
-      buildProviderHits({
-        visibleShown,
-        provider,
-        music,
-        save,
-        collectionHomeVerb,
-        collectionPageItem,
-        connected,
-        busy: actions.busy,
-        canPlay: available,
-        hasCommand: true,
-        acts,
-      }),
-    [
-      visibleShown,
-      provider,
-      music,
-      save,
-      collectionHomeVerb,
-      collectionPageItem,
-      connected,
-      actions.busy,
-      available,
-      acts,
-    ]
-  );
-  const error = failure ? errorText(failure) : "";
+  const isBehind = visible < shown.length;
+  const showMore = () => setVisible((value) => value + 6);
+  const more = async () => {
+    if (!page || isFetching || !connected) return;
+    if (isBehind) showMore();
+    else if (browse.hasNextPage) {
+      const signal = actions.lifetime.current?.signal;
+      const result = await browse.fetchNextPage({ cancelRefetch: false });
+      if (!signal?.aborted && !result.isError) showMore();
+    }
+  };
+  const hasMore = !isPaged && (isBehind || browse.hasNextPage);
   const summary: SearchResultSummary = {
     page: page ?? undefined,
     count: shown.length,
-    loading,
+    loading: isFetching && !page,
     error: !!error,
     errorMessage: error,
     retry: () => {
-      if (isPaged) void single.refetch();
-      else if (browse.isFetchNextPageError) void more();
-      else void browse.refetch();
+      if (!isPaged && browse.isFetchNextPageError) void more();
+      else readAgain();
     },
     warning: page?.warning,
-    more:
-      !isPaged && (visible < shown.length || browse.hasNextPage)
-        ? () => void more()
-        : undefined,
-    moreDisabled: !connected || fetching,
+    more: hasMore ? () => void more() : undefined,
+    moreDisabled: !connected || isFetching,
     hits,
   };
   return { summary, play, save, actions };

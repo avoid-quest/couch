@@ -24,12 +24,13 @@ import type { PlayOutput } from "../../../shared/play-on";
 import {
   linkTarget,
   providerNames,
+  type ProviderId,
   type VideoQuality,
 } from "../../../shared/providers";
 import { BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { pressPlays } from "./search-hits";
-import { useSourceList } from "./SearchOnlineResults";
+import { useSourceList, type SearchHit } from "./SearchOnlineResults";
 import type { Props } from "./SearchPanel";
 import { useFirstVerb } from "./useFirstVerb";
 import { usePress } from "./usePress";
@@ -54,6 +55,39 @@ function ListSkeleton() {
       </div>
     </div>
   );
+}
+
+function ListedItems({
+  hits,
+  title,
+  provider,
+}: {
+  hits: SearchHit[];
+  title: string;
+  provider: ProviderId;
+}) {
+  const shows = [...Map.groupBy(hits, (hit) => hit.creator?.url)];
+  if (provider !== "archives" || shows.length < 2)
+    return <HitList hits={hits} label={title} showSource={false} />;
+  return shows.map(([url = "", episodes]) => {
+    const show = episodes[0]?.creator;
+    return (
+      <Shelf
+        key={url}
+        title={show?.title ?? title}
+        href={show && collectionLocation({ provider, url })}
+      >
+        {episodes.map((hit) => (
+          <HitTile
+            key={hit.id}
+            hit={hit}
+            showSource={false}
+            pageFirst={false}
+          />
+        ))}
+      </Shelf>
+    );
+  });
 }
 
 export function PastedList({
@@ -82,13 +116,6 @@ export function PastedList({
   const hits = (summary.hits ?? []).map(pressPlays);
   usePageLight(page?.thumbnail ?? hits[0]?.thumbnail);
   const title = list.title ?? page?.title ?? new URL(url).hostname;
-  const shows =
-    target.provider === "archives"
-      ? [...new Set(hits.map((hit) => hit.creator?.url))].map((show) => ({
-          show: hits.find((hit) => hit.creator?.url === show)?.creator,
-          hits: hits.filter((hit) => hit.creator?.url === show),
-        }))
-      : [];
   const meta = metaLine(
     page?.subtitle,
     list.count !== undefined && listUnit(target.provider, list.count)
@@ -143,29 +170,7 @@ export function PastedList({
         )}
       </div>
       {summary.loading && <ListSkeleton />}
-      {shows.length > 1
-        ? shows.map(({ show, hits: episodes }) => (
-            <Shelf
-              key={show?.url ?? ""}
-              title={show?.title ?? title}
-              href={
-                show &&
-                collectionLocation({ provider: target.provider, url: show.url })
-              }
-            >
-              {episodes.map((hit) => (
-                <HitTile
-                  key={hit.id}
-                  hit={hit}
-                  showSource={false}
-                  pageFirst={false}
-                />
-              ))}
-            </Shelf>
-          ))
-        : hits.length > 0 && (
-            <HitList hits={hits} label={title} showSource={false} />
-          )}
+      <ListedItems hits={hits} title={title} provider={target.provider} />
       <SourcesUnanswered
         summaries={[[providerNames[target.provider], summary]]}
       />

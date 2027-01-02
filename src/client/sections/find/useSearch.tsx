@@ -1,6 +1,7 @@
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useDeferredValue, useMemo, useState } from "react";
 
+import { unpaired } from "@/api/client";
 import { askAfter, askFrom } from "@/search";
 import { canReturn, houseSource } from "@/search-route";
 import { hasScope, type SearchScope } from "@/search-scope";
@@ -45,6 +46,37 @@ type Asked = {
   carried: boolean;
 };
 
+function useAsked(
+  query: string,
+  typing: boolean,
+  origin: string,
+  token: string
+) {
+  const text = query.trim();
+  const [settled] = useDebouncedValue(query, { wait: askAfter });
+  const wanted = typing && text.length < askFrom ? "" : text;
+  const isPaused = !typing || settled === query;
+  const key = JSON.stringify([wanted, origin, token]);
+  const [asked, setAsked] = useState<Asked>({
+    key: "",
+    query: "",
+    carried: false,
+  });
+  if (asked.key !== key && (isPaused || !wanted)) {
+    const carried = typing && !!asked.query && wanted.startsWith(asked.query);
+    setAsked({ key, query: wanted, carried });
+  }
+  return { asked, wanted };
+}
+
+const sourcesIn = (scope: SearchScope, hasChannels: boolean) =>
+  sourceOrder.filter(
+    (source) =>
+      (source !== "Live TV" || hasChannels) &&
+      (scope.source === "All" || scope.source === source) &&
+      canReturn(source, scope.kind)
+  );
+
 export function useSearch({
   query,
   scope,
@@ -63,36 +95,16 @@ export function useSearch({
   const shell = useShell();
   const { connected, credentials, run, videoQualityPreference } =
     useSessionGate();
-  const origin = credentials?.origin ?? "",
-    token = credentials?.token ?? "";
+  const { origin, token } = credentials ?? unpaired;
   const text = query.trim();
-  const [settled] = useDebouncedValue(query, { wait: askAfter });
-  const wanted = typing && text.length < askFrom ? "" : text;
-  const isPaused = !typing || settled === query;
-  const key = JSON.stringify([wanted, origin, token]);
-  const [askedState, setAskedState] = useState<Asked>({
-    key: "",
-    query: "",
-    carried: false,
-  });
-  if (askedState.key !== key && (isPaused || !wanted)) {
-    const carried =
-      typing && !!askedState.query && wanted.startsWith(askedState.query);
-    setAskedState({ key, query: wanted, carried });
-  }
-  const isAsked = askedState.query === wanted;
+  const { asked, wanted } = useAsked(query, typing, origin, token);
+  const isAsked = asked.query === wanted;
   const { hits: house, isReading, catalogs } = useHouseHits(text);
   const shared = useLiveSourceHits(text);
-  const channels = useLiveTvHits(askedState.query);
+  const channels = useLiveTvHits(asked.query);
   const things = useHouseThings(query, { typing, enabled: !hasScope(scope) });
-  const inScope = sourceOrder.filter(
-    (source) =>
-      !!wanted &&
-      (source !== "Live TV" || !!channels) &&
-      (scope.source === "All" || scope.source === source) &&
-      canReturn(source, scope.kind)
-  );
-  const last = askedState.query;
+  const inScope = wanted ? sourcesIn(scope, !!channels) : [];
+  const last = asked.query;
   const isTheirTurn = useDeferredValue(last, "") === last;
   const wantedNow = new Set(last && isTheirTurn ? inScope : []);
   const remoteEnabled = !!last && isTheirTurn;
@@ -100,7 +112,7 @@ export function useSearch({
   const quality = videoQualityPreference?.quality ?? "auto";
   const onlineBase = {
     query: last,
-    carried: askedState.carried,
+    carried: asked.carried,
     origin,
     token,
     connected,
@@ -177,7 +189,7 @@ export function useSearch({
   const radio = useRadioSearchSources({
     query: last,
     enabled: remoteEnabled,
-    carried: askedState.carried,
+    carried: asked.carried,
     wantAvoid: wantedNow.has("avoid radio"),
     wantPlaylists: wantedNow.has("Radio playlists"),
     wantDirectory: wantedNow.has("Radio directory"),
@@ -252,14 +264,13 @@ export function useSearch({
     summaries,
     house,
     query: typing ? query : text,
-    asked: connected ? askedState.query : "",
+    asked: connected ? last : "",
     scope,
     typing,
     asking: isReading ? [houseSource, ...asking] : asking,
     frozen,
     carried:
-      (askedState.carried || !isAsked) &&
-      Object.keys(remoteSummaries).length > 0,
+      (asked.carried || !isAsked) && Object.keys(remoteSummaries).length > 0,
     limit,
   });
   return {

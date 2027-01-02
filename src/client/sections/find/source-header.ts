@@ -41,7 +41,8 @@ import {
   progressFor,
   seriesResumeFor,
 } from "./provider-progress";
-import { isMusicProvider, type useSourceList } from "./SearchOnlineResults";
+import type { useSourceList } from "./SearchOnlineResults";
+import { isMusicProvider } from "./source-hits";
 
 export type SourceHeader = {
   context?: MediaCollection;
