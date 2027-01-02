@@ -17,6 +17,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent,
+  type RefObject,
 } from "react";
 
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
@@ -42,7 +44,7 @@ import {
 } from "./search-groups";
 import { names, resultMeta } from "./search-hits";
 import { SearchFilters } from "./SearchFilters";
-import type { SearchHit } from "./SearchOnlineResults";
+import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 import { useFirstVerb } from "./useFirstVerb";
 import { useSearch } from "./useSearch";
 
@@ -50,8 +52,8 @@ const asShelf: readonly GroupId[] = ["albums", "films", "videos"];
 const rowLimit = 6,
   shelfLimit = 12;
 const groupSources = { shared: "Shared sources", house: houseSource };
-const isWholeSource = (source: string) =>
-  Object.values(groupSources).includes(source);
+const isOneGroup = ({ kind, source }: SearchScope) =>
+  !!kind || Object.values(groupSources).includes(source);
 const songsBeside = 3;
 const limitOf = (id: GroupId) => (asShelf.includes(id) ? shelfLimit : rowLimit);
 const metaByGroup: Record<GroupId, (hit: SearchHit) => string> = {
@@ -192,57 +194,12 @@ function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
     </Collapsible>
   );
 }
-export function SearchResults({
-  searchState,
-  onSearchChange,
-  onManageSources,
-  active,
-  connected,
-}: {
-  searchState: SearchRouteState;
-  onSearchChange: (state: SearchRouteState) => void;
-  onManageSources?: () => void;
-  active: boolean;
-  connected: boolean;
-}) {
-  const { query, kind, source } = searchState;
-  const scope: SearchScope = { kind, source };
-  const panel = useRef<HTMLElement>(null);
-  const {
-    best,
-    awaitsBest,
-    isComplete,
-    groups,
-    loose,
-    count,
-    things,
-    asking,
-    summaries,
-  } = useSearch({
-    query,
-    scope,
-    active,
-    limit: kind || isWholeSource(source) ? undefined : limitOf,
-  });
-  const { devices, settings } = things;
-  const isWide = useWide();
-  const beside = useMemo(
-    () =>
-      isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : [],
-    [isWide, kind, best, groups]
-  );
-  const shown = groups
-    .map((group) => ({
-      ...group,
-      hits: group.hits.filter((hit) => !beside.includes(hit)),
-    }))
-    .filter((group) => group.hits.length);
-  const onFilterChange = useCallback(
-    (next: SearchScope) =>
-      onSearchChange({ query, kind: next.kind, source: next.source }),
-    [onSearchChange, query]
-  );
-  useFirstVerb(panel, !!best && !best.primary.disabled, query);
+function useFocusKept(
+  panel: RefObject<HTMLElement | null>,
+  query: string,
+  active: boolean,
+  { groups, best }: Pick<ReturnType<typeof useSearch>, "groups" | "best">
+) {
   const focusedHit = useRef<{ query: string; id?: string }>({ query });
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A result that had the focus and moved has it again.
   useLayoutEffect(() => {
@@ -264,158 +221,262 @@ export function SearchResults({
       );
     target?.focus({ preventScroll: true });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Results that arrive move the one with the focus.
-  }, [groups, best, active, query]);
-  const isDone = connected && isComplete && !asking.length;
-  const nothing =
-    isDone &&
-    !count &&
-    !loose.length &&
-    !devices.found.length &&
-    !settings.found.length;
-  const more = summaries.flatMap(([, summary]) =>
-    summary.more ? [summary] : []
+  }, [panel, groups, best, active, query]);
+  return {
+    onFocusCapture: (event: FocusEvent<HTMLElement>) => {
+      const hit = event.target.closest<HTMLElement>("[data-hit-id]");
+      focusedHit.current = { query, id: hit?.dataset.hitId };
+    },
+    onBlurCapture: (event: FocusEvent<HTMLElement>) => {
+      if (
+        event.relatedTarget instanceof Node &&
+        !panel.current?.contains(event.relatedTarget)
+      )
+        focusedHit.current = { query };
+    },
+  };
+}
+
+function Awaited({
+  searching,
+  hasRows,
+}: {
+  searching?: string;
+  hasRows: boolean;
+}) {
+  return (
+    <>
+      <BestMatchSkeleton searching={searching} />
+      {hasRows && (
+        <div className="**:border-0 lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12">
+          <MediaRowsSkeleton count={rowLimit} label="Loading search results…" />
+        </div>
+      )}
+    </>
   );
-  const searching =
-    asking.length > 2
-      ? `Searching ${asking.length} sources`
-      : `Searching ${names(asking)}`;
-  const ofTheHouse = shown.filter(
-      ({ id }) => id === "shared" || id === "house"
-    ),
-    ofTheSources = shown.filter((group) => !ofTheHouse.includes(group));
+}
+
+function Best({ hit, beside }: { hit: SearchHit; beside: SearchHit[] }) {
+  return (
+    <div className="grid items-center gap-x-12 lg:grid-cols-2">
+      <BestMatch key={identityOf(hit)} hit={hit} />
+      {beside.length > 0 && (
+        <Rows
+          hits={beside}
+          label={`Songs by ${hit.title}`}
+          className="lg:grid-cols-1"
+        />
+      )}
+    </div>
+  );
+}
+
+function Nothing({
+  query,
+  scope,
+  onSearchEverything,
+  onManageSources,
+}: {
+  query: string;
+  scope: SearchScope;
+  onSearchEverything: () => void;
+  onManageSources?: () => void;
+}) {
+  const isNarrow = hasScope(scope);
+  return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The tag is the component's own, and all of it is told.
+    <Empty role="status" className="my-6">
+      <EmptyHeader>
+        <EmptyTitle>
+          <h2>
+            Nothing{" "}
+            {isNarrow ? `in ${scopeLabels(scope).join(" on ")}` : "found"} for “
+            {query}”
+          </h2>
+        </EmptyTitle>
+        {!isNarrow && (
+          <EmptyDescription>Try fewer words or paste a link.</EmptyDescription>
+        )}
+      </EmptyHeader>
+      {isNarrow ? (
+        <EmptyContent>
+          <Button
+            data-page-first
+            variant="secondary"
+            onClick={onSearchEverything}
+          >
+            Search everything
+          </Button>
+        </EmptyContent>
+      ) : (
+        onManageSources && (
+          <EmptyContent>
+            <Button variant="secondary" onClick={onManageSources}>
+              Add a source
+            </Button>
+          </EmptyContent>
+        )
+      )}
+    </Empty>
+  );
+}
+
+function MoreOf({ summaries }: { summaries: SearchResultSummary[] }) {
+  const more = summaries.filter((summary) => summary.more);
+  if (!more.length) return null;
+  return (
+    <Button
+      variant="secondary"
+      disabled={more.every((summary) => summary.moreDisabled)}
+      onClick={() => {
+        for (const summary of more) summary.more?.();
+      }}
+    >
+      More
+    </Button>
+  );
+}
+
+const StillSearching = ({ children }: { children?: string }) =>
+  children && (
+    <p className="text-muted-foreground flex items-center gap-2 text-sm">
+      <Spinner aria-hidden="true" className="size-3.5" />
+      {children}
+    </p>
+  );
+
+const isOfTheHouse = ({ id }: Group) => id in groupSources;
+const placeOf = ({ id }: Group, { query, source }: SearchRouteState) =>
+  id === "shared" || id === "house"
+    ? searchLocation({ query, source: groupSources[id] })
+    : searchLocation({ query, source, kind: id });
+const searchingIn = (sources: string[]) =>
+  `Searching ${sources.length > 2 ? `${sources.length} sources` : names(sources)}`;
+
+function useShown({
+  best,
+  groups,
+  kind,
+}: {
+  best?: SearchHit;
+  groups: Group[];
+  kind?: SearchScope["kind"];
+}) {
+  const isWide = useWide();
+  const beside = useMemo(
+    () =>
+      isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : [],
+    [isWide, kind, best, groups]
+  );
+  const shown = groups
+    .map((group) => ({
+      ...group,
+      hits: group.hits.filter((hit) => !beside.includes(hit)),
+    }))
+    .filter((group) => group.hits.length);
+  return { beside, shown };
+}
+
+const told = (query: string, count: number, isSearching: boolean) =>
+  isSearching && !count
+    ? `Searching for “${query}”…`
+    : `${count} ${count === 1 ? "result" : "results"} for “${query}”.`;
+
+export function SearchResults({
+  searchState,
+  onSearchChange,
+  onManageSources,
+  active,
+  connected,
+}: {
+  searchState: SearchRouteState;
+  onSearchChange: (state: SearchRouteState) => void;
+  onManageSources?: () => void;
+  active: boolean;
+  connected: boolean;
+}) {
+  const { query, kind, source } = searchState;
+  const scope: SearchScope = { kind, source };
+  const panel = useRef<HTMLElement>(null);
+  const isWhole = isOneGroup(scope);
+  const {
+    best,
+    awaitsBest,
+    isComplete,
+    groups,
+    loose,
+    count,
+    things,
+    asking,
+    summaries,
+  } = useSearch({
+    query,
+    scope,
+    active,
+    limit: isWhole ? undefined : limitOf,
+  });
+  const { devices, settings } = things;
+  const { beside, shown } = useShown({ best, groups, kind });
+  const onFilterChange = useCallback(
+    (next: SearchScope) =>
+      onSearchChange({ query, kind: next.kind, source: next.source }),
+    [onSearchChange, query]
+  );
+  useFirstVerb(panel, !!best && !best.primary.disabled, query);
+  const keepsFocus = useFocusKept(panel, query, active, { groups, best });
+  const isAsking = asking.length > 0;
+  const searching = connected && isAsking ? searchingIn(asking) : undefined;
+  const others = [...asking, ...loose, ...devices.found, ...settings.found];
+  const hasNothing =
+    connected &&
+    isComplete &&
+    count + others.length === 0 &&
+    !summaries.some(([, summary]) => summary.error);
   const kindOf = (group: Group) => (
     <Kind
       key={group.id}
       group={group}
-      isWhole={!!kind || isWholeSource(source)}
+      isWhole={isWhole}
       pageFirst={!best && group === shown[0]}
-      href={
-        group.id === "shared" || group.id === "house"
-          ? searchLocation({ query, source: groupSources[group.id] })
-          : searchLocation({ query, source, kind: group.id })
-      }
+      href={placeOf(group, searchState)}
     />
+  );
+  const foundDevices = <FoundDevices rows={devices.found} />;
+  const foundSettings = (
+    <FoundSettings settings={settings.found.slice(0, rowLimit)} />
   );
   return (
     <section
       ref={panel}
       className="min-w-0 space-y-8"
       aria-label="Search results"
-      onFocusCapture={(event) => {
-        const hit = event.target.closest<HTMLElement>("[data-hit-id]");
-        focusedHit.current = { query, id: hit?.dataset.hitId };
-      }}
-      onBlurCapture={(event) => {
-        if (
-          event.relatedTarget instanceof Node &&
-          !panel.current?.contains(event.relatedTarget)
-        )
-          focusedHit.current = { query };
-      }}
+      {...keepsFocus}
     >
       <h1 className="sr-only">Results for “{query}”</h1>
       <SearchFilters scope={scope} onChange={onFilterChange} />
       <output className="sr-only">
-        {!count && (asking.length || !isComplete)
-          ? `Searching for “${query}”…`
-          : `${count} ${count === 1 ? "result" : "results"} for “${query}”.`}
+        {told(query, count, isAsking || !isComplete)}
       </output>
-      {devices.isNamed && <FoundDevices rows={devices.found} />}
-      {settings.isNamed && (
-        <FoundSettings settings={settings.found.slice(0, rowLimit)} />
-      )}
-      {awaitsBest && (
-        <>
-          <BestMatchSkeleton
-            searching={connected && asking.length ? searching : undefined}
-          />
-          {!shown.length && (
-            <div className="**:border-0 lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12">
-              <MediaRowsSkeleton
-                count={rowLimit}
-                label="Loading search results…"
-              />
-            </div>
-          )}
-        </>
-      )}
-      {best && (
-        <div className="grid items-center gap-x-12 lg:grid-cols-2">
-          <BestMatch key={identityOf(best)} hit={best} />
-          {beside.length > 0 && (
-            <Rows
-              hits={beside}
-              label={`Songs by ${best.title}`}
-              className="lg:grid-cols-1"
-            />
-          )}
-        </div>
-      )}
-      {ofTheHouse.map(kindOf)}
-      {!devices.isNamed && <FoundDevices rows={devices.found} />}
-      {ofTheSources.map(kindOf)}
-      {!settings.isNamed && isComplete && (
-        <FoundSettings settings={settings.found.slice(0, rowLimit)} />
-      )}
-      {kind && more.length > 0 && (
-        <Button
-          variant="secondary"
-          disabled={more.every((summary) => summary.moreDisabled)}
-          onClick={() => {
-            for (const summary of more) summary.more?.();
-          }}
-        >
-          More
-        </Button>
-      )}
-      {nothing && !summaries.some(([, summary]) => summary.error) && (
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The tag is the component's own, and all of it is told.
-        <Empty role="status" className="my-6">
-          <EmptyHeader>
-            <EmptyTitle>
-              <h2>
-                Nothing{" "}
-                {hasScope(scope)
-                  ? `in ${scopeLabels(scope).join(" on ")}`
-                  : "found"}{" "}
-                for “{query}”
-              </h2>
-            </EmptyTitle>
-            {!hasScope(scope) && (
-              <EmptyDescription>
-                Try fewer words or paste a link.
-              </EmptyDescription>
-            )}
-          </EmptyHeader>
-          {hasScope(scope) ? (
-            <EmptyContent>
-              <Button
-                data-page-first
-                variant="secondary"
-                onClick={() => onSearchChange({ query, source: "All" })}
-              >
-                Search everything
-              </Button>
-            </EmptyContent>
-          ) : (
-            onManageSources && (
-              <EmptyContent>
-                <Button variant="secondary" onClick={onManageSources}>
-                  Add a source
-                </Button>
-              </EmptyContent>
-            )
-          )}
-        </Empty>
+      {devices.isNamed && foundDevices}
+      {settings.isNamed && foundSettings}
+      {awaitsBest && <Awaited searching={searching} hasRows={!shown.length} />}
+      {best && <Best hit={best} beside={beside} />}
+      {shown.filter(isOfTheHouse).map(kindOf)}
+      {!devices.isNamed && foundDevices}
+      {shown.filter((group) => !isOfTheHouse(group)).map(kindOf)}
+      {!settings.isNamed && isComplete && foundSettings}
+      {kind && <MoreOf summaries={summaries.map(([, summary]) => summary)} />}
+      {hasNothing && (
+        <Nothing
+          query={query}
+          scope={scope}
+          onSearchEverything={() => onSearchChange({ query, source: "All" })}
+          onManageSources={onManageSources}
+        />
       )}
       {loose.length > 0 && <Loose key={query} hits={loose} query={query} />}
       <div className="grid min-h-11 content-start gap-2">
-        {connected && asking.length > 0 && !awaitsBest && (
-          <p className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Spinner aria-hidden="true" className="size-3.5" />
-            {searching}
-          </p>
-        )}
+        {!awaitsBest && <StillSearching>{searching}</StillSearching>}
         <SourcesUnanswered summaries={summaries} />
       </div>
     </section>

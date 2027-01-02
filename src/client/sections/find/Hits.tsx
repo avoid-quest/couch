@@ -126,6 +126,96 @@ export function HitTile({
   );
 }
 
+function CurrentState() {
+  const session = useOptionalSessionGate();
+  return (
+    <span className="text-sm font-medium">
+      {session
+        ? playbackStatus(session.state, session.connected).label
+        : "Current item"}
+    </span>
+  );
+}
+
+type RowProps = {
+  hit: SearchHit;
+  pageFirst: boolean;
+  isCurrent: boolean;
+  showSource: boolean;
+  isTold: boolean;
+  number?: number;
+  onPage: (url?: string) => boolean;
+  meta?: string;
+};
+
+function looksOf({
+  hit,
+  showSource,
+  isTold,
+  onPage,
+  meta,
+}: Omit<RowProps, "number">) {
+  const episode = showSource ? undefined : episodeRow(hit.title);
+  return {
+    title: episode?.title ?? hit.title,
+    meta:
+      meta ??
+      metaLine(episode?.lead, hitMeta(hit, isTold), showSource && hit.source),
+    art: <HitArt hit={hit} />,
+    related: hitRelated(hit, showSource, {
+      context: onPage(hit.context?.url),
+      creator: onPage(hit.creator?.url),
+    }),
+  };
+}
+
+function trackLooks({ hit, showSource, meta }: RowProps) {
+  const { title } = showSource ? hit : episodeRow(hit.title);
+  const length = hit.live ? undefined : hit.duration;
+  return {
+    title,
+    meta,
+    value: Predicate.isNotNullish(length)
+      ? formatMediaDuration(length)
+      : undefined,
+  };
+}
+
+function HitRow(props: RowProps) {
+  const { hit, pageFirst, isCurrent, number } = props;
+  const play = livePlay(hit);
+  const { label, run, disabled, href } = hit.primary;
+  const looks = number === undefined ? looksOf(props) : trackLooks(props);
+  return (
+    <MediaRow
+      {...looks}
+      pageFirst={pageFirst}
+      data-hit-id={hit.id}
+      source={hitSources(hit)}
+      number={number}
+      logo={!!hit.channel || hit.logo}
+      cover={coverOf(hit)}
+      primary={
+        play
+          ? { label: play.label, onClick: play.run, disabled: play.disabled }
+          : { label, onClick: run, disabled, href }
+      }
+      menu={[
+        ...(play && label !== "Play" ? [{ label, disabled, run }] : []),
+        ...hit.actions,
+      ]}
+    >
+      {hit.radio?.next && (
+        <RadioSlot
+          show={hit.radio.next}
+          className="text-meta text-muted-foreground w-full break-words"
+        />
+      )}
+      {isCurrent && <CurrentState />}
+    </MediaRow>
+  );
+}
+
 export const HitList = memo(function HitList({
   hits,
   label,
@@ -147,100 +237,28 @@ export const HitList = memo(function HitList({
   meta?: (hit: SearchHit) => string;
   className?: string;
 }) {
-  const session = useOptionalSessionGate();
-  if (!hits.length) return null;
   const [first, ...others] = hits;
-  const sameKind =
+  if (!first) return null;
+  const isOneKind =
     others.length > 0 &&
-    !!first?.collection &&
+    !!first.collection &&
     others.every((hit) => hit.collection === first.collection);
-  const onPage = (url?: string) => !!url && pageLinks.includes(url);
   return (
     <div className="min-w-0">
       <MediaList aria-label={label} className={className}>
-        {hits.map((hit, index) => {
-          const play = livePlay(hit);
-          const track = !!numberOf;
-          const episode = !showSource
-            ? episodeRow(hit.title)
-            : { title: hit.title };
-          return (
-            <MediaRow
-              related={
-                track
-                  ? undefined
-                  : hitRelated(hit, showSource, {
-                      context: onPage(hit.context?.url),
-                      creator: onPage(hit.creator?.url),
-                    })
-              }
-              key={hit.id}
-              pageFirst={pageFirst && index === 0}
-              data-hit-id={hit.id}
-              source={hitSources(hit)}
-              title={episode.title}
-              number={numberOf?.(hit)}
-              value={
-                track && !hit.live && Predicate.isNotNullish(hit.duration)
-                  ? formatMediaDuration(hit.duration)
-                  : undefined
-              }
-              meta={
-                meta?.(hit) ??
-                (track
-                  ? undefined
-                  : metaLine(
-                      episode.lead,
-                      hitMeta(hit, !sameKind),
-                      showSource && hit.source
-                    ))
-              }
-              logo={!!hit.channel || hit.logo}
-              art={track ? undefined : <HitArt hit={hit} />}
-              cover={coverOf(hit)}
-              primary={
-                play
-                  ? {
-                      label: play.label,
-                      onClick: play.run,
-                      disabled: play.disabled,
-                    }
-                  : {
-                      label: hit.primary.label,
-                      onClick: hit.primary.run,
-                      disabled: hit.primary.disabled,
-                      href: hit.primary.href,
-                    }
-              }
-              menu={[
-                ...(play && hit.primary.label !== "Play"
-                  ? [
-                      {
-                        label: hit.primary.label,
-                        disabled: hit.primary.disabled,
-                        run: hit.primary.run,
-                      },
-                    ]
-                  : []),
-                ...hit.actions,
-              ]}
-            >
-              {hit.radio?.next && (
-                <RadioSlot
-                  show={hit.radio.next}
-                  className="text-meta text-muted-foreground w-full break-words"
-                />
-              )}
-              {hit.id === currentId && (
-                <span className="text-sm font-medium">
-                  {session
-                    ? playbackStatus(session.state, session.connected).label
-                    : "Current item"}
-                </span>
-              )}
-            </MediaRow>
-          );
-        })}
+        {hits.map((hit, index) => (
+          <HitRow
+            key={hit.id}
+            hit={hit}
+            pageFirst={pageFirst && index === 0}
+            isCurrent={hit.id === currentId}
+            showSource={showSource}
+            isTold={!isOneKind}
+            number={numberOf?.(hit)}
+            onPage={(url) => !!url && pageLinks.includes(url)}
+            meta={meta?.(hit)}
+          />
+        ))}
       </MediaList>
     </div>
   );

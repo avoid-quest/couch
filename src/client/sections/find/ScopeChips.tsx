@@ -22,6 +22,39 @@ const scrolls = () =>
   isTvPresentation() ||
   matchMedia("(max-width: 959px), (pointer: coarse)").matches;
 
+const shownOf = (chips: Chip[], count: number) =>
+  chips.filter((chip, index) => index < count || chip.checked);
+const widthOf = (element?: Element) =>
+  element?.getBoundingClientRect().width ?? 0;
+const pixels = (length: string) => Number.parseFloat(length) || 0;
+
+function countThatFits(line: HTMLElement, chips: Chip[], count: number) {
+  const drawn = [...line.children].filter(
+    (child) => child instanceof HTMLElement
+  );
+  const top = drawn[0]?.offsetTop ?? 0;
+  const style = getComputedStyle(line);
+  const room =
+    widthOf(line) - pixels(style.paddingLeft) - pixels(style.paddingRight);
+  if (room <= 0 || !drawn.some((chip) => chip.offsetTop > top)) return count;
+  const shown = shownOf(chips, count);
+  const widths = new Map(
+    shown.map((chip, index) => [chip, widthOf(drawn[index])])
+  );
+  const more = drawn.length > shown.length ? [widthOf(drawn.at(-1))] : [];
+  const fits = (fewer: number) => {
+    const left = shownOf(chips, fewer);
+    const each = [
+      ...left.map((chip) => widths.get(chip) ?? 0),
+      ...(left.length < chips.length ? more : []),
+    ];
+    const gaps = pixels(style.columnGap) * (each.length - 1);
+    return each.reduce((sum, width) => sum + width, gaps) <= room + 0.5;
+  };
+  const fewer = Array.from({ length: count }, (_, index) => count - 1 - index);
+  return fewer.find((fit) => fit > 0 && fits(fit)) ?? 1;
+}
+
 function useFit(signature: string, chips: Chip[], active: boolean) {
   const row = useRef<HTMLDivElement>(null);
   const total = chips.length;
@@ -47,57 +80,11 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
   useLayoutEffect(() => {
     const line = row.current;
     if (!line || !active || fit.count <= 1) return;
-    const children: HTMLElement[] = [];
-    for (const child of line.children) {
-      if (child instanceof HTMLElement) children.push(child);
-    }
-    const top = children[0]?.offsetTop ?? 0;
-    if (!children.some((chip) => chip.offsetTop > top)) return;
-    const style = getComputedStyle(line);
-    const gap = Number.parseFloat(style.columnGap) || 0;
-    const contentWidth =
-      line.getBoundingClientRect().width -
-      (Number.parseFloat(style.paddingLeft) || 0) -
-      (Number.parseFloat(style.paddingRight) || 0);
-    if (contentWidth <= 0) return;
-    const shownIndexes: number[] = [];
-    for (let index = 0; index < total; index++) {
-      if (index < fit.count || chips[index]?.checked) shownIndexes.push(index);
-    }
-    const hasMore = children.length > shownIndexes.length;
-    const moreWidth = hasMore
-      ? (children.at(-1)?.getBoundingClientRect().width ?? 0)
-      : 0;
-    const widths = new Map<number, number>();
-    for (let i = 0; i < shownIndexes.length; i++) {
-      const idx = shownIndexes[i];
-      const element = children[i];
-      if (idx !== undefined && element)
-        widths.set(idx, element.getBoundingClientRect().width);
-    }
-    let nextCount = 1;
-    for (let candidate = fit.count - 1; candidate >= 1; candidate--) {
-      let used = 0;
-      let shownCount = 0;
-      let hasHidden = false;
-      for (let index = 0; index < total; index++) {
-        if (index < candidate || chips[index]?.checked) {
-          used += (shownCount > 0 ? gap : 0) + (widths.get(index) ?? 0);
-          shownCount++;
-        } else {
-          hasHidden = true;
-        }
-      }
-      if (hasHidden && hasMore) used += (shownCount > 0 ? gap : 0) + moreWidth;
-      if (used <= contentWidth + 0.5) {
-        nextCount = candidate;
-        break;
-      }
-    }
+    const count = countThatFits(line, chips, fit.count);
     setFit((current) =>
-      current.count === nextCount ? current : { ...current, count: nextCount }
+      current.count === count ? current : { ...current, count }
     );
-  }, [chips, fit, active, total]);
+  }, [chips, fit, active]);
   return { row, fit: fit.count };
 }
 
@@ -114,9 +101,7 @@ export const ScopeChips = memo(function ScopeChips({
   const [revealed, setRevealed] = useState<string | null>(null);
   const wraps = !scrolls();
   const { row, fit } = useFit(signature, chips, wraps && !revealed);
-  const shown = chips.filter(
-    (chip, index) => revealed || !wraps || index < fit || chip.checked
-  );
+  const shown = revealed || !wraps ? chips : shownOf(chips, fit);
   const hidden = chips.filter((chip) => !shown.includes(chip));
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The chip behind More can be chosen once the page shows it.
   useEffect(() => {

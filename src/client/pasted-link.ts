@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { type ApiCredentials, unpaired } from "@/api/client";
-import { providerPageQuery } from "@/api/providers";
+import { providerPageQuery, type ProviderSearchPage } from "@/api/providers";
 import { radioSearchQuery } from "@/api/radio";
 import { hasOnlySound } from "@/art-shape";
 import type { MenuAction } from "@/components/RowMenu";
@@ -38,6 +38,18 @@ const titled: ProviderId[] = [
   "raiplay",
   "twitch",
 ];
+const hasList = (target?: LinkTarget) =>
+  target?.shape === "playlist" ||
+  target?.shape === "page" ||
+  (target?.shape === "atom" && titled.includes(target.provider));
+
+function countIn(page?: ProviderSearchPage) {
+  if (!page || page.count !== undefined) return page?.count;
+  return page.nextCursor
+    ? undefined
+    : page.items.filter((item) => item.kind === "media").length;
+}
+
 export function usePastedList(
   credentials: ApiCredentials | null | undefined,
   url: string,
@@ -51,19 +63,15 @@ export function usePastedList(
         url: pastedPage(url, target),
       }
     ),
-    enabled:
-      !!credentials &&
-      (target?.shape === "playlist" ||
-        target?.shape === "page" ||
-        (target?.shape === "atom" && titled.includes(target.provider))),
+    enabled: !!credentials && hasList(target),
   }).data;
-  const count =
-    page?.count ??
-    (page && !page.nextCursor
-      ? page.items.filter((item) => item.kind === "media").length
-      : undefined);
   const queued = useOptionalSessionGate()?.state?.queue.length ?? 0;
-  return { url: page?.item?.url, title: page?.title, count, queued };
+  return {
+    url: page?.item?.url,
+    title: page?.title,
+    count: countIn(page),
+    queued,
+  };
 }
 
 export function useLinkStation(

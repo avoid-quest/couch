@@ -124,7 +124,6 @@ function useActs() {
     ...now,
     latest,
     connected,
-    credentials,
     isHidden,
     canPlay: connected && shell.available,
   };
@@ -234,53 +233,76 @@ export type HouseSearchCatalogs = SharedOnlineCatalogs & {
   radioSaveError: string;
 };
 
+function useHeld(asked: string) {
+  const { connected, credentials } = useSessionGate();
+  const api = credentials ?? unpaired;
+  const [settled] = useDebouncedValue(asked, { wait: pause });
+  const isAsked = connected && !!credentials && !!asked;
+  const held = { enabled: isAsked };
+  const later = useQuery({ ...forLaterQuery(api), ...held, retry: false });
+  const pages = useQuery({
+    ...providerFavoritesQuery(api),
+    ...held,
+    retry: false,
+  });
+  const stations = useQuery({
+    ...radioFavoritesListQuery(api),
+    ...held,
+    retry: false,
+  });
+  const lists = useQuery({ ...playlistsQuery(api), ...held });
+  const songs = useQuery({ ...identifiedSongsQuery(api), ...held });
+  const history = useQuery({
+    ...historySearchQuery(api, settled),
+    enabled: isAsked && !!settled,
+    placeholderData: keepPreviousData,
+  });
+  const reads = [later, pages, stations, lists, songs, history];
+  return {
+    later: later.data?.items,
+    kept: pages.data?.favorites,
+    stations: stations.data?.favorites,
+    radioFavorites: stations.error ? null : (stations.data?.favorites ?? null),
+    radioSaveError: stations.error ? errorText(stations.error) : "",
+    lists: lists.data?.playlists,
+    songs: songs.data?.items,
+    played: history.data?.items,
+    settled,
+    isAsked,
+    isReading:
+      isAsked &&
+      (settled !== asked ||
+        history.isPlaceholderData ||
+        reads.some((read) => read.isLoading)),
+  };
+}
+
+const pageOf = <Item extends { url?: string }>(item: Item) => {
+  const url = item.url ?? "";
+  return { ...item, url, provider: providerForUrl(url) ?? "" };
+};
+
 export function useHouseHits(query: string): {
   hits: SearchHit[];
   isReading: boolean;
   catalogs: HouseSearchCatalogs;
 } {
-  const {
-    latest,
-    api,
-    state,
-    connected,
-    credentials,
-    isHidden,
-    hide,
-    canPlay,
-  } = useActs();
+  const { latest, api, state, connected, isHidden, hide, canPlay } = useActs();
   const homeVerb = useHomeVerb();
   const asked = query.trim();
-  const [settled] = useDebouncedValue(asked, { wait: pause });
-  const held = { enabled: connected && !!credentials && !!asked };
-  const savedItems = useQuery({ ...forLaterQuery(api), ...held, retry: false }),
-    savedPages = useQuery({
-      ...providerFavoritesQuery(api),
-      ...held,
-      retry: false,
-    }),
-    savedStations = useQuery({
-      ...radioFavoritesListQuery(api),
-      ...held,
-      retry: false,
-    }),
-    savedLists = useQuery({ ...playlistsQuery(api), ...held }),
-    identified = useQuery({ ...identifiedSongsQuery(api), ...held }),
-    history = useQuery({
-      ...historySearchQuery(api, settled),
-      enabled: held.enabled && !!settled,
-      placeholderData: keepPreviousData,
-    });
-  const later = savedItems.data?.items,
-    kept = savedPages.data?.favorites,
-    stations = savedStations.data?.favorites,
-    lists = savedLists.data?.playlists,
-    songs = identified.data?.items,
-    played = history.data?.items;
-  const radioFavorites = savedStations.error ? null : (stations ?? null);
-  const radioSaveError = savedStations.error
-    ? errorText(savedStations.error)
-    : "";
+  const {
+    later,
+    kept,
+    stations,
+    radioFavorites,
+    radioSaveError,
+    lists,
+    songs,
+    played,
+    settled,
+    isAsked,
+    isReading,
+  } = useHeld(asked);
   const save = useSave(api, !!asked);
   const catalogs = useMemo<HouseSearchCatalogs>(
     () => ({
@@ -293,18 +315,6 @@ export function useHouseHits(query: string): {
     }),
     [save, isHidden, hide, homeVerb, radioFavorites, radioSaveError]
   );
-  const isReading =
-    held.enabled &&
-    (settled !== asked ||
-      history.isPlaceholderData ||
-      [
-        savedItems,
-        savedPages,
-        savedStations,
-        savedLists,
-        identified,
-        history,
-      ].some((read) => read.isLoading));
   const cursor = state ? queueCursorIndex(state) : -1;
   const upcoming = useMemo(
     () => state?.queue.slice(cursor + 1) ?? [],
@@ -361,7 +371,7 @@ export function useHouseHits(query: string): {
   );
   const channel = useQuery({
     ...providerPageQuery(api, "youtube", { url: watched?.url ?? "" }),
-    enabled: held.enabled && !!watched,
+    enabled: isAsked && !!watched,
   });
   const watchedHit = useMemo(
     (): SearchHit[] =>
@@ -633,11 +643,7 @@ export function useHouseHits(query: string): {
 
     const laterHits: SearchHit[] = [];
     for (const item of later ?? []) {
-      const page = {
-        ...item,
-        url: item.url ?? "",
-        provider: providerForUrl(item.url ?? "") ?? "",
-      };
+      const page = pageOf(item);
       if (isHidden(page)) continue;
       const hit = fromLater(item);
       laterHits.push(
@@ -689,11 +695,7 @@ export function useHouseHits(query: string): {
     const left: SearchHit[] = [];
     const done: SearchHit[] = [];
     for (const item of played ?? []) {
-      const page = {
-        ...item,
-        url: item.url ?? "",
-        provider: providerForUrl(item.url ?? "") ?? "",
-      };
+      const page = pageOf(item);
       if (isHidden(page)) continue;
       const base = fromHistory(item, latest, canPlay);
       const hit = pressPlays(
