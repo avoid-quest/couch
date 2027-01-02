@@ -84,6 +84,64 @@ export function createMpv(report: (state: PlayerState) => void) {
     socket = null;
     current?.kill();
   };
+  type Message = Record<string, unknown>;
+  const resumed = ({ error }: Message, source: string) => {
+    resuming = false;
+    if (error !== "success") {
+      loaded = false;
+      publish({ status: "loading" });
+      command("loadfile", source);
+    }
+    command("set_property", "pause", false);
+  };
+  const filtered = ({ error }: Message) => {
+    const wereRejected = filtersRejected;
+    filtersRejected = error !== "success";
+    if (!filtersRejected && !wereRejected) return;
+    publish({
+      status: status(),
+      error: filtersRejected
+        ? "The compressor, Bass and Treble don't work with this channel. Turn them off and try again."
+        : null,
+    });
+  };
+  const ended = ({ reason, file_error: detail }: Message) => {
+    finished = true;
+    if (detail && typeof detail === "string") logMpv(detail);
+    publish(
+      reason === "eof"
+        ? { status: "ended" }
+        : {
+            status: "error",
+            error: "This channel can't play right now. Try again.",
+          }
+    );
+  };
+  const changed = ({ name, data }: Message) => {
+    switch (name) {
+      case "time-pos":
+        if (typeof data === "number") publish({ position: data }, false);
+        break;
+      case "duration":
+        publish({ duration: typeof data === "number" ? data : null });
+        break;
+      case "seekable":
+        publish({ seekable: data === true });
+        break;
+      case "speed":
+        if (typeof data === "number") publish({ speed: data });
+        break;
+      case "pause":
+        paused = data === true;
+        publish({ status: status() });
+        break;
+      case "paused-for-cache":
+        buffering = data === true;
+        publish({ status: status() });
+        break;
+      default:
+    }
+  };
   const attach = (
     process: ChildProcess,
     source: string,
@@ -139,58 +197,14 @@ export function createMpv(report: (state: PlayerState) => void) {
         }
         if (!Predicate.isObject(message) || child !== process || finished)
           return;
-        if (message.request_id === 2 && resuming) {
-          resuming = false;
-          if (message.error !== "success") {
-            loaded = false;
-            publish({ status: "loading" });
-            command("loadfile", source);
-          }
-          command("set_property", "pause", false);
-        }
-        if (message.request_id === 1 && message.error) {
-          const previouslyRejected = filtersRejected;
-          filtersRejected = message.error !== "success";
-          if (filtersRejected || previouslyRejected)
-            publish({
-              status: status(),
-              error: filtersRejected
-                ? "The compressor, Bass and Treble don't work with this channel. Turn them off and try again."
-                : null,
-            });
-        }
+        if (message.request_id === 2 && resuming) resumed(message, source);
+        if (message.request_id === 1 && message.error) filtered(message);
         if (message.event === "file-loaded") {
           loaded = true;
           publish({ status: status() });
-        } else if (message.event === "end-file" && message.reason !== "stop") {
-          finished = true;
-          if (message.file_error && typeof message.file_error === "string")
-            logMpv(message.file_error);
-          publish(
-            message.reason === "eof"
-              ? { status: "ended" }
-              : {
-                  status: "error",
-                  error: "This channel can't play right now. Try again.",
-                }
-          );
-        } else if (message.event === "property-change") {
-          const { name, data } = message;
-          if (name === "time-pos" && typeof data === "number")
-            publish({ position: data }, false);
-          else if (name === "duration")
-            publish({ duration: typeof data === "number" ? data : null });
-          else if (name === "seekable") publish({ seekable: data === true });
-          else if (name === "speed" && typeof data === "number")
-            publish({ speed: data });
-          else if (name === "pause") {
-            paused = data === true;
-            publish({ status: status() });
-          } else if (name === "paused-for-cache") {
-            buffering = data === true;
-            publish({ status: status() });
-          }
-        }
+        } else if (message.event === "end-file" && message.reason !== "stop")
+          ended(message);
+        else if (message.event === "property-change") changed(message);
       });
       command("loadfile", source);
     });
@@ -257,7 +271,45 @@ export function createMpv(report: (state: PlayerState) => void) {
     });
     attach(process, load.source, ipc);
   };
+  const start = (message: Extract<PlaybackCommand, { type: "load" }>) => {
+    quit();
+    const attempt = generation;
+    const name = `couch-mpv-${process.pid}-${++nextSocketId}`;
+    const ipc =
+      process.platform === "win32"
+        ? `\\\\.\\pipe\\${name}`
+        : join(tmpdir(), `${name}.sock`);
+    liveInput = !!message.liveSourceId;
+    compressor = liveInput ? undefined : message.compressor;
+    tone = message.tone;
+    filtersRejected = false;
+    loaded = false;
+    finished = false;
+    paused = !!message.paused;
+    buffering = false;
+    const speed = message.preferences?.speed ?? 1;
+    publish({
+      playbackId: message.playbackId,
+      status: "loading",
+      position: message.startPosition ?? 0,
+      duration: null,
+      seekable: false,
+      error: null,
+      speed,
+    });
+    void launch(message, attempt, ipc, speed);
+  };
+  const pause = (isPaused: boolean) => {
+    resuming =
+      !isPaused && paused && !liveInput && loaded && state.duration === null;
+    if (resuming)
+      socket?.write(
+        `${JSON.stringify({ command: ["get_property", "duration"], request_id: 2 })}\n`
+      );
+    else command("set_property", "pause", isPaused);
+  };
   return {
+    // oxlint-disable-next-line complexity -- a plain table: what mpv is told for each command
     send(message: PlaybackCommand) {
       if (
         message.type !== "load" &&
@@ -266,47 +318,11 @@ export function createMpv(report: (state: PlayerState) => void) {
       )
         return;
       switch (message.type) {
-        case "load": {
-          quit();
-          const attempt = generation;
-          const name = `couch-mpv-${process.pid}-${++nextSocketId}`;
-          const ipc =
-            process.platform === "win32"
-              ? `\\\\.\\pipe\\${name}`
-              : join(tmpdir(), `${name}.sock`);
-          liveInput = !!message.liveSourceId;
-          compressor = liveInput ? undefined : message.compressor;
-          tone = message.tone;
-          filtersRejected = false;
-          loaded = false;
-          finished = false;
-          paused = !!message.paused;
-          buffering = false;
-          const speed = message.preferences?.speed ?? 1;
-          publish({
-            playbackId: message.playbackId,
-            status: "loading",
-            position: message.startPosition ?? 0,
-            duration: null,
-            seekable: false,
-            error: null,
-            speed,
-          });
-          void launch(message, attempt, ipc, speed);
+        case "load":
+          start(message);
           break;
-        }
         case "pause":
-          resuming =
-            !message.paused &&
-            paused &&
-            !liveInput &&
-            loaded &&
-            state.duration === null;
-          if (resuming)
-            socket?.write(
-              `${JSON.stringify({ command: ["get_property", "duration"], request_id: 2 })}\n`
-            );
-          else command("set_property", "pause", message.paused);
+          pause(message.paused);
           break;
         case "audioPause":
           command("set_property", "pause", true);

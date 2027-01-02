@@ -170,77 +170,127 @@ export function parseChannelPlaylist(lines: string[]) {
   return { entries, tvgUrl: playlist.tvgUrl };
 }
 
+const notLive =
+  /^#(?:EXTM3U|EXT-X-(?:ENDLIST|I-FRAMES-ONLY|START|MEDIA|STREAM-INF|I-FRAME-STREAM-INF|SESSION-DATA|SESSION-KEY))$/u;
+const isCount = (value: string) =>
+  /^\d+$/u.test(value) &&
+  Number.isSafeInteger(Number(value)) &&
+  Number(value) > 0;
+const headerTags = new Map<
+  string,
+  (value: string, segments: number) => boolean
+>([
+  ["#EXT-X-TARGETDURATION", isCount],
+  ["#EXT-X-VERSION", isCount],
+  ["#EXT-X-PLAYLIST-TYPE", (value) => value === "EVENT"],
+  [
+    "#EXT-X-MEDIA-SEQUENCE",
+    (value, segments) =>
+      !segments &&
+      /^\d{1,20}$/u.test(value) &&
+      BigInt(value) <= 18_446_744_073_709_551_615n,
+  ],
+]);
+function segmentSeconds(line: string) {
+  const seconds = Number(
+    /^#EXTINF:(?<seconds>\d+(?:\.\d+)?),.*$/u.exec(line)?.groups?.seconds
+  );
+  return seconds > 0 && seconds < Infinity ? seconds : null;
+}
+const isLink = (line: string, base: string) => {
+  try {
+    return !!guideUrl(line, base);
+  } catch {
+    return false;
+  }
+};
+
 export function liveHlsPlaylist(text: string, base: string): boolean {
   const lines = text.replaceAll("\r\n", "\n").split("\n");
   if (lines.shift() !== "#EXTM3U") return false;
-  let target: number | null = null,
-    duration: number | null = null,
-    longest = 0,
-    segments = 0;
-  const seen = new Set<string>();
+  const headers = new Map<string, string>();
+  let duration: number | null = null;
+  let longest = 0;
+  let segments = 0;
   for (const line of lines) {
     if (!line) continue;
-    if (line !== line.trim() || /[\u0000-\u001f\u007f]/u.test(line))
-      return false;
     const [tag = ""] = line.split(":", 1);
     if (
-      /^#EXT-X-(?:ENDLIST|I-FRAMES-ONLY|START|MEDIA|STREAM-INF|I-FRAME-STREAM-INF|SESSION-DATA|SESSION-KEY)$/u.test(
-        tag
-      ) ||
-      tag === "#EXTM3U"
+      line !== line.trim() ||
+      /[\u0000-\u001f\u007f]/u.test(line) ||
+      notLive.test(tag)
     )
       return false;
-    if (
-      [
-        "#EXT-X-TARGETDURATION",
-        "#EXT-X-MEDIA-SEQUENCE",
-        "#EXT-X-PLAYLIST-TYPE",
-        "#EXT-X-VERSION",
-      ].includes(tag)
-    ) {
-      if (seen.has(tag)) return false;
-      seen.add(tag);
+    const isHeader = headerTags.get(tag);
+    if (isHeader) {
       const value = line.slice(tag.length + 1);
-      if (tag === "#EXT-X-PLAYLIST-TYPE") {
-        if (value !== "EVENT") return false;
-      } else if (tag === "#EXT-X-MEDIA-SEQUENCE") {
-        if (
-          segments ||
-          !/^\d{1,20}$/u.test(value) ||
-          BigInt(value) > 18_446_744_073_709_551_615n
-        )
-          return false;
-      } else {
-        if (
-          !/^\d+$/u.test(value) ||
-          !Number.isSafeInteger(Number(value)) ||
-          Number(value) <= 0
-        )
-          return false;
-        if (tag === "#EXT-X-TARGETDURATION") target = Number(value);
-      }
+      if (headers.has(tag) || !isHeader(value, segments)) return false;
+      headers.set(tag, value);
     } else if (tag === "#EXTINF") {
-      const seconds = Number(
-        /^#EXTINF:(?<seconds>\d+(?:\.\d+)?),.*$/u.exec(line)?.groups?.seconds
-      );
-      if (duration !== null || !Number.isFinite(seconds) || seconds <= 0)
-        return false;
+      const seconds = segmentSeconds(line);
+      if (duration !== null || seconds === null) return false;
       duration = seconds;
     } else if (!line.startsWith("#")) {
-      if (duration === null) return false;
-      try {
-        guideUrl(line, base);
-      } catch {
-        return false;
-      }
+      if (duration === null || !isLink(line, base)) return false;
       longest = Math.max(longest, Math.round(duration));
       duration = null;
       segments++;
     }
   }
-  return (
-    target !== null && segments > 0 && duration === null && longest <= target
+  const target = Number(headers.get("#EXT-X-TARGETDURATION"));
+  return segments > 0 && duration === null && longest <= target;
+}
+
+export const playlistLines = (text: string) =>
+  text
+    .replace(/^\uFEFF/u, "")
+    .replace(/\r\n?/gu, "\n")
+    .split("\n")
+    .map((line) => line.trim());
+export const needsSettings = (line: string) =>
+  /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/iu.test(line) ||
+  /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/iu.test(
+    line
   );
+
+function playableLines(lines: string[], base: string) {
+  const kept: string[] = [];
+  let entry: string[] = [];
+  let awaitsUrl = false;
+  let isProtected = false;
+  let count = 0;
+  let headers = 0;
+  for (const line of lines) {
+    if (!line) continue;
+    if (/^#EXT-X-/iu.test(line))
+      fail("This is one channel, not a list. Enter the link of an M3U list.");
+    const isLabel = line.startsWith("#");
+    if (needsSettings(line) || (!isLabel && line.includes("|")))
+      isProtected = true;
+    if (line.startsWith("#EXTINF:")) {
+      if (awaitsUrl || ++count > guideLimits.channels)
+        fail(
+          "This list is too long (over 5000 channels), or some channels have no link."
+        );
+      awaitsUrl = true;
+    }
+    if (isLabel) {
+      entry.push(line);
+      continue;
+    }
+    if (!awaitsUrl) fail("Some channels in this list have no name or link.");
+    if (isProtected) headers++;
+    else kept.push(...entry, guideUrl(line, base));
+    entry = [];
+    awaitsUrl = false;
+    isProtected = false;
+  }
+  if (awaitsUrl || !count) fail("This list is empty or incomplete.");
+  if (headers === count)
+    fail(
+      "Every channel in this list is protected in a way Couch can't play. Try another list."
+    );
+  return { kept, count: count - headers, headers };
 }
 
 export function parseGuideChannels(
@@ -253,56 +303,12 @@ export function parseGuideChannels(
 } {
   if (Buffer.byteLength(text) > guideLimits.playlistBytes)
     fail("This list is too big (over 2 MB).");
-  const [header = "", ...lines] = text
-    .replace(/^\uFEFF/u, "")
-    .replace(/\r\n?/gu, "\n")
-    .split("\n")
-    .map((line) => line.trim());
+  const [header = "", ...lines] = playlistLines(text);
   if (!/^#EXTM3U(?:\s|$)/u.test(header))
     fail("This isn't a channel list. Enter the link of an M3U list.");
-  const kept = [header];
-  let entry: string[] = [],
-    awaitingUrl = false,
-    needsHeaders = false,
-    count = 0,
-    headers = 0;
-  for (const line of lines) {
-    if (!line) continue;
-    if (/^#EXT-X-/iu.test(line))
-      fail("This is one channel, not a list. Enter the link of an M3U list.");
-    if (
-      /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/iu.test(line) ||
-      /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/iu.test(
-        line
-      ) ||
-      (!line.startsWith("#") && line.includes("|"))
-    )
-      needsHeaders = true;
-    if (line.startsWith("#EXTINF:")) {
-      if (awaitingUrl || ++count > guideLimits.channels)
-        fail(
-          "This list is too long (over 5000 channels), or some channels have no link."
-        );
-      awaitingUrl = true;
-    }
-    if (line.startsWith("#")) {
-      entry.push(line);
-      continue;
-    }
-    if (!awaitingUrl) fail("Some channels in this list have no name or link.");
-    if (needsHeaders) headers++;
-    else kept.push(...entry, guideUrl(line, base));
-    entry = [];
-    awaitingUrl = false;
-    needsHeaders = false;
-  }
-  if (awaitingUrl || !count) fail("This list is empty or incomplete.");
-  if (headers === count)
-    fail(
-      "Every channel in this list is protected in a way Couch can't play. Try another list."
-    );
-  const parsed = parseChannelPlaylist(kept).entries;
-  if (parsed.length !== count - headers)
+  const { kept, count, headers } = playableLines(lines, base);
+  const parsed = parseChannelPlaylist([header, ...kept]).entries;
+  if (parsed.length !== count)
     fail("Couch can't read some channels in this list.");
   const ids = new Set<string>();
   const channels = parsed.flatMap((channel) => {

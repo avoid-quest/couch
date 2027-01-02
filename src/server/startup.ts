@@ -26,15 +26,7 @@ async function command(file: string, args: string[]) {
   }
 }
 
-function startupEnabled(configuration: string): boolean {
-  if (
-    /^Failed to (?:load configuration from|open configuration directory) /mu.test(
-      configuration
-    )
-  )
-    throw new Error(
-      `Couldn't read the complete LightDM configuration. ${help}`
-    );
+function lightdmGroups(configuration: string) {
   const groups = new Map<string, Record<string, string>>();
   let current: Record<string, string> | undefined;
   for (const line of configuration.split("\n")) {
@@ -51,10 +43,10 @@ function startupEnabled(configuration: string): boolean {
       {};
     if (key && current) current[key] = value.trim();
   }
-  if (!groups.size)
-    throw new Error(
-      `LightDM returned no readable startup configuration. ${help}`
-    );
+  return groups;
+}
+
+function tvSeat(groups: ReturnType<typeof lightdmGroups>) {
   const seat = { ...groups.get("Seat:*") };
   for (const [name, values] of groups) {
     if (!name.startsWith("Seat:") || name === "Seat:*") continue;
@@ -66,6 +58,24 @@ function startupEnabled(configuration: string): boolean {
     if (new RegExp(`^${pattern}$`, "u").test("seat0"))
       Object.assign(seat, values);
   }
+  return seat;
+}
+
+function startupEnabled(configuration: string): boolean {
+  if (
+    /^Failed to (?:load configuration from|open configuration directory) /mu.test(
+      configuration
+    )
+  )
+    throw new Error(
+      `Couldn't read the complete LightDM configuration. ${help}`
+    );
+  const groups = lightdmGroups(configuration);
+  if (!groups.size)
+    throw new Error(
+      `LightDM returned no readable startup configuration. ${help}`
+    );
+  const seat = tvSeat(groups);
   const user = seat["autologin-user"] || "";
   if (groups.get("LightDM")?.["start-default-seat"] === "false")
     throw new Error(`LightDM is configured not to start the TV seat. ${help}`);

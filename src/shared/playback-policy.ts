@@ -65,6 +65,7 @@ export function playbackControls({
   };
 }
 
+// oxlint-disable-next-line complexity -- a plain table: which control each action needs
 export function playbackActionAllowed(
   action: Action,
   controls: PlaybackControls

@@ -118,59 +118,60 @@ export function radioShowLabels(
   return radioLabels([...categories, repeated ? "" : genre]);
 }
 
+function liveOnly(
+  guide: RadioGuide | undefined,
+  live: RadioProgrammeDetails | null,
+  nextStart: number,
+  now: number
+) {
+  const hasEnded = guide?.programmes.some(
+    (item) => live && live.sampledAt < item.end && item.end <= now
+  );
+  return live && !hasEnded
+    ? { ...live, expiresAt: Math.min(live.expiresAt, nextStart) }
+    : null;
+}
+
+const withHeard = (
+  scheduled: RadioScheduleEntry,
+  heard: RadioProgrammeDetails | undefined
+) => ({
+  ...heard,
+  ...scheduled,
+  description: scheduled.description || heard?.description,
+  artworkUrl: scheduled.artworkUrl || heard?.artworkUrl,
+  images: scheduled.images ?? heard?.images,
+  categories: radioShowLabels({
+    categories: scheduled.categories,
+    genre: heard?.genre,
+  }),
+});
+
+const firstLabel = (title: string) => radioLabels([title])[0]?.toLowerCase();
+
 export function radioNow(
   guide: RadioGuide | undefined,
   stationId: string,
   now = Date.now()
 ): RadioProgrammeDetails | null {
+  const live = freshRadioProgramme(guide?.live, now);
+  const nextStart = radioNext(guide, now)?.start ?? Infinity;
   const scheduled = guide?.programmes
     .filter((item) => item.start <= now && now < item.end)
     .toSorted((a, b) => b.start - a.start)[0];
-  const live = freshRadioProgramme(guide?.live, now);
-  const nextStart = radioNext(guide, now)?.start ?? Infinity;
-  if (!scheduled) {
-    const ended =
-      live &&
-      guide?.programmes.some(
-        (item) => live.sampledAt < item.end && item.end <= now
-      );
-    return ended || !live
-      ? null
-      : { ...live, expiresAt: Math.min(live.expiresAt, nextStart) };
-  }
-  const observed =
-    live && live.sampledAt >= scheduled.start && live.sampledAt < scheduled.end
-      ? live
-      : null;
-  if (
-    observed &&
-    radioLabels([observed.title])[0]?.toLowerCase() !==
-      radioLabels([scheduled.title])[0]?.toLowerCase()
-  ) {
-    return {
-      ...observed,
-      expiresAt: Math.min(observed.expiresAt, scheduled.end, nextStart),
-    };
-  }
-  const matching = observed;
+  if (!scheduled) return liveOnly(guide, live, nextStart, now);
+  const { title, start, end } = scheduled;
+  const heard =
+    live && live.sampledAt >= start && live.sampledAt < end ? live : undefined;
+  const expiresAt = Math.min(end, nextStart, heard?.expiresAt ?? end);
+  if (heard && firstLabel(heard.title) !== firstLabel(title))
+    return { ...heard, expiresAt };
   return {
-    ...matching,
-    ...scheduled,
+    ...withHeard(scheduled, heard),
     stationId,
     provider: "xmltv",
-    sampledAt: matching?.sampledAt ?? scheduled.start,
-    expiresAt: Math.min(
-      scheduled.end,
-      nextStart,
-      matching?.expiresAt ?? scheduled.end
-    ),
-    description: scheduled.description || matching?.description,
-    artworkUrl: scheduled.artworkUrl || matching?.artworkUrl,
-    images: scheduled.images ?? matching?.images,
-    categories: radioShowLabels({
-      categories: scheduled.categories,
-      genre: matching?.genre,
-    }),
+    sampledAt: heard?.sampledAt ?? start,
+    expiresAt,
   };
 }
 

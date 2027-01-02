@@ -51,29 +51,7 @@ export class RadioError extends StatusError {
   override name = "RadioError";
 }
 
-function station(value: unknown): RadioStation {
-  if (
-    !Predicate.isObject(value) ||
-    typeof value.id !== "string" ||
-    !uuid.test(value.id) ||
-    typeof value.name !== "string" ||
-    !value.name.trim() ||
-    value.name.length > 200 ||
-    typeof value.countryCode !== "string" ||
-    !/^(?:[A-Z]{2})?$/u.test(value.countryCode) ||
-    typeof value.codec !== "string" ||
-    value.codec.length > 40 ||
-    typeof value.bitrate !== "number" ||
-    !Number.isInteger(value.bitrate) ||
-    value.bitrate < 0 ||
-    value.bitrate > 1_000_000
-  ) {
-    throw new RadioError("Invalid radio station.");
-  }
-  const url = httpUrl(value.url);
-  const homepage = value.homepage === null ? null : httpUrl(value.homepage);
-  if (!url || (value.homepage !== null && !homepage))
-    throw new RadioError("Couch can't play this station's link.");
+function stationMetadata(value: Record<string, unknown>) {
   const metadata: Partial<RadioStation> = {};
   if (value.logoUrl !== undefined) {
     const logoUrl = httpUrl(value.logoUrl);
@@ -104,6 +82,32 @@ function station(value: unknown): RadioStation {
       throw new RadioError("Invalid radio playlist ID.");
     metadata.sourceId = value.sourceId.toLowerCase();
   }
+  return metadata;
+}
+
+function station(value: unknown): RadioStation {
+  if (
+    !Predicate.isObject(value) ||
+    typeof value.id !== "string" ||
+    !uuid.test(value.id) ||
+    typeof value.name !== "string" ||
+    !value.name.trim() ||
+    value.name.length > 200 ||
+    typeof value.countryCode !== "string" ||
+    !/^(?:[A-Z]{2})?$/u.test(value.countryCode) ||
+    typeof value.codec !== "string" ||
+    value.codec.length > 40 ||
+    typeof value.bitrate !== "number" ||
+    !Number.isInteger(value.bitrate) ||
+    value.bitrate < 0 ||
+    value.bitrate > 1_000_000
+  ) {
+    throw new RadioError("Invalid radio station.");
+  }
+  const url = httpUrl(value.url);
+  const homepage = value.homepage === null ? null : httpUrl(value.homepage);
+  if (!url || (value.homepage !== null && !homepage))
+    throw new RadioError("Couch can't play this station's link.");
   return {
     id: value.id.toLowerCase(),
     name: value.name.trim(),
@@ -112,7 +116,7 @@ function station(value: unknown): RadioStation {
     countryCode: value.countryCode,
     codec: value.codec,
     bitrate: value.bitrate,
-    ...metadata,
+    ...stationMetadata(value),
   };
 }
 

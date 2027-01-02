@@ -153,6 +153,11 @@ async function lanUrls(
   };
 }
 
+function isPlainAddress(value: string) {
+  const url = URL.parse(value);
+  return url?.protocol === "http:" && !url.port;
+}
+
 export function createLanListener<
   T extends { stop(): Promise<void> },
 >(options: {
@@ -203,28 +208,57 @@ export function createLanListener<
       options.changed(urls, error, suggested);
     }
   };
+  const advertisedNames = () =>
+    typeof options.advertised === "function"
+      ? options.advertised()
+      : options.advertised;
+  const isAutomatic = () => enabled && !options.selected && !options.address;
+  const listen = async (next: LanNetwork) => {
+    try {
+      return await options.start(next, options.port);
+    } catch (error) {
+      logWarning(
+        `LAN listener ${next.address}:${options.port}: ${messageOf(error)}`
+      );
+      throw new Error(
+        `Couch can't use port ${options.port}. Another app may be using it.`,
+        { cause: error }
+      );
+    }
+  };
+  const settlePort80 = async (next: LanNetwork, advertised: string[]) => {
+    const isWanted = options.port !== 80 && advertised.some(isPlainAddress);
+    if (enabled && isWanted && !port80)
+      try {
+        port80 = await options.start(next, 80);
+      } catch {}
+    if (!isWanted && port80) {
+      await port80.stop();
+      port80 = null;
+    }
+  };
+  const suggestedUrl = async (next: LanNetwork) => {
+    const candidates = options.suggested?.() ?? [];
+    if (!candidates.length) return "";
+    const { urls } = await lanUrls(
+      next,
+      options.port,
+      candidates,
+      options.resolve
+    );
+    return (
+      urls.find((url) =>
+        candidates.some((name) => secureOrigin(name, options.port) === url)
+      ) ?? ""
+    );
+  };
   const update = async () => {
     if (closed) return;
-    const advertised =
-      typeof options.advertised === "function"
-        ? options.advertised()
-        : options.advertised;
-    const wantsPort80 =
-      options.port !== 80 &&
-      advertised.some((value) => {
-        try {
-          const url = new URL(value);
-          return url.protocol === "http:" && !url.port;
-        } catch {
-          return false;
-        }
-      });
+    const advertised = advertisedNames();
     try {
       if (
-        enabled &&
+        isAutomatic() &&
         !priorities &&
-        !options.selected &&
-        !options.address &&
         typeof options.priorities === "function"
       ) {
         priorities = await options.priorities();
@@ -234,33 +268,10 @@ export function createLanListener<
       const moved = JSON.stringify(next) !== JSON.stringify(network);
       if ((active || port80) && (!enabled || moved)) await stopAll();
       if (closed) return;
-      if (enabled && !options.selected && !options.address)
-        automaticNetwork ??= next;
+      if (isAutomatic()) automaticNetwork ??= next;
       network = next;
-      if (enabled && !active) {
-        try {
-          active = await options.start(next, options.port);
-        } catch (error) {
-          logWarning(
-            `LAN listener ${next.address}:${options.port}: ${messageOf(error)}`
-          );
-          throw new Error(
-            `Couch can't use port ${options.port}. Another app may be using it.`,
-            { cause: error }
-          );
-        }
-      }
-      if (enabled && wantsPort80 && !port80) {
-        try {
-          port80 = await options.start(next, 80);
-        } catch {
-          port80 = null;
-        }
-      }
-      if (!wantsPort80 && port80) {
-        await port80.stop();
-        port80 = null;
-      }
+      if (enabled) active ??= await listen(next);
+      await settlePort80(next, advertised);
       if (moved) changed([`https://${next.address}:${options.port}`], null);
       const { urls, error } = await lanUrls(
         next,
@@ -269,19 +280,10 @@ export function createLanListener<
         options.resolve,
         !!port80
       );
-      const candidates = options.suggested?.() ?? [];
-      const defaults = candidates.length
-        ? await lanUrls(next, options.port, candidates, options.resolve)
-        : null;
-      const suggested =
-        defaults?.urls.find((url) =>
-          candidates.some(
-            (candidate) => secureOrigin(candidate, options.port) === url
-          )
-        ) ?? "";
+      const suggested = await suggestedUrl(next);
       if (!closed)
         changed(
-          [...new Set([...(suggested ? [suggested] : []), ...urls])],
+          [...new Set([suggested, ...urls].filter(Boolean))],
           error,
           suggested
         );
