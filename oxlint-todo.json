@@ -73,7 +73,6 @@
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
     "src/server/session.ts",
-    "src/server/sound-pulse.ts",
     "src/server/sound-routing.ts",
     "src/server/source-preparation.ts"
   ],
@@ -285,7 +284,6 @@
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
     "src/server/session.ts",
-    "src/server/sound-pulse.ts",
     "tests/live-player.test.ts"
   ],
   "typescript/no-base-to-string": [
@@ -322,7 +320,6 @@
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
     "src/server/session.ts",
-    "src/server/sound-pulse.ts",
     "src/server/sound-routing.ts",
     "src/server/source-preparation.ts"
   ],
@@ -336,7 +333,6 @@
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/sound-pulse.ts",
     "tests/live-player.test.ts"
   ],
   "typescript/no-unsafe-assignment": [
@@ -388,9 +384,6 @@
     "src/server/scheduled-capture.ts",
     "src/server/session.ts",
     "tests/live-player.test.ts"
-  ],
-  "unicorn/custom-error-definition": [
-    "src/server/sound-pulse.ts"
   ],
   "unicorn/error-message": [
     "src/server/live-relay.ts"
