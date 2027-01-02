@@ -76,7 +76,6 @@
     "src/client/session/where-it-plays.ts",
     "src/client/video-quality.ts",
     "src/server/airplay-audio.ts",
-    "src/server/appearance.ts",
     "src/server/audio-worker.ts",
     "src/server/capture-ingest.ts",
     "src/server/continuation.ts",
