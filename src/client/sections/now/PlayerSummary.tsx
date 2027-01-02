@@ -8,6 +8,7 @@ import { RadioStationLine } from "@/components/RadioSchedule";
 import { useDetailNavigation } from "@/detail-navigation";
 
 import type { IdentifiedSong } from "../../../shared/identified-song";
+import type { PlayerState } from "../../../shared/protocol";
 import type { RadioGuide } from "../../../shared/radio";
 import { InfoText } from "./PlayerInfo";
 import { PlayerStatus } from "./PlayerStatus";
@@ -15,37 +16,48 @@ import { IdentifiedHere, LaterToday } from "./StationDay";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
+type Shown = { songs: IdentifiedSong[]; guide?: RadioGuide };
+
+function Info({ songs, guide, detailHref }: Shown & { detailHref?: string }) {
+  const details = useDetailNavigation();
+  return (
+    <>
+      <InfoText />
+      {songs.length > 0 && <IdentifiedHere songs={songs} />}
+      {guide && <LaterToday guide={guide} />}
+      {detailHref && (
+        <Button
+          variant="secondary"
+          className="justify-self-start"
+          onClick={() => details.open(detailHref)}
+        >
+          Details
+        </Button>
+      )}
+    </>
+  );
+}
+
+const heardNow = (player?: Pick<PlayerState, "nowPlaying">) =>
+  [player?.nowPlaying?.artist, player?.nowPlaying?.title]
+    .filter(Boolean)
+    .join(" — ");
+
 export function PlayerSummary({
   info,
   infoRegion,
   songs,
   guide,
-}: {
-  songs: IdentifiedSong[];
-  guide?: RadioGuide;
-  info: boolean;
-  infoRegion: RefObject<HTMLDivElement | null>;
-}) {
+}: Shown & { info: boolean; infoRegion: RefObject<HTMLDivElement | null> }) {
   const { current, player, show, title, artwork, separate, soundOnly, byline } =
     usePlaying();
   const { context, detailHref, linkedTitle, stationTags } = usePlayerCopy();
-  const detailNavigation = useDetailNavigation();
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
   const Sign = artwork.sign ?? (soundOnly ? Music2 : MonitorIcon);
-  const separateWindow =
+  const isElsewhere =
     separate && ["playing", "paused"].includes(player?.status ?? "");
-  const nowPlaying =
-    player?.nowPlaying &&
-    [player.nowPlaying.artist, player.nowPlaying.title]
-      .filter(Boolean)
-      .join(" — ");
-  const copyContext =
-    show && stationTags.length ? (
-      <RadioStationLine station={context} tags={info ? stationTags : []} />
-    ) : (
-      context
-    );
+  const nowPlaying = heardNow(player);
   return (
     <div
       data-player-summary
@@ -74,8 +86,12 @@ export function PlayerSummary({
             {byline}
           </p>
         )}
-        {copyContext}
-        {separateWindow && (
+        {show && stationTags.length ? (
+          <RadioStationLine station={context} tags={info ? stationTags : []} />
+        ) : (
+          context
+        )}
+        {isElsewhere && (
           <p className="text-muted-foreground text-sm">In a separate window</p>
         )}
         <div
@@ -84,18 +100,7 @@ export function PlayerSummary({
           hidden={!info}
           className="motion-safe:animate-in motion-safe:fade-in-0 grid gap-3 duration-200"
         >
-          {info && <InfoText />}
-          {info && songs.length > 0 && <IdentifiedHere songs={songs} />}
-          {info && guide && <LaterToday guide={guide} />}
-          {info && detailHref && (
-            <Button
-              variant="secondary"
-              className="justify-self-start"
-              onClick={() => detailNavigation.open(detailHref)}
-            >
-              Details
-            </Button>
-          )}
+          {info && <Info songs={songs} guide={guide} detailHref={detailHref} />}
         </div>
         {nowPlaying && (
           <output className="text-muted-foreground block text-sm text-pretty">

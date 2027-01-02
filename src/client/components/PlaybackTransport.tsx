@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { adjust, sliders } from "@/navigation";
 import { useOnce } from "@/once";
-import { comesNext } from "@/sections/now/player-presentation";
+import { comesNext, isEndless } from "@/sections/now/player-presentation";
 import {
   CouchMedia,
   onlyVolume,
@@ -45,7 +45,6 @@ import { useWideDesktop } from "@/useRoom";
 
 import { heldOutOf } from "../../shared/live-input";
 import type { Action } from "../../shared/protocol";
-import { isRadio } from "../../shared/radio";
 import { useDurationClock } from "./DurationBar";
 import { toolPanel } from "./Pane";
 import { PlaybackThumbnail } from "./PlaybackThumbnail";
@@ -61,60 +60,53 @@ export const stalls = (player: ClientSessionState["player"] | undefined) =>
   player?.status === "loading" &&
   (player.buffering === true || player.seekable);
 
+function isFollowed({ queue, currentEntryId, autoplay }: ClientSessionState) {
+  const index = queue.findIndex((entry) => entry.id === currentEntryId);
+  if (index < 0) return false;
+  return (
+    index < queue.length - 1 ||
+    (!!autoplay?.enabled && (!!autoplay.upcoming.length || !!autoplay.pending))
+  );
+}
+
+const started = ["loading", "playing", "paused"];
+const kept = [...started, "ended", "error"];
+
+// oxlint-disable-next-line complexity -- A plain list: each line says one thing that the player can do now.
 export function playbackCapabilities(
   state: ClientSessionState | null,
   connected: boolean
 ) {
-  const controls = playbackControls(state);
+  const { programme, queue, seek } = playbackControls(state);
   const player = state?.player;
-  const current = state?.queue.find(
+  const playbackId = player?.playbackId;
+  const status = player?.status ?? "";
+  const isStalled = stalls(player);
+  const hasCurrent = !!state?.queue.some(
     (entry) => entry.id === state.currentEntryId
   );
-  const available = connected && !!player && player.status !== "unavailable";
-  const currentIndex =
-    state?.queue.findIndex((entry) => entry.id === state.currentEntryId) ?? -1;
+  const available = connected && !!player && status !== "unavailable";
+  const isKept = available && programme && kept.includes(status);
   const transportReady =
     available &&
-    !!player?.playbackId &&
-    (["playing", "paused"].includes(player.status) || stalls(player));
-  const pausable = controls.programme;
+    !!playbackId &&
+    (["playing", "paused"].includes(status) || isStalled);
   return {
     available,
-    active:
-      !!player?.playbackId &&
-      ["loading", "playing", "paused"].includes(player.status),
-    playing: player?.status === "playing" || stalls(player),
-    stoppable:
-      controls.programme &&
-      available &&
-      !!current &&
-      !!player &&
-      ["loading", "playing", "paused", "ended", "error"].includes(
-        player.status
-      ),
+    active: !!playbackId && started.includes(status),
+    playing: status === "playing" || isStalled,
+    stoppable: isKept && hasCurrent,
     audioReady: !state?.systemAudio || state.systemAudio.volume !== null,
     transportReady,
-    nextReady:
-      controls.programme &&
-      controls.queue &&
-      available &&
-      !!player?.playbackId &&
-      ["loading", "playing", "paused", "ended", "error"].includes(
-        player.status
-      ),
-    seekable: controls.seek && !!player?.seekable,
-    pausable,
+    nextReady: isKept && queue && !!playbackId,
+    seekable: seek && !!player?.seekable,
+    pausable: programme,
     canTogglePaused:
-      !!current &&
-      (player?.status === "ended"
-        ? available && controls.programme
-        : transportReady && pausable),
-    programme: controls.programme,
-    hasNext:
-      currentIndex >= 0 &&
-      (currentIndex < (state?.queue.length ?? 0) - 1 ||
-        (!!state?.autoplay?.enabled &&
-          (!!state.autoplay.upcoming.length || !!state.autoplay.pending))),
+      hasCurrent &&
+      programme &&
+      (status === "ended" ? available : transportReady),
+    programme,
+    hasNext: !!state && isFollowed(state),
   };
 }
 
@@ -131,7 +123,7 @@ export function useEndTime(state: ClientSessionState | null | undefined) {
       !stalls(state.player))
   )
     return undefined;
-  if (current.endless || isRadio(current)) return undefined;
+  if (isEndless(current)) return undefined;
   const length = playbackClock.duration || current.duration || 0;
   return length
     ? `ends ${formatEndTime((length - playbackClock.position) / (state.player.speed || 1))}`
@@ -157,7 +149,7 @@ export function PlaybackTimeline({
   );
   const { seekable, transportReady } = playbackCapabilities(state, connected);
   if (!current || !playbackControls(state).seek) return null;
-  const live = current.endless || isRadio(current);
+  const live = isEndless(current);
   const canSeek = seekable && !!playbackClock.duration;
   if (!canSeek && (live || !current.duration)) return null;
   const { times, timesClassName, className } = shown;
@@ -229,7 +221,7 @@ export function PlayerClock({
   );
   const length = playbackClock.duration || current?.duration || 0;
   if (!current || !length || !playbackControls(state).seek) return null;
-  const live = current.endless || isRadio(current);
+  const live = isEndless(current);
   if (live && !playbackCapabilities(state, connected).seekable) return null;
   return (
     <span
@@ -401,6 +393,15 @@ export function DevicePlayer({
   return <VideoPlayer media={media}>{children}</VideoPlayer>;
 }
 
+function canAdjust({ state, connected }: Omit<Props, "run">, target?: string) {
+  if (target)
+    return (
+      connected && !!state.devices?.find((item) => item.id === target)?.online
+    );
+  const { available, audioReady } = playbackCapabilities(state, connected);
+  return available && audioReady;
+}
+
 export function PlaybackVolume({
   state,
   connected,
@@ -414,10 +415,10 @@ export function PlaybackVolume({
   targetDeviceId?: string;
   className?: string;
 } & Pick<ComponentProps<typeof VolumeControl>, "slider">) {
-  const { available, audioReady } = playbackCapabilities(state, connected);
   const isLive = livePlayback(state);
   const target = targetDeviceId ?? (isLive ? deviceId() : undefined);
   const device = state.devices?.find((item) => item.id === target);
+  const isUnknown = !target && state.systemAudio?.volume === null;
   const volume = (
     <fieldset
       data-volume
@@ -428,18 +429,12 @@ export function PlaybackVolume({
         key={target ?? state.playback}
         className={cn(slider === "always" && "flex-1 gap-2")}
         slider={slider}
-        disabled={
-          !(target ? connected && !!device?.online : available && audioReady)
-        }
+        disabled={!canAdjust({ state, connected }, target)}
         step={isTvPresentation() ? 2 : 1}
       />
       {showValue && (
         <span className="w-[3ch] shrink-0 text-right tabular-nums">
-          {!target && state.systemAudio?.volume === null ? (
-            "—"
-          ) : (
-            <VolumeValue />
-          )}
+          {isUnknown ? "—" : <VolumeValue />}
         </span>
       )}
     </fieldset>

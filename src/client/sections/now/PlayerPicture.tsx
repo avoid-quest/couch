@@ -6,6 +6,7 @@ import { ignore } from "@/ignore";
 import { renderInto } from "@/session/parts";
 import { playbackControls } from "@/session/playback-controls";
 
+import { hasSubtitles, isEndless } from "./player-presentation";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 
@@ -38,7 +39,6 @@ export function PlayerPicture({
     picture,
     artworkStage,
     osd,
-    radio,
   } = usePlaying();
   const { audioReady, transportReady, pausable, canTogglePaused, seekable } =
     playbackCapabilities(state, connected);
@@ -50,6 +50,7 @@ export function PlayerPicture({
   );
   const shownAtTouch = useRef(shown);
   const seeks = transportReady && seekable;
+  const isBare = !tvPresentation && !panel;
   return (
     <Picture
       ref={showPicture}
@@ -61,21 +62,12 @@ export function PlayerPicture({
       canPause={canTogglePaused}
       canSeek={seeks}
       canSetVolume={available && audioReady}
-      canSetSpeed={
-        !tvPresentation &&
-        !panel &&
-        seeks &&
-        controls.speed &&
-        !current?.endless &&
-        !radio
-      }
+      canSetSpeed={isBare && seeks && controls.speed && !isEndless(current)}
       canShowSubtitles={
-        transportReady &&
-        controls.programme &&
-        !!player?.tracks?.some((track) => track.kind === "subtitle")
+        transportReady && controls.programme && hasSubtitles(player?.tracks)
       }
       clickPauses={!artworkStage && active && transportReady && pausable}
-      isTouchable={!tvPresentation && !panel && osd}
+      isTouchable={isBare && osd}
       onPointerDown={() => void (shownAtTouch.current = shown)}
       onTap={() => {
         if (closeInfo) closeInfo();
