@@ -12,7 +12,12 @@ import type {
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { isVideoQuality } from "../shared/video-quality";
 import { ControllerError } from "./devices";
-import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
+import {
+  CHANGED_ELSEWHERE,
+  methodNotAllowed,
+  QUEUE_FULL,
+  StatusError,
+} from "./messages";
 import { ProviderError } from "./providers/http";
 import { takeRows, type Take } from "./saved";
 import { openSaved, placeList, placesIn } from "./saved-order";
@@ -46,11 +51,6 @@ class PlaylistError extends StatusError {
 
 const identifier = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/u.test(value);
-const methods = (allow: string) =>
-  Response.json(
-    { error: "Method not allowed." },
-    { status: 405, headers: { Allow: allow } }
-  );
 const columns = "id, name, revision, updatedAt, source, entries";
 const isSourceProvider = oneOf([
   "youtube",
@@ -411,7 +411,7 @@ export function createPlaylists({
               playlists: summaries(),
               places: placesIn(db, "list"),
             });
-          if (request.method !== "POST") return methods("GET, POST");
+          if (request.method !== "POST") return methodNotAllowed("GET, POST");
           const input = await body(request);
           authorize();
           const source =
@@ -495,7 +495,7 @@ export function createPlaylists({
           )?.groups ?? {};
         if (!id) throw new PlaylistError("Playlist endpoint not found.", 404);
         if (load) {
-          if (request.method !== "POST") return methods("POST");
+          if (request.method !== "POST") return methodNotAllowed("POST");
           const input = await body(request);
           authorize();
           fields(input, ["revision", "mode"]);
@@ -519,7 +519,7 @@ export function createPlaylists({
         if (request.method === "GET")
           return Response.json({ playlist: view(get(id)) });
         if (!["POST", "DELETE"].includes(request.method))
-          return methods("GET, POST, DELETE");
+          return methodNotAllowed("GET, POST, DELETE");
         const input = await body(request);
         authorize();
         const result = db.transaction(() => {

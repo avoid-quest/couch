@@ -24,6 +24,7 @@ import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../
 import { ControllerError } from "../devices";
 import { makeRoom } from "../make-room";
 import { ExtractionError } from "../media-errors";
+import { methodNotAllowed } from "../messages";
 import type { Latest } from "../newest";
 import { orAborted } from "../or-aborted";
 import { takeRows, type Take } from "../saved";
@@ -240,12 +241,6 @@ export function startProviderList(
     return startBandcampFan(url, signal);
   return loadProviderList(provider, url, signal);
 }
-
-const wrongMethod = (allow: string) =>
-  Response.json(
-    { error: "Method not allowed." },
-    { status: 405, headers: { Allow: allow } }
-  );
 
 const finishedMedia = (items: ProviderItem[]) =>
   items.filter((item) => item.kind === "media" && !item.live);
@@ -509,7 +504,7 @@ export function createProviders({
               favorites: liveNow(favorites()),
               places: placesIn(db, "provider"),
             });
-          if (request.method !== "POST") return wrongMethod("GET, POST");
+          if (request.method !== "POST") return methodNotAllowed("GET, POST");
           if (
             request.headers.get("Content-Type")?.split(";")[0]?.trim() !==
             "application/json"
@@ -549,7 +544,7 @@ export function createProviders({
           /^\/api\/providers\/favorites\/(?<id>[\w-]{1,100})$/u.exec(pathname)
             ?.groups?.id;
         if (favorite) {
-          if (request.method !== "DELETE") return wrongMethod("DELETE");
+          if (request.method !== "DELETE") return methodNotAllowed("DELETE");
           if (
             db
               .query("DELETE FROM provider_favorites WHERE id = ?")
@@ -563,7 +558,7 @@ export function createProviders({
             pathname
           )?.groups?.id;
         if (titleId) {
-          if (request.method !== "GET") return wrongMethod("GET");
+          if (request.method !== "GET") return methodNotAllowed("GET");
           return Response.json(
             await streamingCommunityPreview(
               Number(titleId),
@@ -577,7 +572,7 @@ export function createProviders({
         )?.groups?.provider;
         if (!isProviderId(provider))
           return Response.json({ error: "Not found." }, { status: 404 });
-        if (request.method !== "GET") return wrongMethod("GET");
+        if (request.method !== "GET") return methodNotAllowed("GET");
         const query = searchParams.get("q")?.trim() ?? "";
         const url = searchParams.get("url")?.trim() ?? "";
         const cursor = searchParams.get("cursor") ?? "";
