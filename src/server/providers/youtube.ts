@@ -99,66 +99,66 @@ function searchUrl(query: string): string {
 const invalid = () =>
   new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
 
-function target(value: string): Target {
+const collectionTarget = (playlistId: string): Target => ({
+  url: `https://www.youtube.com/playlist?list=${playlistId}`,
+  kind: "collection",
+});
+
+function youtubeUrl(value: string): URL {
   if (
     value.length > 2_048 ||
     !/^https?:\/\//iu.test(value) ||
     /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     throw invalid();
-  let parsed: URL;
   try {
-    parsed = new URL(value);
-  } catch {
-    throw invalid();
-  }
-  if (
-    !hosts.has(parsed.hostname) ||
-    parsed.username ||
-    parsed.password ||
-    parsed.port
-  )
-    throw invalid();
-  const path = parsed.pathname.replace(/\/$/u, "");
-  try {
-    decodeURIComponent(path);
-  } catch {
-    throw invalid();
-  }
-  const ref = parseYouTubeUrl(parsed.href);
-  if (
-    ref?.kind === "playlist" ||
-    (ref?.kind === "video" && ref.playlistId && path === "/watch")
-  )
-    return {
-      url: `https://www.youtube.com/playlist?list=${ref.playlistId}`,
-      kind: "collection",
-    };
-  if (ref?.kind === "video")
-    return {
-      url: `https://www.youtube.com/watch?v=${ref.videoId}`,
-      kind: "media",
-    };
-  if (ref?.kind === "channel")
-    return {
-      url: ref.url,
-      kind: /\/(?:videos|shorts|streams|playlists)$/u.test(path)
-        ? "collection"
-        : "channel",
-    };
-  const query = parsed.searchParams.get("search_query");
-  if (
-    path === "/results" &&
-    query?.trim() &&
-    query.length <= 200 &&
-    !/[\u0000-\u001f\u007f]/u.test(query)
-  )
-    return {
-      url: searchUrl(query.trim()),
-      kind: "search",
-      query: query.trim(),
-    };
+    const url = new URL(value);
+    decodeURIComponent(url.pathname);
+    if (hosts.has(url.hostname) && !url.username && !url.password && !url.port)
+      return url;
+  } catch {}
   throw invalid();
+}
+
+function searchTarget(query: string | null): Target {
+  if (
+    !query?.trim() ||
+    query.length > 200 ||
+    /[\u0000-\u001f\u007f]/u.test(query)
+  )
+    throw invalid();
+  return {
+    url: searchUrl(query.trim()),
+    kind: "search",
+    query: query.trim(),
+  };
+}
+
+function target(value: string): Target {
+  const { href, pathname, searchParams } = youtubeUrl(value);
+  const path = pathname.replace(/\/$/u, "");
+  const ref = parseYouTubeUrl(href);
+  switch (ref?.kind) {
+    case "playlist":
+      return collectionTarget(ref.playlistId);
+    case "video":
+      return ref.playlistId && path === "/watch"
+        ? collectionTarget(ref.playlistId)
+        : {
+            url: `https://www.youtube.com/watch?v=${ref.videoId}`,
+            kind: "media",
+          };
+    case "channel":
+      return {
+        url: ref.url,
+        kind: /\/(?:videos|shorts|streams|playlists)$/u.test(path)
+          ? "collection"
+          : "channel",
+      };
+    default:
+      if (path !== "/results") throw invalid();
+      return searchTarget(searchParams.get("search_query"));
+  }
 }
 
 Log.setLevel(Log.Level.NONE);
@@ -225,86 +225,90 @@ async function channelPage(
   });
 }
 
+const tooOld = (then = "Search again.") =>
+  new ProviderError(`This page is too old. ${then}`, 400);
+
+function askedOffset({ query, url, cursor }: BrowseRequest) {
+  if (
+    query !== undefined &&
+    (typeof query !== "string" ||
+      query.length > 200 ||
+      /[\u0000-\u001f\u007f]/u.test(query))
+  )
+    throw new ProviderError(
+      "Enter a YouTube search of at most 200 characters.",
+      400
+    );
+  if (url !== undefined && typeof url !== "string") throw invalid();
+  if (
+    cursor !== undefined &&
+    (typeof cursor !== "string" || !/^(?:0|[1-9]\d{0,3})$/u.test(cursor))
+  )
+    throw tooOld();
+  const offset = Number(cursor ?? "0");
+  if (offset > maxOffset || offset % pageSize !== 0) throw tooOld();
+  return offset;
+}
+
+function queryUrl(query: string) {
+  if (/^https?:\/\//iu.test(query)) return query;
+  return query.startsWith("@")
+    ? `https://www.youtube.com/${encodeURIComponent(query).replace(/^%40/u, "@")}`
+    : searchUrl(query);
+}
+
+async function listPage(
+  source: Target,
+  offset: number,
+  load: typeof read,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
+  const result = await load(source, offset, pageSize, signal);
+  signal?.throwIfAborted();
+  const parent = result.collection;
+  const items = result.items.map(youtubeItem);
+  const title = source.kind === "search" ? source.query : label(parent?.title);
+  const page: ProviderPage = {
+    title:
+      title ??
+      (source.kind === "media" ? items[0]?.title : undefined) ??
+      "YouTube",
+    parent:
+      parent?.kind === "channel"
+        ? { title: parent.title, url: parent.url }
+        : undefined,
+    thumbnail: youtubeThumbnail(parent),
+    images: parent?.images,
+    subtitle: label(parent?.subtitle),
+    description: label(parent?.description, 2000),
+    count: result.total,
+    items,
+    nextCursor: offset < maxOffset ? result.nextCursor : undefined,
+  };
+  return source.kind === "search"
+    ? page
+    : withProviderItem("youtube", source.url, source.kind, page);
+}
+
 export function createYouTubeBrowser(load = read) {
   return async function browseYouTube(
     request: BrowseRequest,
     signal?: AbortSignal
   ): Promise<ProviderPage> {
     signal?.throwIfAborted();
-    if (
-      request.query !== undefined &&
-      (typeof request.query !== "string" ||
-        request.query.length > 200 ||
-        /[\u0000-\u001f\u007f]/u.test(request.query))
-    )
-      throw new ProviderError(
-        "Enter a YouTube search of at most 200 characters.",
-        400
-      );
-    if (request.url !== undefined && typeof request.url !== "string")
-      throw new ProviderError(
-        "Enter a YouTube video, channel, or playlist URL.",
-        400
-      );
-    if (
-      request.cursor !== undefined &&
-      (typeof request.cursor !== "string" ||
-        !/^(?:0|[1-9]\d{0,3})$/u.test(request.cursor))
-    )
-      throw new ProviderError("This page is too old. Search again.", 400);
-    const offset = Number(request.cursor ?? "0");
-    if (offset > maxOffset || offset % pageSize !== 0)
-      throw new ProviderError("This page is too old. Search again.", 400);
+    const offset = askedOffset(request);
     const query = request.query?.trim() ?? "";
     if (!request.url && !query) {
-      if (offset)
-        throw new ProviderError("This page is too old. Search again.", 400);
+      if (offset) throw tooOld();
       return { title: "YouTube", items: [] };
     }
-    const source = target(
-      request.url ||
-        (/^https?:\/\//iu.test(query)
-          ? query
-          : query.startsWith("@")
-            ? `https://www.youtube.com/${encodeURIComponent(query).replace(/^%40/u, "@")}`
-            : searchUrl(query))
-    );
+    const source = target(request.url || queryUrl(query));
     if (source.kind === "channel") {
-      if (offset)
-        throw new ProviderError(
-          "This page is too old. Open the channel again.",
-          400
-        );
+      if (offset) throw tooOld("Open the channel again.");
       return channelPage(source, load, signal);
     }
-    if (source.kind === "media" && offset)
-      throw new ProviderError("This page is too old. Search again.", 400);
-    const result = await load(source, offset, pageSize, signal);
-    signal?.throwIfAborted();
-    const parent = result.collection;
-    const items = result.items.map(youtubeItem);
-    const title =
-      source.kind === "search" ? source.query : label(parent?.title);
-    const page: ProviderPage = {
-      title:
-        title ??
-        (source.kind === "media" ? items[0]?.title : undefined) ??
-        "YouTube",
-      parent:
-        parent?.kind === "channel"
-          ? { title: parent.title, url: parent.url }
-          : undefined,
-      thumbnail: youtubeThumbnail(parent),
-      images: parent?.images,
-      subtitle: label(parent?.subtitle),
-      description: label(parent?.description, 2000),
-      count: result.total,
-      items,
-      nextCursor: offset < maxOffset ? result.nextCursor : undefined,
-    };
-    return source.kind === "search"
-      ? page
-      : withProviderItem("youtube", source.url, source.kind, page);
+    if (source.kind === "media" && offset) throw tooOld();
+    return listPage(source, offset, load, signal);
   };
 }
 

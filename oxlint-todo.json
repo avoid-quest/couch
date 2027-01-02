@@ -94,7 +94,6 @@
     "src/server/providers/soundcloud.ts",
     "src/server/providers/twitch.ts",
     "src/server/providers/video.ts",
-    "src/server/providers/youtube.ts",
     "src/server/radio-playlists.ts",
     "src/server/radio-programme.ts",
     "src/server/radio.ts",
