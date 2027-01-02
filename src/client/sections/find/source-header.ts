@@ -33,6 +33,7 @@ import {
   providerNames,
   type ProviderId,
   type ProviderItem,
+  type VideoQuality,
 } from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
 import {
@@ -90,8 +91,12 @@ const isIn = (progress: HistoryItem, url: string) => {
   );
 };
 
-function useProviderMediaPlaying() {
-  const { state } = useSessionGate();
+type Around = Pick<ReturnType<typeof useShell>, "credentials" | "playHistory"> &
+  Pick<ReturnType<typeof useSessionGate>, "connected" | "run" | "state"> & {
+    quality: VideoQuality;
+  };
+
+function mediaPlaying({ state }: Around) {
   const current = state?.queue.find(
     (entry) => entry.id === state.currentEntryId
   );
@@ -105,9 +110,10 @@ function useProviderMediaPlaying() {
   return mediaIdentity(providerMediaPage(url) ?? url);
 }
 
-function useFoundBefore({ provider, url }: Place) {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
+function useFoundBefore(
+  { provider, url }: Place,
+  { credentials, connected }: Around
+) {
   const client = useQueryClient();
   const kept = useQuery({
     ...providerFavoritesQuery(credentials),
@@ -222,12 +228,12 @@ function heldElsewhere({ collection }: ProviderItem, resume: HistoryItem) {
 function usePlan(
   page: Page,
   { provider, url, context }: Place,
-  history: HistoryItem[]
+  history: HistoryItem[],
+  around: Around
 ) {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
-  const playing = useProviderMediaPlaying();
-  const before = useFoundBefore({ provider, url });
+  const { credentials, connected } = around;
+  const playing = mediaPlaying(around);
+  const before = useFoundBefore({ provider, url }, around);
   const season =
     url && page?.items.length ? seasonToOpen(page.items, history) : undefined;
   const seasonPage = useQuery({
@@ -270,14 +276,13 @@ const listAt = (
   shape: Enqueue["shape"] = "playlist"
 ) => ({ url, shape, ...(collection ? { collection } : {}) });
 
-function useListCommands(
+function listCommands(
   { action }: List["actions"],
   page: Page,
   { provider, url }: Place,
-  { item, season, isLast }: Plan
+  { item, season, isLast }: Plan,
+  { run, quality }: Around
 ) {
-  const { run, videoQualityPreference } = useSessionGate();
-  const { quality } = videoQualityPreference;
   const enqueue = (what: Omit<Enqueue, "type" | "provider" | "quality">) =>
     void action(what.playNow ? "Couldn't play" : "Couldn't queue", () =>
       run({ type: "enqueueProvider", provider, quality, ...what })
@@ -306,15 +311,20 @@ function useListCommands(
   };
 }
 
-function useHeaderCommands(
-  { play, actions }: List,
-  page: Page,
+function headerCommands(
+  { play, actions, summary: { page } }: List,
   place: Place,
-  plan: Plan
+  plan: Plan,
+  around: Around
 ) {
-  const { playHistory } = useShell();
-  const { quality } = useSessionGate().videoQualityPreference;
-  const { playList, queueList } = useListCommands(actions, page, place, plan);
+  const { playHistory, quality } = around;
+  const { playList, queueList } = listCommands(
+    actions,
+    page,
+    place,
+    plan,
+    around
+  );
   const { item, start, resume } = plan;
   const begin = (fromStart: boolean, on?: PlayOutput[]) => {
     if (!resume) {
@@ -370,15 +380,16 @@ function looksOf(
 }
 
 export function useSourceHeader(list: List, place: Place): SourceHeader {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
+  const { credentials, playHistory } = useShell();
+  const { connected, run, state, videoQualityPreference } = useSessionGate();
+  const { quality } = videoQualityPreference;
+  const around = { credentials, playHistory, connected, run, state, quality };
   const { page } = list.summary;
   const history = useQuery({
     ...historyQuery(credentials, place.provider),
     enabled: connected && !!place.url,
   });
-  const plan = usePlan(page, place, history.data?.items ?? []);
-  const commands = useHeaderCommands(list, page, place, plan);
+  const plan = usePlan(page, place, history.data?.items ?? [], around);
   const name = providerNames[place.provider];
   if (!place.url)
     return { title: name, source: name, description: page?.description };
@@ -389,7 +400,7 @@ export function useSourceHeader(list: List, place: Place): SourceHeader {
   const isSection = item && pageSection(item);
   return {
     ...looksOf(page, plan, place),
-    ...commands,
+    ...headerCommands(list, place, plan, around),
     disabled: list.actions.busy || !connected || history.isLoading,
     playLabel: playLabel(plan),
     position: resume?.position,

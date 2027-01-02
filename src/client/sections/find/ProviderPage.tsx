@@ -47,6 +47,7 @@ import type { CollectionLink } from "../../../shared/media";
 import type { ProviderId } from "../../../shared/providers";
 import {
   catalogueLinks,
+  countOf,
   filtered,
   hasPosters,
   isTrackList,
@@ -414,14 +415,6 @@ function ShownHits({
   );
 }
 
-function ItemsHeading({ children }: { children: ReactNode }) {
-  return (
-    <h2 id="collection-items" tabIndex={-1} className="sr-only">
-      <output>{children}</output>
-    </h2>
-  );
-}
-
 function CollectionItems({
   catalogue,
   summary,
@@ -454,8 +447,7 @@ function CollectionItems({
   );
   const parts = partsIn(catalogue);
   const noun = nounFor(catalogue, hits);
-  const counted = hits.length === 1 ? noun.slice(0, -1) : noun;
-  const count = `${hits.length} ${counted}${paging.remote ? " on this page" : ""}`;
+  const count = countOf(hits.length, noun, paging.remote);
   const isLong = all.length > filterAfter || paging.previous || paging.next;
   return (
     <>
@@ -467,7 +459,9 @@ function CollectionItems({
         />
       )}
       <CatalogueLinks catalogue={catalogue} />
-      <ItemsHeading>{!isCold && !parts && count}</ItemsHeading>
+      <h2 id="collection-items" tabIndex={-1} className="sr-only">
+        <output>{!isCold && !parts && count}</output>
+      </h2>
       {isCold && !hasPosters(catalogue) && <MediaRowsSkeleton />}
       {parts ? (
         <Parts
