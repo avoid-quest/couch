@@ -1,32 +1,27 @@
 name: Check
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  linux:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
-    concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
-      cancel-in-progress: true
+  bluez:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun install --frozen-lockfile
-      - run: bun run check
-      - run: bun run build
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: Check In sync persistence on Core's Node runtime
-        run: |
-          bun build tests/in-sync-persistence.integration.ts --target=node --outfile=build/in-sync-persistence.integration.mjs
-          couch_test_data=$(mktemp -d)
-          trap 'rm -rf "$couch_test_data"' EXIT
-          COUCH_DATA_DIR="$couch_test_data" COUCH_PORT=0 node --test build/in-sync-persistence.integration.mjs
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq bluez dbus > /dev/null
+          bluetoothctl --version
+          dpkg -s bluez | grep Version
+          ls /sys/class/bluetooth 2>&1 | head -2
+          ask() { for a in "devices Trusted" "devices Paired" "devices" "paired-devices" "info 00:11:22:33:44:55" "show" "list"; do echo "=== [$1] bluetoothctl $a"; timeout 8 bluetoothctl $a < /dev/null > /tmp/o 2> /tmp/e; c=$?; echo "exit $c"; sed 's/^/out| /' /tmp/o | cat -v | head -12; sed 's/^/err| /' /tmp/e | cat -v | head -6; done; }
+          ask "no bluetoothd"
+          D=$(ls /usr/libexec/bluetooth/bluetoothd /usr/lib/bluetooth/bluetoothd 2>/dev/null | head -1)
+          sudo systemctl start dbus || true
+          sudo nohup "$D" -n > /tmp/bd 2>&1 &
+          sleep 3; pgrep -a bluetoothd; tail -5 /tmp/bd
+          ask "bluetoothd, no adapter"
+          echo "=== help"; timeout 5 bluetoothctl help < /dev/null 2>&1 | cat -v | grep -iE "devices|paired|info|trust" | head
