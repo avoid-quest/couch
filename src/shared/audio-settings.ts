@@ -1,23 +1,29 @@
+import { Predicate } from "effect";
+
 import type { NativeBufferFrames, NativeChannelMap } from "./capture";
+import { oneOf } from "./one-of";
+
 export type LiveAudioSettings = { codec: "auto" | "pcm" | "opus" };
 export const defaultLiveAudioSettings: LiveAudioSettings = { codec: "auto" };
+const isCodec = oneOf(["auto", "pcm", "opus"]);
 export const isLiveAudioSettings = (
   value: unknown
 ): value is LiveAudioSettings =>
-  !!value &&
-  ["auto", "pcm", "opus"].includes((value as LiveAudioSettings).codec);
+  Predicate.hasProperty(value, "codec") && isCodec(value.codec);
 
 export const nativeInputBufferOptions = ["120", "256", "512", "1024"] as const;
 export type NativeInputBufferPreference =
   (typeof nativeInputBufferOptions)[number];
 export const defaultNativeInputBuffer: NativeInputBufferPreference = "120";
-export const isNativeInputBufferPreference = (
-  value: unknown
-): value is NativeInputBufferPreference =>
-  typeof value === "string" &&
-  nativeInputBufferOptions.includes(value as NativeInputBufferPreference);
+export const isNativeInputBufferPreference = oneOf(nativeInputBufferOptions);
+const bufferFrames: Record<NativeInputBufferPreference, NativeBufferFrames> = {
+  120: 120,
+  256: 256,
+  512: 512,
+  1024: 1024,
+};
 export const nativeInputBufferFrames = (value: NativeInputBufferPreference) =>
-  Number(value) as NativeBufferFrames;
+  bufferFrames[value];
 
 export function isNativeChannelMap(
   value: unknown,
@@ -26,9 +32,12 @@ export function isNativeChannelMap(
   return (
     Array.isArray(value) &&
     (value.length === 1 || value.length === 2) &&
-    [...value].every(
+    Array.from<unknown>(value).every(
       (channel) =>
-        Number.isInteger(channel) && channel >= 0 && channel < channels
+        typeof channel === "number" &&
+        Number.isInteger(channel) &&
+        channel >= 0 &&
+        channel < channels
     ) &&
     (value.length === 1
       ? channels > 2
@@ -37,6 +46,7 @@ export function isNativeChannelMap(
   );
 }
 export const nativeInputChannelMap = (value: string) =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- isNativeChannelMap refuses any other list, here and in the app
   value.split("/").map((channel) => Number(channel) - 1) as NativeChannelMap;
 export const isNativeInputChannelPreference = (
   value: unknown
@@ -56,15 +66,14 @@ export const nativeInputChannelPreference = (value: string, channels: number) =>
 
 export const captureRateOptions = ["auto", "44100", "48000"] as const;
 export type CaptureRatePreference = (typeof captureRateOptions)[number];
-export const isCaptureRatePreference = (
-  value: unknown
-): value is CaptureRatePreference =>
-  typeof value === "string" &&
-  captureRateOptions.includes(value as CaptureRatePreference);
-export const captureSampleRate = (
-  value: CaptureRatePreference
-): 44100 | 48000 | undefined =>
-  value === "auto" ? undefined : (Number(value) as 44100 | 48000);
+export const isCaptureRatePreference = oneOf(captureRateOptions);
+const sampleRates: Record<CaptureRatePreference, 44100 | 48000 | undefined> = {
+  auto: undefined,
+  44100: 44100,
+  48000: 48000,
+};
+export const captureSampleRate = (value: CaptureRatePreference) =>
+  sampleRates[value];
 export const liveCaptureConstraints = (
   sampleRate?: 44100 | 48000
 ): MediaTrackConstraints => ({

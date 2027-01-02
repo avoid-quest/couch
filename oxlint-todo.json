@@ -291,7 +291,6 @@
     "src/server/sendspin.ts",
     "src/server/session.ts",
     "src/server/sound-pulse.ts",
-    "src/shared/audio-settings.ts",
     "tests/live-player.test.ts",
     "tests/ts-repack.test.ts"
   ],
@@ -357,8 +356,7 @@
     "src/server/capture-ingest.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
-    "src/server/scheduled-audio.ts",
-    "src/shared/audio-settings.ts"
+    "src/server/scheduled-audio.ts"
   ],
   "typescript/no-unsafe-member-access": [
     "src/client/session/capture-audio-worker.ts",
