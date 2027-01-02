@@ -4,16 +4,16 @@ import { jsonIn, replaced, present } from "./values.fixture";
 
 const posted: { ready?: boolean; consumed?: boolean; error?: string }[] = [];
 let connection: Connection;
-class Connection {
+class Connection extends EventTarget {
   static OPEN = 1;
   readyState = 1;
   bufferedAmount = 0;
   sent: ArrayBuffer[] = [];
-  onopen?: () => void;
   onmessage?: (event: { data: string }) => void;
   constructor() {
+    super();
     connection = this;
-    queueMicrotask(() => this.onopen?.());
+    queueMicrotask(() => this.dispatchEvent(new Event("open")));
   }
   send(data: string | ArrayBuffer) {
     if (typeof data !== "string") return void this.sent.push(data);

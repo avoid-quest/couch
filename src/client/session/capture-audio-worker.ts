@@ -110,8 +110,7 @@ self.onmessage = async (event: MessageEvent<FromPage>) => {
     socket = new WebSocket(event.data.url);
     const connection = socket;
     const opening = Promise.withResolvers<void>();
-    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
-    connection.onopen = () => opening.resolve();
+    connection.addEventListener("open", () => opening.resolve());
     // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
     connection.onerror = () =>
       opening.reject(new Error("The capture upload could not connect."));
@@ -176,9 +175,9 @@ self.onmessage = async (event: MessageEvent<FromPage>) => {
     // oxlint-disable-next-line unicorn/prefer-add-event-listener -- It takes the place of the step before.
     connection.onerror = () =>
       fail(new Error("The capture upload disconnected."));
-    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- It takes the place of the step before.
-    connection.onclose = () =>
-      fail(new Error("Couch stopped the capture upload."));
+    connection.addEventListener("close", () =>
+      fail(new Error("Couch stopped the capture upload."))
+    );
     postMessage({ ready: true });
   } catch (error) {
     fail(error);
