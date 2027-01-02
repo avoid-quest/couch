@@ -40,8 +40,9 @@ export function PageHeader({
       {back && (
         <Button
           variant="ghost"
+          tone="muted"
           data-back
-          className="text-muted-foreground -ml-3.5 justify-self-start"
+          className="-ml-3.5 justify-self-start"
           onClick={back.onClick}
         >
           <ChevronLeft aria-hidden="true" />

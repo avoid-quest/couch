@@ -62,6 +62,7 @@ export function PlayButton({
           <span className="truncate">{on(label)}</span>
         </Button>
         {ways.length > 0 && (
+          // oxlint-disable-next-line shadcn/no-restyle -- Between two white buttons the line is dark; kit draws it for dark ones.
           <ButtonGroupSeparator className="bg-primary-foreground/20" />
         )}
         {ways.length > 0 && (

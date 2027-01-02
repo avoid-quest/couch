@@ -30,11 +30,7 @@ export default function PlayButtonMenu({
   if (sheet)
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="bottom"
-          className="rounded-t-lg"
-          finalFocus={trigger}
-        >
+        <SheetContent side="bottom" finalFocus={trigger}>
           <SheetTitle className="sr-only">{`Play ${title}`}</SheetTitle>
           <div className="pb-foot px-(--gutter) pt-3">
             <PlayWays

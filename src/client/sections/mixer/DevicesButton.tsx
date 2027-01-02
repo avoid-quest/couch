@@ -58,7 +58,8 @@ function Playing({
       <MediaArtwork
         {...artwork}
         whole
-        className="aspect-square w-11 rounded-sm"
+        corners="sm"
+        className="aspect-square w-11"
       />
       <span className="grid min-w-0 flex-1">
         <span className="text-body truncate font-medium">{title}</span>
@@ -130,6 +131,7 @@ function Panel({
       size={isSign ? "icon" : "default"}
       className={cn(
         "min-w-0",
+        // oxlint-disable-next-line shadcn/no-restyle -- Its name lines up with the signs beside it.
         !label && !isSign && "max-w-52 px-2.5",
         className
       )}

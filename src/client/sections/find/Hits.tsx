@@ -322,7 +322,8 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
           {names(failed.map(([source]) => source))} didn&apos;t answer.{" "}
           <Button
             variant="link"
-            className="text-foreground touch:min-h-0 h-auto p-0 align-baseline"
+            tone="strong"
+            size="inline"
             onClick={() => retryAll(failed)}
           >
             Try again

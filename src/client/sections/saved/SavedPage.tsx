@@ -118,6 +118,7 @@ function KeptRow({
   const Sign = pick?.isPicked ? CircleCheck : Circle;
   return (
     <MediaRow
+      // oxlint-disable-next-line shadcn/no-restyle -- What is picked is filled; a row has no such state in kit.
       className={cn(pick?.isPicked && "bg-secondary")}
       data-saved-details={kind === "later" ? item.id : undefined}
       data-history-details={kind === "played" ? item.mediaId : undefined}

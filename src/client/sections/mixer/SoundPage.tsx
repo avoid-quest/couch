@@ -11,7 +11,8 @@ import { useStateFor } from "@/state-for";
 
 import { MAX_TONE, type Tone } from "../../../shared/tone";
 import { RemoteLink } from "./DeviceRow";
-import { pageLine, rowName, type MixerProps } from "./parts";
+import { PageLine } from "./PageLine";
+import { rowName, type MixerProps } from "./parts";
 
 const FxControls = lazy(() =>
   import("@/components/FxControls").then(({ FxControls: loaded }) => ({
@@ -93,10 +94,8 @@ export function SoundPage({
         <ul aria-label="Devices" className="mt-1 grid border-t pt-2">
           {devices.map((row) => (
             <li key={row.device.id}>
-              <Button
-                variant="ghost"
+              <PageLine
                 data-opens={row.device.id}
-                className={pageLine}
                 onClick={() => onDevice(row.device.id)}
               >
                 <DeviceIcon
@@ -113,7 +112,7 @@ export function SoundPage({
                   aria-hidden="true"
                   className="text-muted-foreground size-4.5"
                 />
-              </Button>
+              </PageLine>
             </li>
           ))}
         </ul>
@@ -134,6 +133,7 @@ const Setting = ({
   children: ReactNode;
 }) => (
   <div data-nav-row className="grid gap-x-3 px-1">
+    {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- The sliders start and end under each other. */}
     <div className="text-body grid min-h-11 grid-cols-[4rem_minmax(0,1fr)_4rem] items-center gap-3">
       <span>{label}</span>
       {children}
@@ -146,7 +146,8 @@ const Setting = ({
 );
 
 const settingSlider =
-  "touch:min-h-11 data-[orientation=horizontal]:px-0 [&_[data-slot=slider-thumb]]:size-3";
+  // oxlint-disable-next-line shadcn/no-restyle -- The slider ends where its column does; kit keeps room for a larger thumb.
+  "touch:min-h-11 data-[orientation=horizontal]:px-0";
 
 function Earlier({
   delay,

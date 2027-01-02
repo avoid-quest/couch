@@ -5,7 +5,6 @@ import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { Problem } from "@/components/Problem";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
-import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { SessionGateContext } from "@/session/gate-context";
 import {
@@ -17,7 +16,8 @@ import {
 import { thisDevice } from "@/session/presentation";
 
 import type { Action, DeviceGroup } from "../../../shared/protocol";
-import { pageLine, type MixerProps } from "./parts";
+import { PageLine } from "./PageLine";
+import type { MixerProps } from "./parts";
 
 type SaveGroup = Extract<Action, { type: "saveGroup" }>["group"];
 
@@ -69,10 +69,9 @@ function GroupRow({
   ]);
   return (
     <div data-nav-row className="flex items-center gap-1">
-      <Button
-        variant="ghost"
+      <PageLine
         aria-pressed={isCurrent}
-        className={cn(pageLine, "min-w-0 flex-1 whitespace-normal")}
+        className="min-w-0 flex-1 whitespace-normal"
         disabled={!connected || !outputs.length || !state.outputs?.length}
         onClick={() => void run({ type: "arrange", outputs })}
       >
@@ -84,7 +83,7 @@ function GroupRow({
           </span>
         </span>
         {isCurrent && <Check aria-hidden="true" className="size-5 shrink-0" />}
-      </Button>
+      </PageLine>
       <ItemMenu menu={menu} title={group.name} />
     </div>
   );
@@ -233,16 +232,14 @@ export function Groups({ state, connected, run }: MixerProps) {
         (naming?.isNew ? (
           field({ id: naming.id, outputs }, "", "Save")
         ) : (
-          <Button
+          <PageLine
             data-new-group
-            variant="ghost"
-            className={pageLine}
             disabled={!connected}
             onClick={() => setNaming({ id: crypto.randomUUID(), isNew: true })}
           >
             <Plus aria-hidden="true" className="text-muted-foreground size-5" />
             Save these {playing.length} as a group
-          </Button>
+          </PageLine>
         ))}
     </section>
   );

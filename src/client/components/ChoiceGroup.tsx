@@ -42,6 +42,7 @@ export function ChoiceGroup<T extends string>({
   return (
     <ToggleGroup<T>
       required
+      ends="tight"
       aria-label={label}
       orientation={orientation}
       loopFocus={false}
@@ -49,6 +50,7 @@ export function ChoiceGroup<T extends string>({
       disabled={disabled}
       onValueChange={onValueChange}
       className={cn(
+        // oxlint-disable-next-line shadcn/no-restyle -- The choices touch, so nothing between two of them misses a press.
         "flex-wrap gap-0",
         orientation === "vertical" && "w-full flex-col items-stretch",
         className
@@ -60,7 +62,7 @@ export function ChoiceGroup<T extends string>({
           value={option.value}
           disabled={option.disabled}
           tabIndex={choiceTabIndex(options, value, option.value)}
-          className="justify-start px-2"
+          className="justify-start"
         >
           <Check
             aria-hidden="true"

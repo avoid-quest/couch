@@ -2,7 +2,6 @@ import { Button, SearchInput } from "@avoid.quest/ui";
 import { useRef, useState, type ReactNode } from "react";
 
 import { FilterChoice } from "@/components/ContentFilters";
-import { cn } from "@/lib/utils";
 import { useOnce } from "@/once";
 import {
   arrange,
@@ -13,7 +12,7 @@ import {
   type Row,
 } from "@/session/where-it-plays";
 
-import { pageLine } from "./parts";
+import { PageLine } from "./PageLine";
 
 export function DeviceList({
   rows,
@@ -76,15 +75,13 @@ export function DeviceList({
         ))}
       </ul>
       {!showsOff && offline.length > 0 && (
-        <Button
-          variant="ghost"
-          className={cn(pageLine, "text-muted-foreground text-xs")}
-          onClick={() => setShowsOff(true)}
-        >
-          {offline.length === 1
-            ? "1 device is off"
-            : `${offline.length} devices are off`}
-        </Button>
+        <PageLine tone="muted" onClick={() => setShowsOff(true)}>
+          <span className="text-meta">
+            {offline.length === 1
+              ? "1 device is off"
+              : `${offline.length} devices are off`}
+          </span>
+        </PageLine>
       )}
       {isMany && !shown.length && !offline.length && (
         <div className="flex items-center gap-3 px-1 py-2">

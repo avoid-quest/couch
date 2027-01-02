@@ -64,6 +64,7 @@ export function BrowsePagination({
           >
             <SelectTrigger
               aria-label="Page"
+              // oxlint-disable-next-line shadcn/no-restyle -- The page one is on is said quietly between two arrows; kit has no quiet trigger.
               className="text-muted-foreground w-auto border-0"
             >
               <SelectValue>

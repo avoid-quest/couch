@@ -65,9 +65,10 @@ export function Description({
       {(long || open) && (
         <Button
           variant="ghost"
+          ends="tight"
           aria-expanded={open}
           aria-controls={id}
-          className="-ml-2 px-2"
+          className="-ml-2"
           onClick={() => setOpen((value) => !value)}
         >
           {open ? "Less" : "More"}

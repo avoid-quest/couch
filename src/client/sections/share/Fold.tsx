@@ -26,6 +26,7 @@ export function Fold({
 }) {
   return (
     <Collapsible>
+      {/* oxlint-disable-next-line shadcn/no-restyle -- Its focus ring has round corners; a trigger has no shape of its own. */}
       <CollapsibleTrigger className="group flex min-h-11 w-full cursor-pointer items-center rounded-md">
         <span className="text-body flex min-w-0 flex-1 items-center justify-between gap-3 px-1 text-left">
           {label}

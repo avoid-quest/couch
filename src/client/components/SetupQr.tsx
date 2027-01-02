@@ -48,6 +48,7 @@ export function SetupQr({
           marginSize={2}
           level="M"
           title={`Pair with code ${code}`}
+          // oxlint-disable-next-line shadcn/no-arbitrary-values -- As large as a phone has room for, and never larger than 15rem.
           className="size-[min(56vw,15rem)]"
         />
       </div>

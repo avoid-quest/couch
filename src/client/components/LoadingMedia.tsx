@@ -1,4 +1,5 @@
 import { Skeleton } from "@avoid.quest/ui";
+import type { ReactElement } from "react";
 
 import type { ArtShape } from "@/art-shape";
 import { shapeRatio } from "@/art-shape";
@@ -6,11 +7,18 @@ import { cn } from "@/lib/utils";
 
 import { rowList } from "./MediaRow";
 
-const line = (height: string, bar: string) => (
-  <div className={cn("flex items-center", height)}>
-    <Skeleton className={bar} />
+const Line = ({
+  small = false,
+  bar,
+}: {
+  small?: boolean;
+  bar: ReactElement;
+}) => (
+  <div className={cn("flex items-center", small ? "h-4.5" : "h-5.5")}>
+    {bar}
   </div>
 );
+
 export function MediaRowsSkeleton({
   count = 5,
   label = "Loading items…",
@@ -35,8 +43,8 @@ export function MediaRowsSkeleton({
         >
           <Skeleton data-row-art />
           <div className="flex-1">
-            {line("h-[1.375rem]", "h-4 w-3/5 max-w-96")}
-            {line("h-[1.125rem]", "h-3 w-2/5 max-w-64")}
+            <Line bar={<Skeleton className="h-4 w-3/5 max-w-96" />} />
+            <Line small bar={<Skeleton className="h-3 w-2/5 max-w-64" />} />
           </div>
         </div>
       ))}
@@ -57,8 +65,8 @@ export function MediaTilesSkeleton({ shape = "video" }: { shape?: ArtShape }) {
         >
           <Skeleton data-tile-art />
           <div className="mt-2.5">
-            {line("h-[1.375rem]", "h-4 w-4/5")}
-            {line("h-[1.125rem]", "h-3 w-3/5")}
+            <Line bar={<Skeleton className="h-4 w-4/5" />} />
+            <Line small bar={<Skeleton className="h-3 w-3/5" />} />
           </div>
         </li>
       ))}

@@ -56,6 +56,7 @@ export function Pictures({
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
+        // oxlint-disable-next-line shadcn/no-restyle -- Two rows stand further apart than two pictures, as each has its name below.
         className="grid w-full grid-cols-2 items-start gap-y-3"
       >
         {sources.map((source) => (
@@ -63,6 +64,7 @@ export function Pictures({
             key={source.id}
             value={source.id}
             title={source.name}
+            // oxlint-disable-next-line shadcn/no-restyle -- A picture with its name is the choice, without the room of a button.
             className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start p-0 text-left focus-visible:bg-transparent"
           >
             <span

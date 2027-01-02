@@ -53,7 +53,10 @@ type Crumb = {
   children?: { parent: string; items: Sibling[] };
 };
 
+// oxlint-disable-next-line shadcn/no-arbitrary-values -- A name in the path is cut after twenty letters.
 const cap = "max-w-[20ch]";
+// oxlint-disable-next-line shadcn/no-arbitrary-values -- A long name breaks, and leaves the edge of a phone free.
+const menuWidth = "max-w-[min(24rem,90vw)]";
 
 const floor = (label: string, menu: boolean) =>
   label.length <= 6
@@ -88,11 +91,7 @@ function CrumbName({
         }}
         render={children}
       />
-      <TooltipContent
-        side="bottom"
-        align="start"
-        className="max-w-[min(24rem,90vw)]"
-      >
+      <TooltipContent side="bottom" align="start" className={menuWidth}>
         {label}
       </TooltipContent>
     </Tooltip>
@@ -115,12 +114,13 @@ function Children({
   return (
     <DropdownMenu loopFocus={false}>
       <DropdownMenuTrigger
+        // oxlint-disable-next-line shadcn/no-restyle -- Its focus ring has round corners; a trigger has no shape of its own.
         className="touch:size-11 flex h-8 w-6 shrink-0 items-center justify-center rounded-sm"
         aria-label={`More in ${parent}`}
       >
         <ChevronDown aria-hidden="true" className="size-3.5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="max-w-[min(24rem,90vw)]">
+      <DropdownMenuContent className={menuWidth}>
         {items.map((item) => (
           <DropdownMenuItem
             key={item.to}
@@ -278,18 +278,19 @@ export function ContentBreadcrumb({
   const shown = collapsed.length
     ? crumbs.toSpliced(1, collapsed.length)
     : crumbs;
+  // oxlint-disable-next-line shadcn/no-restyle -- A name is a line of 32 px to press, and 44 under a finger.
   const leading = "leading-8 touch:leading-11";
   return (
     <Breadcrumb
       ref={nav}
       aria-label="Content path"
-      className={cn("flex w-full min-w-0 items-center gap-1", className)}
+      className={cn("flex w-full min-w-0 items-center", className)}
     >
       {!player && (
         <Button
           variant="ghost"
           size="icon"
-          className="-ml-3 shrink-0"
+          className="mr-1 -ml-3 shrink-0"
           aria-label="Back"
           title="Back"
           onClick={() =>
@@ -301,7 +302,8 @@ export function ContentBreadcrumb({
           <ArrowLeft aria-hidden="true" />
         </Button>
       )}
-      <BreadcrumbList className="text-body flex-nowrap">
+      {/* oxlint-disable-next-line shadcn/no-restyle -- The path is white, as the title under it; kit has it grey. */}
+      <BreadcrumbList className="text-foreground flex-nowrap">
         {shown.map((crumb, index) => (
           <Fragment key={crumb.to}>
             {index > 0 && <BreadcrumbSeparator />}
@@ -310,12 +312,13 @@ export function ContentBreadcrumb({
                 <BreadcrumbItem className="shrink-0">
                   <DropdownMenu loopFocus={false}>
                     <DropdownMenuTrigger
+                      // oxlint-disable-next-line shadcn/no-restyle -- Its focus ring has round corners; a trigger has no shape of its own.
                       className={cn("flex items-center rounded-sm", leading)}
                       aria-label={`Show ${collapsed.length} more in the path`}
                     >
                       <BreadcrumbEllipsis className="touch:size-11 h-8 w-6" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent className="max-w-[min(24rem,90vw)]">
+                    <DropdownMenuContent className={menuWidth}>
                       {collapsed.map((item) => (
                         <DropdownMenuItem
                           key={item.to}
@@ -338,10 +341,12 @@ export function ContentBreadcrumb({
                 <BreadcrumbSeparator />
               </>
             )}
+            {/* oxlint-disable-next-line shadcn/require-static-classes -- How far a name may shrink depends on its length. */}
             <BreadcrumbItem className={floor(crumb.label, !!crumb.children)}>
               <CrumbName label={crumb.label}>
                 <BreadcrumbLink
                   className={cn(
+                    // oxlint-disable-next-line shadcn/no-restyle -- A long name is cut in its line, and its focus ring has round corners.
                     "block min-w-0 truncate rounded-sm",
                     cap,
                     leading

@@ -180,7 +180,8 @@ function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
         render={
           <Button
             variant="ghost"
-            className="text-muted-foreground touch:min-h-11 -ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal"
+            tone="muted"
+            className="touch:min-h-11 -ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal"
           />
         }
       >

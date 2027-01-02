@@ -123,6 +123,7 @@ export function RadioStationLine({
   return (
     <span
       className={cn(
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- Where it comes from is said in the size of the line it stands in.
         "text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-x-3 [&_[data-media-context]]:[font-size:inherit]",
         className
       )}

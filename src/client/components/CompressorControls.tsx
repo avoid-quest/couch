@@ -113,6 +113,7 @@ export function CompressorControls({
               <div
                 key={name}
                 data-nav-row
+                // oxlint-disable-next-line shadcn/no-arbitrary-values -- A name, its knob, its number and the unit stand under each other in every line.
                 className="grid min-h-11 grid-cols-[6.5rem_minmax(0,1fr)_5rem_2rem] items-center gap-3 max-sm:grid-cols-[6rem_minmax(0,1fr)_4.5rem_1.5rem] max-sm:gap-2"
               >
                 <Label
@@ -163,6 +164,7 @@ export function CompressorControls({
                       [name]: event.target.value,
                     }))
                   }
+                  // oxlint-disable-next-line shadcn/no-restyle -- Its figures fit 5rem only with narrow ends; kit has those for buttons.
                   className="px-2 text-right"
                 />
                 <span className="text-muted-foreground text-sm">{unit}</span>
