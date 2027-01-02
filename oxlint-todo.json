@@ -80,7 +80,6 @@
     "src/server/audio-worker.ts",
     "src/server/capture-ingest.ts",
     "src/server/continuation.ts",
-    "src/server/devices.ts",
     "src/server/for-later.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
