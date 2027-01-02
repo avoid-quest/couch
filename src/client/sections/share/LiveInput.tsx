@@ -87,6 +87,10 @@ type CaptureSelectProps = Pick<
   onValueChange: (value: string) => void;
 };
 
+const trigger =
+  // oxlint-disable-next-line shadcn/no-restyle -- While it waits it keeps the focus, and fades like a list that is off; both together fade once.
+  "ml-auto w-44 max-w-full aria-disabled:opacity-50";
+
 export function CaptureBufferSelect({
   id,
   restarting,
@@ -95,15 +99,13 @@ export function CaptureBufferSelect({
 }: CaptureSelectProps) {
   return (
     <Select {...props} onValueChange={(value) => value && onValueChange(value)}>
-      <div className="ml-auto w-44 max-w-full has-aria-disabled:opacity-50">
-        <SelectTrigger
-          id={id}
-          aria-disabled={restarting || undefined}
-          className="w-full"
-        >
-          <SelectValue />
-        </SelectTrigger>
-      </div>
+      <SelectTrigger
+        id={id}
+        aria-disabled={restarting || undefined}
+        className={trigger}
+      >
+        <SelectValue />
+      </SelectTrigger>
       <SelectList data-tv-local-only>
         {nativeInputBufferOptions.map((value) => (
           <SelectItem key={value} value={value}>
@@ -124,15 +126,13 @@ export function CaptureChannelsSelect({
 }: CaptureSelectProps & { channels: number }) {
   return (
     <Select {...props} onValueChange={(value) => value && onValueChange(value)}>
-      <div className="ml-auto w-44 max-w-full has-aria-disabled:opacity-50">
-        <SelectTrigger
-          id={id}
-          aria-disabled={restarting || undefined}
-          className="w-full"
-        >
-          <SelectValue />
-        </SelectTrigger>
-      </div>
+      <SelectTrigger
+        id={id}
+        aria-disabled={restarting || undefined}
+        className={trigger}
+      >
+        <SelectValue />
+      </SelectTrigger>
       <SelectList data-tv-local-only>
         {nativeInputChannelOptions(channels).map((value) => (
           <SelectItem key={value} value={value}>
@@ -240,15 +240,13 @@ export function LiveSettings({
             if (codec && settings && !save.isPending) save.mutate({ codec });
           }}
         >
-          <div className="ml-auto w-44 has-aria-disabled:opacity-50">
-            <SelectTrigger
-              id="live-codec"
-              aria-disabled={save.isPending || undefined}
-              className="w-full"
-            >
-              <SelectValue placeholder="Loading…" />
-            </SelectTrigger>
-          </div>
+          <SelectTrigger
+            id="live-codec"
+            aria-disabled={save.isPending || undefined}
+            className={trigger}
+          >
+            <SelectValue placeholder="Loading…" />
+          </SelectTrigger>
           <SelectList data-tv-local-only>
             <SelectItem value="auto">Automatic</SelectItem>
             <SelectItem value="pcm">PCM</SelectItem>
