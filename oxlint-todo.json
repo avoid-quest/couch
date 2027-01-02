@@ -26,7 +26,6 @@
     "src/client/sections/updates/ReleaseNotes.tsx",
     "src/client/sections/updates/UpdateCue.tsx",
     "src/client/sections/updates/UpdateReview.tsx",
-    "src/client/session/media-session.ts",
     "src/client/session/player-control.ts",
     "src/client/session/renderer.ts",
     "src/client/session/session-context.tsx",
