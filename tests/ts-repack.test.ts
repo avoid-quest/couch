@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import {
   existsSync,
   mkdtempSync,
@@ -9,12 +9,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createRepacks } from "../src/server/ts-repack";
 import { runHelperScript } from "./helper-script.fixture";
+import { jsonIn, nothing } from "./values.fixture";
 
 const directory = mkdtempSync(join(tmpdir(), "couch-ts-repack-test-"));
 const startedFile = join(directory, "started.json");
 const childInfo = () =>
-  JSON.parse(readFileSync(startedFile, "utf8")) as { pid: number; cwd: string };
+  jsonIn<{ pid: number; cwd: string }>(readFileSync(startedFile, "utf8"));
 const ffmpeg = join(directory, "ffmpeg.cjs");
 writeFileSync(
   ffmpeg,
@@ -25,10 +27,7 @@ fs.renameSync(file + ".tmp", file);
 setInterval(() => {}, 1000);
 `
 );
-void mock.module("../src/server/helpers", () => ({
-  takeHelper: () => Promise.resolve({ path: ffmpeg, release() {} }),
-}));
-const { createRepacks } = await import("../src/server/ts-repack");
+const helper = () => Promise.resolve({ path: ffmpeg, release: nothing });
 
 afterEach(() => {
   if (existsSync(startedFile)) {
@@ -53,7 +52,7 @@ const until = async (predicate: () => boolean) => {
 
 test("a load that stops waiting for its playlist stops FFmpeg and removes its folder", async () => {
   using _script = runHelperScript(ffmpeg);
-  const repacks = createRepacks(() => true);
+  const repacks = createRepacks(() => true, helper);
   const controller = new AbortController();
   const playlist = repacks.playlist(
     "load",

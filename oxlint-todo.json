@@ -1,7 +1,6 @@
 {
   "avoid/no-mock-soup-in-tests": [
-    "tests/live-player.test.ts",
-    "tests/ts-repack.test.ts"
+    "tests/live-player.test.ts"
   ],
   "complexity": [
     "src/client/collection-pagination.ts",
@@ -77,8 +76,7 @@
     "src/server/session.ts",
     "src/server/sound-pulse.ts",
     "src/server/sound-routing.ts",
-    "src/server/source-preparation.ts",
-    "src/server/ts-repack.ts"
+    "src/server/source-preparation.ts"
   ],
   "no-param-reassign": [
     "src/server/hub.ts",
@@ -112,8 +110,7 @@
     "src/client/session/live-opus.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
-    "src/server/sendspin.ts",
-    "src/server/ts-repack.ts"
+    "src/server/sendspin.ts"
   ],
   "react/todo": [
     "src/client/sections/find/SearchOnlineResults.tsx",
@@ -290,8 +287,7 @@
     "src/server/sendspin.ts",
     "src/server/session.ts",
     "src/server/sound-pulse.ts",
-    "tests/live-player.test.ts",
-    "tests/ts-repack.test.ts"
+    "tests/live-player.test.ts"
   ],
   "typescript/no-base-to-string": [
     "src/server/audio-worker.ts",
@@ -329,8 +325,7 @@
     "src/server/session.ts",
     "src/server/sound-pulse.ts",
     "src/server/sound-routing.ts",
-    "src/server/source-preparation.ts",
-    "src/server/ts-repack.ts"
+    "src/server/source-preparation.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
     "src/server/hub.ts"
@@ -423,8 +418,7 @@
     "src/server/hub.ts",
     "src/server/pass-through.ts",
     "src/server/sound-routing.ts",
-    "src/server/source-preparation.ts",
-    "src/server/ts-repack.ts"
+    "src/server/source-preparation.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
     "src/client/session/parts.ts"
