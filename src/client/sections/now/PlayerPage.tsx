@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   useEffectEvent,
+  type RefObject,
 } from "react";
 
 import { IdentifySong } from "@/components/IdentifySong";
@@ -41,45 +42,17 @@ import { usePlayerInfo } from "./usePlayerInfo";
 import { usePlayerKeys, wayOnButton } from "./usePlayerKeys";
 import { usePlaying } from "./usePlaying";
 
-export function PlayerPage({
-  queueOpen: requestedQueueOpen,
-  onQueueOpenChange,
-}: { queueOpen?: boolean; onQueueOpenChange?: (open: boolean) => void } = {}) {
-  const fullscreen = usePlayerFullscreen();
-  const exitFullscreen = fullscreen.exit;
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser leaves full screen with the page.
-  useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
-  const { nativeHost } = useSessionGate();
-  const {
-    credentials,
-    available,
-    active,
-    current,
-    state,
-    connected,
-    run,
-    tvPresentation,
-    playerTarget,
-    player,
-    artwork,
-    artworkStage,
-    osd,
-    sharing,
-    canIdentify,
-  } = usePlaying();
-  const location = useLocation();
-  const root = useRef<HTMLElement>(null);
-  const isPhone = !useRoomForText();
-  const firstTransport = () =>
-    root.current?.querySelector<HTMLElement>(
-      "button[data-play-button]:not(:disabled)"
-    );
-  const surface = () =>
-    root.current?.querySelector<HTMLElement>("[data-player-surface]");
+type Playing = ReturnType<typeof usePlaying>;
+type Find = () => HTMLElement | null | undefined;
 
-  const [localQueueOpen, setLocalQueueOpen] = useState(false);
-  const queueOpen =
-    playbackControls(state).queue && (requestedQueueOpen ?? localQueueOpen);
+function useSides(
+  { state, player }: Playing,
+  surface: Find,
+  requested?: boolean,
+  onRequest?: (open: boolean) => void
+) {
+  const [isOpenHere, setIsOpenHere] = useState(false);
+  const queueOpen = playbackControls(state).queue && (requested ?? isOpenHere);
   const [chaptersFor, setChaptersFor] = useState<string | null>(null);
   const chaptersOpen =
     !!chaptersFor &&
@@ -87,46 +60,55 @@ export function PlayerPage({
     hasChapters(player) &&
     !queueOpen;
   const isReplaced = useRef(false);
+  const isFromPicture = useRef(false);
   const setQueueOpen = useCallback(
     (open: boolean) => {
       if (open) {
         isReplaced.current = chaptersOpen;
         setChaptersFor(null);
       }
-      if (onQueueOpenChange) onQueueOpenChange(open);
-      else setLocalQueueOpen(open);
+      if (onRequest) onRequest(open);
+      else setIsOpenHere(open);
     },
-    [onQueueOpenChange, chaptersOpen]
+    [onRequest, chaptersOpen]
   );
   const focusAfter = (to: HTMLElement | true) => {
     const isLeft = isReplaced.current;
     isReplaced.current = false;
     return isLeft ? false : to;
   };
-  const closeQueue = useCallback(() => setQueueOpen(false), [setQueueOpen]);
-  const openedFromPicture = useRef(false);
+  return {
+    queueOpen,
+    chaptersOpen,
+    setQueueOpen: (open: boolean) => {
+      if (open) isFromPicture.current = false;
+      setQueueOpen(open);
+    },
+    openFromPicture: () => {
+      isFromPicture.current = true;
+      setQueueOpen(true);
+    },
+    setChaptersOpen: (open: boolean) => {
+      isReplaced.current = open && queueOpen;
+      if (open) setQueueOpen(false);
+      setChaptersFor((open && player?.playbackId) || null);
+    },
+    queueFocus: () => focusAfter((isFromPicture.current && surface()) || true),
+    chaptersFocus: () => focusAfter(true),
+  };
+}
 
-  const [isPanelOpen, setIsPanelOpen] = useStateFor(
-    `${active} ${player?.playbackId}`,
-    () => false
-  );
-  const panel = !!current && active && !!player?.playbackId && isPanelOpen;
-
-  const info = usePlayerInfo(surface);
-  const autoHide =
-    connected && player?.status === "playing" && !artworkStage && !sharing;
-  const { shown, peek, hide, wake } = useControlsShown({
-    root,
-    surface,
-    tvPresentation,
-    peeks: tvPresentation && osd,
-    hides: autoHide,
-    held: panel || queueOpen || chaptersOpen,
-    covered: info.overPicture,
-  });
+function useSettledFocus(
+  root: RefObject<HTMLElement | null>,
+  surface: Find,
+  firstTransport: Find,
+  isCovered: boolean,
+  { tvPresentation, osd, current, player, state, connected }: Playing
+) {
+  const { detailFocus, __TSR_key: visit } = useLocation().state;
   const { transportReady } = playbackCapabilities(state, connected);
-  const settleFocus = useEffectEvent(() => {
-    if (queueOpen || document.querySelector(openLayer)) return;
+  const settle = useEffectEvent(() => {
+    if (isCovered || document.querySelector(openLayer)) return;
     const wayOn = root.current?.querySelector<HTMLElement>(wayOnButton);
     const start =
       isByKeys() &&
@@ -140,18 +122,111 @@ export function PlayerPage({
       !(start && at === surface())
     )
       return;
-    if (restoreDetailFocus(location.state.detailFocus)) return;
+    if (restoreDetailFocus(detailFocus)) return;
     (start || surface())?.focus({ preventScroll: true });
   });
-  const visit = location.state.__TSR_key;
   const status = player?.status;
   const currentId = current?.id;
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The player keeps the focus when what had it is gone from the page.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => settleFocus());
+    const frame = requestAnimationFrame(() => settle());
     return () => cancelAnimationFrame(frame);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each of these can take away the button that has the focus.
   }, [tvPresentation, osd, currentId, status, transportReady, visit]);
+}
+
+function Identifying({
+  playing: { credentials, connected, state, player, current },
+  controls,
+}: {
+  playing: Playing;
+  controls: HTMLDivElement | null;
+}) {
+  if (!player?.playbackId) return null;
+  const key = JSON.stringify([
+    credentials.origin,
+    credentials.token,
+    state?.playback,
+    player.playbackId,
+    current?.id,
+    current?.source,
+  ]);
+  return (
+    <div className="absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg bg-black/70 px-3 empty:hidden">
+      <IdentifySong
+        key={key}
+        credentials={credentials}
+        playbackId={player.playbackId}
+        connected={connected}
+        controls={controls}
+      />
+    </div>
+  );
+}
+
+// oxlint-disable-next-line complexity -- The page puts its parts together: nearly each condition shows or hides one of them.
+export function PlayerPage({
+  queueOpen: requestedQueueOpen,
+  onQueueOpenChange,
+}: { queueOpen?: boolean; onQueueOpenChange?: (open: boolean) => void } = {}) {
+  const fullscreen = usePlayerFullscreen();
+  const exitFullscreen = fullscreen.exit;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser leaves full screen with the page.
+  useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
+  const { nativeHost } = useSessionGate();
+  const playing = usePlaying();
+  const {
+    active,
+    current,
+    state,
+    connected,
+    run,
+    tvPresentation,
+    playerTarget,
+    player,
+    artwork,
+    artworkStage,
+    osd,
+    canIdentify,
+  } = playing;
+  const root = useRef<HTMLElement>(null);
+  const isPhone = !useRoomForText();
+  const firstTransport = () =>
+    root.current?.querySelector<HTMLElement>(
+      "button[data-play-button]:not(:disabled)"
+    );
+  const surface = () =>
+    root.current?.querySelector<HTMLElement>("[data-player-surface]");
+  const sides = useSides(
+    playing,
+    surface,
+    requestedQueueOpen,
+    onQueueOpenChange
+  );
+  const { queueOpen, chaptersOpen } = sides;
+  const [isPanelOpen, setIsPanelOpen] = useStateFor(
+    `${active} ${player?.playbackId}`,
+    () => false
+  );
+  const panel = !!current && active && !!player?.playbackId && isPanelOpen;
+
+  const { info, overPicture, region, show } = usePlayerInfo(surface);
+  const closeInfo = () => show(false);
+  const autoHide =
+    connected &&
+    player?.status === "playing" &&
+    !artworkStage &&
+    !playing.sharing;
+  const { shown, peek, hide, wake } = useControlsShown({
+    root,
+    surface,
+    tvPresentation,
+    peeks: tvPresentation && osd,
+    hides: autoHide,
+    held: panel || queueOpen || chaptersOpen,
+    covered: overPicture,
+  });
+  useSettledFocus(root, surface, firstTransport, queueOpen, playing);
   const hidesCursor = nativeHost && !!current && !shown;
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app's window hides the pointer with the controls.
   useEffect(() => {
@@ -172,25 +247,23 @@ export function PlayerPage({
     closePanel: () => setIsPanelOpen(false),
     queueOpen,
     openQueue: () => {
-      openedFromPicture.current = true;
       wake(true);
-      setQueueOpen(true);
+      sides.openFromPicture();
     },
-    closeQueue,
-    info: info.info,
-    infoOverPicture: info.overPicture,
-    closeInfo: () => info.show(false),
+    closeQueue: () => sides.setQueueOpen(false),
+    info,
+    infoOverPicture: overPicture,
+    closeInfo,
     fullscreen,
   });
   const toggleInfo = () => {
     if (!artworkStage) {
-      if (!info.info) hide();
-      info.show(!info.info);
+      if (!info) hide();
+      show(!info);
       return;
     }
-    const open = queueOpen || !info.info;
-    if (queueOpen) closeQueue();
-    info.show(open);
+    if (queueOpen) sides.setQueueOpen(false);
+    show(queueOpen || !info);
   };
   const pressInfo = useEffectEvent(toggleInfo);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The remote's Info key arrives as an event on the window.
@@ -211,7 +284,7 @@ export function PlayerPage({
   usePageLight(
     artworkStage ? coverAt(artwork.thumbnail, artwork.images, 16) : undefined
   );
-  const pictureUnmapped =
+  const isOutOfStep =
     useHere(player?.playbackId).unaligned ||
     player?.timeline?.mapping === "unavailable";
   const [identifyControls, setIdentifyControls] =
@@ -219,16 +292,6 @@ export function PlayerPage({
   const { guide } = usePlayerCopy();
   const songs = useHeardHere(artworkStage && canIdentify);
   if (!current && !queueOpen && !playerTarget) return null;
-
-  const identifyKey = JSON.stringify([
-    credentials.origin,
-    credentials.token,
-    state?.playback,
-    player?.playbackId,
-    current?.id,
-    current?.source,
-  ]);
-  const heardFrom = canIdentify ? player?.playbackId : undefined;
 
   const openPanel = (open: boolean) => {
     setIsPanelOpen(open);
@@ -246,7 +309,7 @@ export function PlayerPage({
       data-page="Now"
       data-osd={osd || undefined}
       data-artwork-stage={artworkStage || undefined}
-      data-info={info.info || undefined}
+      data-info={info || undefined}
       data-queue-open={(queueOpen && !current) || undefined}
       data-player-idle={!current || undefined}
       aria-label="Player"
@@ -267,22 +330,14 @@ export function PlayerPage({
         hide={hide}
         wake={wake}
         panel={panel}
-        closeInfo={info.overPicture ? () => info.show(false) : undefined}
+        closeInfo={overPicture ? closeInfo : undefined}
         fullscreen={fullscreen}
       />
       {osd && <PlayerStatus />}
-      {heardFrom && (
-        <div className="absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg bg-black/70 px-3 empty:hidden">
-          <IdentifySong
-            key={identifyKey}
-            credentials={credentials}
-            playbackId={heardFrom}
-            connected={connected}
-            controls={identifyControls}
-          />
-        </div>
+      {canIdentify && (
+        <Identifying playing={playing} controls={identifyControls} />
       )}
-      {pictureUnmapped && (
+      {isOutOfStep && (
         <output className="text-muted-foreground absolute top-20 left-(--gutter) z-20 block max-w-prose text-sm">
           This browser can&apos;t keep the picture in step with the sound. Try
           another browser or device.
@@ -291,7 +346,7 @@ export function PlayerPage({
       <PlayerTop
         shown={shown}
         peek={peek}
-        infoShown={info.info && !queueOpen}
+        infoShown={info && !queueOpen}
         onInfo={toggleInfo}
         identifyControls={setIdentifyControls}
         options={
@@ -316,8 +371,8 @@ export function PlayerPage({
         <div className="player-main">
           {current && artworkStage && (
             <PlayerSummary
-              info={info.info}
-              infoRegion={info.region}
+              info={info}
+              infoRegion={region}
               songs={songs}
               guide={guide}
             />
@@ -327,42 +382,31 @@ export function PlayerPage({
           <aside data-player-queue className="player-queue">
             <QueuePanel
               state={state}
-              credentials={credentials}
+              credentials={playing.credentials}
               connected={connected}
-              available={available}
+              available={playing.available}
               run={run}
             />
           </aside>
         )}
       </div>
-      {osd && state && !queueOpen && !panel && !info.info && (
+      {osd && state && !queueOpen && !panel && !info && (
         <NextUp state={state} run={run} />
       )}
-      {info.overPicture && (
-        <PlayerInfo region={info.region} onClose={() => info.show(false)} />
-      )}
+      {overPicture && <PlayerInfo region={region} onClose={closeInfo} />}
       {current && (
         <PlayerBand
           surface={surface}
           shown={shown}
           peek={peek}
           queueOpen={queueOpen}
-          setQueueOpen={(open) => {
-            if (open) openedFromPicture.current = false;
-            setQueueOpen(open);
-          }}
-          queueFocus={() =>
-            focusAfter((openedFromPicture.current && surface()) || true)
-          }
-          chaptersFocus={() => focusAfter(true)}
+          setQueueOpen={sides.setQueueOpen}
+          queueFocus={sides.queueFocus}
+          chaptersFocus={sides.chaptersFocus}
           panel={panel}
           setPanel={openPanel}
           chaptersOpen={chaptersOpen}
-          setChaptersOpen={(open) => {
-            isReplaced.current = open && queueOpen;
-            if (open) setQueueOpen(false);
-            setChaptersFor((open && player?.playbackId) || null);
-          }}
+          setChaptersOpen={sides.setChaptersOpen}
           fullscreen={fullscreen}
         />
       )}
