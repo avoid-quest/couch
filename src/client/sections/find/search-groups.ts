@@ -149,6 +149,30 @@ function mergeHeld(held: SearchHit, hit: SearchHit): SearchHit {
   return merged;
 }
 
+const isInScope = (hit: SearchHit, { source }: SearchScope) =>
+  [everySource, houseSource, hit.source].includes(source);
+
+function withoutHeld(house: SearchHit[], found: SearchHit[][]) {
+  const own = new Map(house.map((hit) => [identityOf(hit), hit]));
+  const online = found.map((hits) =>
+    hits.filter((hit) => {
+      const identity = identityOf(hit);
+      const held = own.get(identity);
+      if (held) own.set(identity, mergeHeld(held, hit));
+      return !held;
+    })
+  );
+  return { own: [...own.values()], online };
+}
+
+type Ranked = { hit: SearchHit; nth: number; strength: number; place: number };
+const byRank = (a: Ranked, b: Ranked) =>
+  Number(!!b.hit.held) - Number(!!a.hit.held) ||
+  (a.place === b.place ? 0 : a.place - b.place) ||
+  b.strength - a.strength ||
+  a.nth - b.nth ||
+  placeOf(a.hit) - placeOf(b.hit);
+
 export function groupHits(
   summaries: Record<string, SearchResultSummary>,
   {
@@ -163,113 +187,50 @@ export function groupHits(
   const { match, credited } = searchRelevance(query, typing);
   const places = new Map(shown.map((id, index) => [id, index]));
   const scores = new Map<SearchHit, number>();
-  const onlineSources: SearchHit[][] = [];
-  let hasOnline = false;
-  for (const source of sourceOrder) {
-    if (scope.source !== everySource && scope.source !== source) continue;
-    const hits = summaries[source]?.hits;
-    if (hits?.length) {
-      hasOnline = true;
-      onlineSources.push(hits);
-    }
-  }
-  const ownHits: SearchHit[] = [];
-  const online: SearchHit[][] = [];
-  const own = new Map<string, SearchHit>();
-  if (hasOnline) {
-    for (const hit of house) {
-      if (
-        scope.source !== everySource &&
-        scope.source !== houseSource &&
-        scope.source !== hit.source
-      )
-        continue;
-      if (hit.identified && credited(hit)) continue;
-      own.set(identityOf(hit), hit);
-    }
-    for (const hits of onlineSources) {
-      const kept: SearchHit[] = [];
-      for (const hit of hits) {
-        const identity = identityOf(hit);
-        const held = own.get(identity);
-        if (!held) {
-          kept.push(hit);
-          continue;
-        }
-        own.set(identity, mergeHeld(held, hit));
-      }
-      if (kept.length) online.push(kept);
-    }
-    for (const hit of own.values()) {
-      if (!isOfKind(hit, scope.kind)) continue;
-      const raw = match(hit);
-      if (raw === 0 && !places.has(hit.id)) continue;
-      scores.set(hit, raw);
-      ownHits.push(hit);
-    }
-  } else {
-    for (const hit of house) {
-      if (
-        scope.source !== everySource &&
-        scope.source !== houseSource &&
-        scope.source !== hit.source
-      )
-        continue;
-      if (hit.identified && credited(hit)) continue;
-      if (!isOfKind(hit, scope.kind)) continue;
-      const raw = match(hit);
-      if (raw === 0 && !places.has(hit.id)) continue;
-      scores.set(hit, raw);
-      own.set(identityOf(hit), hit);
-    }
-    for (const hit of own.values()) ownHits.push(hit);
-  }
-  const ranked = [ownHits, ...online].flatMap((hits) => {
-    const counts = new Map<string, number>();
-    const list: {
-      hit: SearchHit;
-      nth: number;
-      strength: number;
-      place: number;
-    }[] = [];
-    for (const hit of hits) {
-      if (!hit.held && !isOfKind(hit, scope.kind)) continue;
-      const raw = scores.get(hit) ?? match(hit);
-      scores.set(hit, raw);
-      const strength = isPlaylist(hit) ? Math.min(1, raw) : raw;
-      const equals = `${groupOf(hit)} ${strength}`,
-        nth = counts.get(equals) ?? 0;
-      counts.set(equals, nth + 1);
-      list.push({ hit, nth, strength, place: places.get(hit.id) ?? Infinity });
-    }
-    return list;
-  });
-  ranked.sort(
-    (a, b) =>
-      Number(!!b.hit.held) - Number(!!a.hit.held) ||
-      (a.place === b.place ? 0 : a.place - b.place) ||
-      b.strength - a.strength ||
-      a.nth - b.nth ||
-      placeOf(a.hit) - placeOf(b.hit)
+  const scoreOf = (hit: SearchHit) => {
+    const score = scores.get(hit) ?? match(hit);
+    scores.set(hit, score);
+    return score;
+  };
+  const { own, online } = withoutHeld(
+    house.filter(
+      (hit) => isInScope(hit, scope) && !(hit.identified && credited(hit))
+    ),
+    sourceOrder
+      .filter((source) => [everySource, source].includes(scope.source))
+      .map((source) => summaries[source]?.hits ?? [])
   );
-  const found = foldCopies(ranked.map(({ hit }) => hit));
+  const ownShown = own.filter((hit) => scoreOf(hit) > 0 || places.has(hit.id));
+  const ranked = [ownShown, ...online].flatMap((hits) => {
+    const counts = new Map<string, number>();
+    return hits
+      .filter((hit) => isOfKind(hit, scope.kind))
+      .map((hit): Ranked => {
+        const score = scoreOf(hit);
+        const strength = isPlaylist(hit) ? Math.min(1, score) : score;
+        const equals = `${groupOf(hit)} ${strength}`;
+        const nth = counts.get(equals) ?? 0;
+        counts.set(equals, nth + 1);
+        return { hit, nth, strength, place: places.get(hit.id) ?? Infinity };
+      });
+  });
+  const found = foldCopies(ranked.toSorted(byRank).map(({ hit }) => hit));
   const isTyped = ranked.some(({ strength }) => strength >= 1);
   const enough = (hit: SearchHit) => {
     if (!isTyped) return 0.1;
     return isOffline(hit) ? 1 : named / 10;
   };
   const isClose = (hit: SearchHit) =>
-    places.has(hit.id) || (scores.get(hit) ?? match(hit)) >= enough(hit);
+    places.has(hit.id) || scoreOf(hit) >= enough(hit);
   const isAnswer = answering(found, isClose, answered);
-  const answers = found.filter((hit) =>
-    hit.held ? isClose(hit) : isAnswer(hit)
-  );
   const standsUnder = (hit: SearchHit) =>
     hit.held && !scope.kind ? "house" : groupOf(hit);
-  const under = new Map<GroupId, SearchHit[]>(groupIds.map((id) => [id, []]));
-  for (const hit of answers) under.get(standsUnder(hit))?.push(hit);
+  const answers = Map.groupBy(
+    found.filter((hit) => (hit.held ? isClose(hit) : isAnswer(hit))),
+    standsUnder
+  );
   return {
-    groups: Array.from(under, ([id, hits]) => ({ id, hits })),
+    groups: groupIds.map((id) => ({ id, hits: answers.get(id) ?? [] })),
     loose: found.filter((hit) => !hit.held && !isAnswer(hit)),
   };
 }
