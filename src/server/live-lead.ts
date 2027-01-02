@@ -1,3 +1,5 @@
+import { constVoid } from "effect/Function";
+
 import {
   apartSeconds,
   calmMs,
@@ -9,6 +11,7 @@ import {
   steadyMs,
   windowSeconds,
 } from "../shared/live-need";
+import { present } from "../shared/present";
 
 type Wire = "opus" | "pcm";
 const logEveryMs = 10_000;
@@ -20,7 +23,7 @@ const fallMs = 2;
 export const ownPlaceMs = 200;
 
 export function createLiveLead(
-  log: (line: string) => void = () => {},
+  log: (line: string) => void = constVoid,
   nowMs = () => performance.now()
 ) {
   type Input = {
@@ -62,16 +65,24 @@ export function createLiveLead(
             input.held = undefined;
           } else if (input.readings.length >= leastReadings) {
             const { readings } = input,
-              nineInTen = readings.toSorted((a, b) => a - b)[
-                Math.ceil(0.9 * readings.length) - 1
-              ]!,
+              nineInTen = present(
+                readings.toSorted((a, b) => a - b)[
+                  Math.ceil(0.9 * readings.length) - 1
+                ],
+                "The reading that nine in ten stay under"
+              ),
               needMs = Math.max(
                 nineInTen,
                 recurringMs(readings, inputApart) - calmMs
               );
             input.ms = followNeed(
               before,
-              Math.round(Math.min(needMs, median(readings)! + mostMs))
+              Math.round(
+                Math.min(
+                  needMs,
+                  present(median(readings), "The usual reading") + mostMs
+                )
+              )
             );
           }
           if (input.ms !== before)
