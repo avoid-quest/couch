@@ -15,6 +15,7 @@ export const wasAnswered = (reason: unknown) =>
     reason instanceof DOMException
   );
 
+// oxlint-disable-next-line complexity -- A plain list: the words for each thing that somebody asked for.
 export function whatFailed(action: Action): string {
   switch (action.type) {
     case "play":
@@ -94,6 +95,7 @@ export function sameItem(action: Action, state: Seen): Action {
   }
 }
 
+// oxlint-disable-next-line complexity -- A plain list: what may be asked for twice when no answer came.
 export function canRepeat(action: Action, reason: unknown, state: Seen) {
   if (!isStillNamed(action, state)) return false;
   if (wasAnswered(reason)) return true;
