@@ -69,7 +69,8 @@ export function UpdateCue() {
   return (
     <ButtonLink
       variant="ghost"
-      className="touch:size-11 touch:p-0 tv:w-auto tv:px-3.5"
+      // oxlint-disable-next-line shadcn/no-restyle -- On a TV it says its words, too, with a little less room at both ends than other buttons.
+      className="touch:size-11 tv:w-auto tv:px-3.5"
       aria-label={label}
       title={label}
       data-update-cue

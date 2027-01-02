@@ -90,15 +90,6 @@
     "src/client/session/session.ts",
     "src/client/session/update-center.tsx"
   ],
-  "shadcn/no-arbitrary-values": [
-    "src/client/sections/updates/ReleaseNotes.tsx",
-    "src/client/sections/updates/UpdateReview.tsx"
-  ],
-  "shadcn/no-restyle": [
-    "src/client/sections/updates/ReleaseNotes.tsx",
-    "src/client/sections/updates/UpdateCue.tsx",
-    "src/client/sections/updates/UpdateReview.tsx"
-  ],
   "shadcn/no-unknown-classes": [
     "src/client/components/MediaRow.tsx",
     "src/client/sections/now/QueuePanel.tsx"

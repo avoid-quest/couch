@@ -257,7 +257,7 @@ function Actions({
     const observer = new ResizeObserver(() =>
       element.parentElement?.style.setProperty(
         "--update-actions",
-        `${element.offsetHeight}px`
+        `calc(${element.offsetHeight}px + 0.5rem)`
       )
     );
     observer.observe(element);
@@ -268,7 +268,7 @@ function Actions({
     <div
       ref={actions}
       data-nav-footer
-      className="bg-background sticky bottom-[var(--bottom-bar,0px)] z-10 -mt-3 space-y-3 py-3 in-[.electron]:bottom-0"
+      className="bg-background sticky bottom-(--bottom-bar,0px) z-10 -mt-3 space-y-3 py-3 in-[.electron]:bottom-0"
     >
       <Problem error={error} />
       {confirmation ? (
@@ -305,7 +305,7 @@ function Actions({
           <>
             {(ready.length > 0 || (busy && !!batch?.items.length)) && (
               <Button
-                className="min-h-control h-auto max-w-full py-1.5 text-left whitespace-normal"
+                className="min-h-control h-auto max-w-full text-left whitespace-normal"
                 disabled={disabled || checking || !chosen.length}
                 onClick={() => void update(chosen)}
               >
@@ -315,7 +315,7 @@ function Actions({
                     Updating…
                   </>
                 ) : (
-                  updateText(ready, chosen)
+                  <span className="my-1.5">{updateText(ready, chosen)}</span>
                 )}
               </Button>
             )}
@@ -359,7 +359,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
   };
   return (
     <div className="space-y-6" data-update-review>
-      <div className="@container **:scroll-mb-[calc(var(--update-actions)+.5rem)]">
+      <div className="@container **:scroll-mb-(--update-actions)">
         {targets.map((target) => (
           <TargetRow
             key={target.id}
@@ -391,7 +391,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
         <Collapsible
           open={notes}
           onOpenChange={setNotes}
-          className="**:scroll-mb-[calc(var(--update-actions)+.5rem)]"
+          className="**:scroll-mb-(--update-actions)"
         >
           <CollapsibleTrigger
             render={<Button variant="ghost" className="-ml-3" />}
@@ -402,8 +402,10 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               className={cn(notes && "rotate-180")}
             />
           </CollapsibleTrigger>
-          <CollapsibleContent className="pt-3">
-            {notes && <ReleaseNotes targets={ready} />}
+          <CollapsibleContent>
+            <div className="pt-3">
+              {notes && <ReleaseNotes targets={ready} />}
+            </div>
           </CollapsibleContent>
         </Collapsible>
       )}
