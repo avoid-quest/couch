@@ -1,6 +1,6 @@
 import { Button, SheetClose, lazyPart, useIsDesktop } from "@avoid.quest/ui";
 import { SlidersVertical, X } from "lucide-react";
-import { useContext, useRef, useState } from "react";
+import { useContext, useRef, useState, type RefObject } from "react";
 
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { LoadBoundary } from "@/components/LoadBoundary";
@@ -84,47 +84,24 @@ function Playing({
   );
 }
 
-function Panel({
+function DevicesTrigger({
+  button,
   state,
-  connected,
-  run,
-  className,
+  id,
+  place,
   label,
-  isRemote = false,
-  elsewhere = false,
-  named = false,
-}: Props) {
-  const button = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const tv = isTvPresentation();
-  const isDesktop = useIsDesktop(),
-    isWide = useWideDesktop();
-  const gate = useContext(SessionGateContext);
-  const [opened, setOpened] = useState(false);
-  const requested = chooserFor(
-    chooserRequest(state),
-    state.playback ?? null,
-    gate?.requestedChooser
-  );
-  const open = opened || reopens(gate?.dismissedChooser ?? null, requested);
-  const [view, setView] = useState<View>("devices");
-  const chooses = choosesPlace(state, tv);
-  const [openedToChoose, setOpenedToChoose] = useState(false);
-  const change = (next: boolean) => {
-    setOpened(next);
-    if (next) {
-      setOpenedToChoose(chooses);
-      return;
-    }
-    if (requested) gate?.dismissChooser(requested);
-    setView("devices");
-  };
-  const { id, name: place } = shownPlace(state);
-  const isPlaying = state.queue.some(
-    (entry) => entry.id === state.currentEntryId
-  );
-  const isSign = !label && (isPlaying || named);
-  const trigger = (
+  isSign,
+  className,
+}: {
+  button: RefObject<HTMLButtonElement | null>;
+  state: ClientSessionState;
+  id?: string;
+  place: string;
+  label?: string;
+  isSign: boolean;
+  className?: string;
+}) {
+  return (
     <Button
       ref={button}
       variant={label ? "secondary" : "ghost"}
@@ -150,6 +127,70 @@ function Panel({
       {!isSign && <span className="truncate">{label ?? place}</span>}
     </Button>
   );
+}
+
+function PaneHead({
+  isPlaying,
+  state,
+  connected,
+  run,
+  place,
+  isRemote,
+}: {
+  isPlaying: boolean;
+  state: ClientSessionState;
+  connected: boolean;
+  run: Props["run"];
+  place: string;
+  isRemote: boolean;
+}) {
+  if (!isPlaying) return null;
+  return (
+    <>
+      <NoticePlace />
+      <Playing
+        state={state}
+        connected={connected}
+        run={run}
+        place={place}
+        asksHere={!isRemote}
+      />
+    </>
+  );
+}
+
+const focusPanelControl = (
+  container: HTMLDivElement | null,
+  tv: boolean
+): HTMLElement | true => {
+  const slider = container?.querySelector<HTMLElement>(sliders);
+  if (tv && slider?.closest("[data-volume]")) adjust(slider);
+  return (
+    slider ?? container?.querySelector<HTMLElement>("[data-chosen]") ?? true
+  );
+};
+
+function useDevicesPanelState(state: ClientSessionState, tv: boolean) {
+  const gate = useContext(SessionGateContext);
+  const [opened, setOpened] = useState(false);
+  const requested = chooserFor(
+    chooserRequest(state),
+    state.playback ?? null,
+    gate?.requestedChooser
+  );
+  const open = opened || reopens(gate?.dismissedChooser ?? null, requested);
+  const [view, setView] = useState<View>("devices");
+  const chooses = choosesPlace(state, tv);
+  const [openedToChoose, setOpenedToChoose] = useState(false);
+  const change = (next: boolean) => {
+    setOpened(next);
+    if (next) {
+      setOpenedToChoose(chooses);
+      return;
+    }
+    if (requested) gate?.dismissChooser(requested);
+    setView("devices");
+  };
   const onOpenChange = (
     next: boolean,
     details: { reason: string; cancel: () => void }
@@ -159,64 +200,95 @@ function Panel({
       setView(parentOf(view));
     } else change(next);
   };
-  const initialFocus = () => {
-    const slider = panel.current?.querySelector<HTMLElement>(sliders);
-    if (tv && slider?.closest("[data-volume]")) adjust(slider);
-    return (
-      slider ??
-      panel.current?.querySelector<HTMLElement>("[data-chosen]") ??
-      true
-    );
+  return {
+    open,
+    view,
+    setView,
+    choosingPlace: openedToChoose && chooses,
+    change,
+    onOpenChange,
   };
-  const mixer = (volume: boolean) => (
-    <LoadBoundary title="Devices didn't load">
-      <Mixer
-        state={state}
-        connected={connected}
-        run={run}
-        view={view}
-        onView={setView}
-        volume={volume}
-        choosesPlace={openedToChoose && chooses}
-        onClose={() => change(false)}
-      />
-    </LoadBoundary>
+}
+
+function Panel({
+  state,
+  connected,
+  run,
+  className,
+  label,
+  isRemote = false,
+  elsewhere = false,
+  named = false,
+}: Props) {
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const tv = isTvPresentation();
+  const isDesktop = useIsDesktop(),
+    isWide = useWideDesktop();
+  const { open, view, setView, choosingPlace, change, onOpenChange } =
+    useDevicesPanelState(state, tv);
+  const { id, name: place } = shownPlace(state);
+  const isPlaying = state.queue.some(
+    (entry) => entry.id === state.currentEntryId
   );
-  const others = view === "devices" && !isRemote && (
-    <div className="mt-2 border-t pt-2 empty:hidden">
-      <PlayingNow titled={false} />
-    </div>
-  );
+  const isSign = !label && (isPlaying || named);
   const isOver = tv || isDesktop;
+  const showVolume = !isOver || tv || !isWide;
+  const showOthers = view === "devices" && !isRemote && (!isOver || elsewhere);
   return (
     <Pane
       ref={panel}
-      trigger={trigger}
+      trigger={
+        <DevicesTrigger
+          button={button}
+          state={state}
+          id={id}
+          place={place}
+          label={label}
+          isSign={isSign}
+          className={className}
+        />
+      }
       anchor={button}
       open={open}
       onOpenChange={onOpenChange}
       title="Devices"
-      initialFocus={initialFocus}
+      initialFocus={() => focusPanelControl(panel.current, tv)}
       head={
         isPlaying ? (
-          <>
-            <NoticePlace />
-            <Playing
-              state={state}
-              connected={connected}
-              run={run}
-              place={place}
-              asksHere={!isRemote}
-            />
-          </>
+          <PaneHead
+            isPlaying={isPlaying}
+            state={state}
+            connected={connected}
+            run={run}
+            place={place}
+            isRemote={isRemote}
+          />
         ) : (
           "own"
         )
       }
     >
       {!isOver && !isPlaying && <NoticePlace />}
-      {open && mixer(!isOver || tv || !isWide)}
-      {(!isOver || elsewhere) && others}
+      {open && (
+        <LoadBoundary title="Devices didn't load">
+          <Mixer
+            state={state}
+            connected={connected}
+            run={run}
+            view={view}
+            onView={setView}
+            volume={showVolume}
+            choosesPlace={choosingPlace}
+            onClose={() => change(false)}
+          />
+        </LoadBoundary>
+      )}
+      {showOthers && (
+        <div className="mt-2 border-t pt-2 empty:hidden">
+          <PlayingNow titled={false} />
+        </div>
+      )}
     </Pane>
   );
 }

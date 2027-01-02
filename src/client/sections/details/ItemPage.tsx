@@ -331,6 +331,49 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
   );
 }
 
+function RadioProgrammeContext({
+  item,
+  programme,
+}: {
+  item: RadioStation;
+  programme: NonNullable<ReturnType<typeof radioNow>>;
+}) {
+  const names = radioShowNames(programme);
+  const details = metaLine(
+    programme.album,
+    !!programme.bitrate && `${programme.bitrate} kbps`
+  );
+  return (
+    <span className="gap-caption grid">
+      {(names.length > 0 || details) && (
+        <span>
+          <SearchNames names={names} />
+          {names.length > 0 && details && ", "}
+          {details}
+        </span>
+      )}
+      <span>{metaLine(item.name, ...(item.tags ?? []))}</span>
+    </span>
+  );
+}
+
+const radioPresentation = (
+  item: RadioStation,
+  programme: ReturnType<typeof radioNow>,
+  archive: ReturnType<typeof useShowArchive>
+) => ({
+  title: programme?.title || item.name,
+  titleHref: archive?.href,
+  thumbnail: programme?.artworkUrl ?? item.logoUrl,
+  images: programme?.images,
+  logo: !programme?.artworkUrl,
+  meta: programme
+    ? undefined
+    : metaLine(...(item.tags ?? []), item.groupTitle || item.countryCode),
+  description: programme?.description ?? archive?.description,
+  more: browserActions(programme?.programmeUrl ?? item.homepage),
+});
+
 function RadioDetails({ item }: { item: RadioStation }) {
   const shell = useShell();
   const { connected } = useSessionGate();
@@ -346,56 +389,30 @@ function RadioDetails({ item }: { item: RadioStation }) {
   const guide = programmes.data?.[item.id];
   const programme = connected ? radioNow(guide, item.id, now) : null;
   const next = connected ? radioNext(guide, now) : undefined;
-  const names = radioShowNames(programme);
   const archive = useShowArchive(programme);
-  const details =
-    programme &&
-    metaLine(
-      programme.album,
-      !!programme.bitrate && `${programme.bitrate} kbps`
-    );
+  const blocked = !connected || action.isPending;
+  const playBlocked = blocked || !shell.available;
+  const view = radioPresentation(item, programme, archive);
   return (
     <>
       <DetailLayout
         radio
-        title={programme?.title || item.name}
-        titleHref={archive?.href}
-        thumbnail={programme?.artworkUrl ?? item.logoUrl}
-        images={programme?.images}
+        {...view}
         shape="square"
-        logo={!programme?.artworkUrl}
-        meta={
-          programme
-            ? undefined
-            : metaLine(
-                ...(item.tags ?? []),
-                item.groupTitle || item.countryCode
-              )
-        }
         context={
           programme && (
-            <span className="gap-caption grid">
-              {(names.length > 0 || details) && (
-                <span>
-                  <SearchNames names={names} />
-                  {names.length > 0 && details && ", "}
-                  {details}
-                </span>
-              )}
-              <span>{metaLine(item.name, ...(item.tags ?? []))}</span>
-            </span>
+            <RadioProgrammeContext item={item} programme={programme} />
           )
         }
         progress={<RadioProgress show={programme} />}
-        description={programme?.description ?? archive?.description}
         play={{
           label: "Play",
           aria: item.name,
-          disabled: !connected || !shell.available || action.isPending,
+          disabled: playBlocked,
           run: () => action.mutate(() => shell.enqueueRadio(item, true)),
         }}
         next={{
-          disabled: !connected || action.isPending,
+          disabled: blocked,
           run: () =>
             action.mutate(() =>
               shell.enqueueRadio(item, false, { placement: "next" })
@@ -403,19 +420,18 @@ function RadioDetails({ item }: { item: RadioStation }) {
         }}
         queue={{
           label: "Queue",
-          disabled: !connected || action.isPending,
+          disabled: blocked,
           run: () => action.mutate(() => shell.enqueueRadio(item, false)),
         }}
         save={save({ kind: "station", item })}
         playOn={{
-          disabled: !connected || !shell.available || action.isPending,
+          disabled: playBlocked,
           soundOnly: true,
           run: (on) =>
             action.mutate(() =>
               play((where) => shell.enqueueRadio(item, true, { on: where }), on)
             ),
         }}
-        more={browserActions(programme?.programmeUrl ?? item.homepage)}
       >
         <RadioNext show={next} className="mt-2" />
       </DetailLayout>
@@ -430,6 +446,42 @@ function RadioDetails({ item }: { item: RadioStation }) {
   );
 }
 
+function readCachedItem(
+  client: ReturnType<typeof useQueryClient>,
+  credentials: ApiCredentials,
+  kind: Exclude<ItemKind, "queue">,
+  id: string
+): { data?: ItemDetails; updatedAt: number } {
+  if (kind === "saved") {
+    const key = forLaterQuery(credentials).queryKey;
+    const item = client
+      .getQueryData(key)
+      ?.items.find((other) => other.id === id);
+    return {
+      data: item && { kind, item },
+      updatedAt: client.getQueryState(key)?.dataUpdatedAt ?? 0,
+    };
+  }
+  if (kind === "history") {
+    const key = historyQuery(credentials).queryKey;
+    const item = client
+      .getQueryData(key)
+      ?.items.find((other) => other.mediaId === id);
+    return {
+      data: item && { kind, item },
+      updatedAt: client.getQueryState(key)?.dataUpdatedAt ?? 0,
+    };
+  }
+  const item =
+    client
+      .getQueryData(radioFavoritesListQuery(credentials).queryKey)
+      ?.favorites.find((other) => other.id === id) ??
+    client
+      .getQueryData(radioSearchQuery(credentials, "avoid radio", "").queryKey)
+      ?.stations.find((other) => other.id === id);
+  return { data: item && { kind, item }, updatedAt: 0 };
+}
+
 function LoadedItem({
   kind,
   id,
@@ -440,39 +492,10 @@ function LoadedItem({
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const client = useQueryClient();
-  const saved = forLaterQuery(credentials).queryKey;
-  const history = historyQuery(credentials).queryKey;
-  const cachedAt =
-    kind === "saved"
-      ? client.getQueryState(saved)?.dataUpdatedAt
-      : kind === "history"
-        ? client.getQueryState(history)?.dataUpdatedAt
-        : undefined;
-  const cached = (): ItemDetails | undefined => {
-    if (kind === "saved") {
-      const item = client
-        .getQueryData(saved)
-        ?.items.find((other) => other.id === id);
-      return item && { kind, item };
-    }
-    if (kind === "history") {
-      const item = client
-        .getQueryData(history)
-        ?.items.find((other) => other.mediaId === id);
-      return item && { kind, item };
-    }
-    const item =
-      client
-        .getQueryData(radioFavoritesListQuery(credentials).queryKey)
-        ?.favorites.find((other) => other.id === id) ??
-      client
-        .getQueryData(radioSearchQuery(credentials, "avoid radio", "").queryKey)
-        ?.stations.find((other) => other.id === id);
-    return item && { kind, item };
-  };
+  const cached = readCachedItem(client, credentials, kind, id);
   const query = useQuery({
-    initialData: cached(),
-    initialDataUpdatedAt: cachedAt ?? 0,
+    initialData: cached.data,
+    initialDataUpdatedAt: cached.updatedAt,
     queryKey: [
       kind === "saved" ? "for-later" : kind === "history" ? "progress" : kind,
       "details",

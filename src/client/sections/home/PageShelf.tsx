@@ -19,6 +19,24 @@ import { useLastHeight } from "./RowPlace";
 
 const refreshEvery = 15 * 60_000;
 
+const shelfHits = (
+  summary: ReturnType<typeof useSourceList>["summary"],
+  provider: ProviderId,
+  url: string,
+  available: boolean
+) => {
+  const all = summary.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
+  const newestFirst =
+    summary.page && newestLast(provider, summary.page) ? all.toReversed() : all;
+  return newestFirst
+    .slice(0, shelfLength)
+    .map(pressPlays)
+    .map((hit) => ({
+      ...hit,
+      primary: { ...hit.primary, disabled: hit.primary.disabled && !available },
+    }));
+};
+
 export function PageShelf({
   provider,
   url,
@@ -61,16 +79,7 @@ export function PageShelf({
     if (root.current) observer.observe(root.current);
     return () => observer.disconnect();
   }, [root]);
-  const all = summary.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
-  const newestFirst =
-    summary.page && newestLast(provider, summary.page) ? all.toReversed() : all;
-  const hits = newestFirst
-    .slice(0, shelfLength)
-    .map(pressPlays)
-    .map((hit) => ({
-      ...hit,
-      primary: { ...hit.primary, disabled: hit.primary.disabled && !available },
-    }));
+  const hits = shelfHits(summary, provider, url, available);
   const shape = majorityShape(
     hits.map(shapeOf),
     artShape(providerNames[provider], "episode")
