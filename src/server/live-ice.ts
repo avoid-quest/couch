@@ -5,9 +5,9 @@ import { ControllerError } from "./devices";
 
 export function parseLiveRelay(value: unknown): LiveRelay | null {
   if (value === null) return null;
-  if (!Predicate.isObjectOrArray(value))
+  if (!Predicate.isObject(value))
     throw new ControllerError("Enter a TURN address, username and password.");
-  const { urls, username, credential } = value as Partial<LiveRelay>;
+  const { urls, username, credential } = value;
   if (
     typeof urls !== "string" ||
     urls.length > 2048 ||

@@ -57,7 +57,6 @@
     "src/client/session/renderer.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/live-stun.ts",
     "src/server/scheduled-audio.ts"
   ],
   "no-empty-function": [
@@ -70,11 +69,8 @@
     "src/server/airplay.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/live-forward.ts",
-    "src/server/live-lead.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
-    "src/server/live-stun.ts",
     "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
@@ -117,7 +113,6 @@
     "src/client/session/live-opus.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
-    "src/server/live-stun.ts",
     "src/server/sendspin.ts",
     "src/server/ts-repack.ts"
   ],
@@ -291,7 +286,6 @@
     "src/server/audio-worker.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/live-ice.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
@@ -328,9 +322,7 @@
     "src/server/audio-worker.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/live-forward.ts",
     "src/server/live-input.ts",
-    "src/server/live-lead.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
     "src/server/pass-through.ts",
@@ -341,8 +333,7 @@
     "src/server/sound-pulse.ts",
     "src/server/sound-routing.ts",
     "src/server/source-preparation.ts",
-    "src/server/ts-repack.ts",
-    "src/shared/live-need.ts"
+    "src/server/ts-repack.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
     "src/server/hub.ts"
@@ -365,7 +356,6 @@
     "src/server/audio-worker.ts",
     "src/server/capture-ingest.ts",
     "src/server/hub.ts",
-    "src/server/live-forward.ts",
     "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts",
     "src/shared/audio-settings.ts"
@@ -430,8 +420,7 @@
   ],
   "unicorn/no-array-sort": [
     "src/server/helpers.ts",
-    "src/server/source-preparation.ts",
-    "src/shared/live-need.ts"
+    "src/server/source-preparation.ts"
   ],
   "unicorn/no-await-expression-member": [
     "src/server/helpers.ts",
@@ -440,9 +429,6 @@
     "src/server/sound-routing.ts",
     "src/server/source-preparation.ts",
     "src/server/ts-repack.ts"
-  ],
-  "unicorn/no-object-as-default-parameter": [
-    "src/shared/tone.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
     "src/client/session/parts.ts"

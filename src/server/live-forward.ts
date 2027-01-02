@@ -3,7 +3,10 @@ import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
+import { constVoid } from "effect/Function";
+
 import type { LiveSignalMessage } from "../shared/live-input";
+import { present } from "../shared/present";
 
 type Signal = LiveSignalMessage["signal"];
 type Ice = { urls: string[]; username?: string; credential?: string };
@@ -29,12 +32,13 @@ export function createForwarder(options: {
         : {}),
     }));
   const start = (): Helper => {
-    const child = spawn(options.executable!, ["forward"], {
-      stdio: ["pipe", "pipe", "ignore"],
-      windowsHide: true,
-    });
+    const child = spawn(
+      present(options.executable, "Couch's forwarding relay"),
+      ["forward"],
+      { stdio: ["pipe", "pipe", "ignore"], windowsHide: true }
+    );
     const current: Helper = { child, peers: new Set() };
-    child.stdin.on("error", () => {});
+    child.stdin.on("error", constVoid);
     child.once("error", () => {
       unavailable = true;
     });
@@ -52,6 +56,7 @@ export function createForwarder(options: {
         error?: unknown;
       };
       try {
+        // oxlint-disable-next-line typescript/no-unsafe-assignment -- Couch's own relay is built with this Core and writes these lines
         event = JSON.parse(line);
       } catch {
         return;
@@ -71,11 +76,12 @@ export function createForwarder(options: {
     return current;
   };
   const send = (command: Record<string, unknown> & { peer: string }) => {
-    (helper ??= start()).child.stdin.write(`${JSON.stringify(command)}\n`);
+    const current = (helper ??= start());
+    current.child.stdin.write(`${JSON.stringify(command)}\n`);
+    return current;
   };
   const open = (command: Record<string, unknown> & { peer: string }) => {
-    send({ ...command, ice: ice() });
-    helper!.peers.add(command.peer);
+    send({ ...command, ice: ice() }).peers.add(command.peer);
   };
   return {
     available: () => !unavailable,

@@ -1,7 +1,12 @@
 import { createSocket } from "node:dgram";
+import { once } from "node:events";
+import { promisify } from "node:util";
 import { crc32 } from "node:zlib";
 
+import { constVoid } from "effect/Function";
+
 import type { LanNetwork } from "./lan-listener";
+import { logFailure } from "./log";
 
 export async function serveLiveStun(network: LanNetwork, port: number) {
   const socket = createSocket("udp4");
@@ -49,27 +54,23 @@ export async function serveLiveStun(network: LanNetwork, port: number) {
       (crc32(response.subarray(0, 32)) ^ 0x5354554e) >>> 0,
       36
     );
-    socket.send(response, peer.port, peer.address, () => {});
+    socket.send(response, peer.port, peer.address, constVoid);
   });
   try {
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.bind(port, network.address, resolve);
-    });
+    socket.bind(port, network.address);
+    await once(socket, "listening");
   } catch (error) {
     socket.close();
     throw error;
   }
   socket.removeAllListeners("error");
   socket.on("error", (error) =>
-    console.error("Couch: live address discovery failed.", error)
+    logFailure("Couch: live address discovery failed.", error)
   );
+  const close = promisify((done: () => void) => void socket.close(done));
   let stopping: Promise<void> | undefined;
   return {
     port: socket.address().port,
-    stop: () =>
-      (stopping ??= new Promise<void>((resolve) =>
-        socket.close(() => resolve())
-      )),
+    stop: () => (stopping ??= close()),
   };
 }
