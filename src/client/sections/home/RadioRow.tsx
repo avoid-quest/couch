@@ -38,12 +38,13 @@ export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
     return <DidntLoadShelf title={title} error={error} onRetry={retry} />;
   const leading = stations.map((station, index): Leading => {
     const now = show(station.id);
-    const line = metaLine(
+    const line =
       meta(station) ||
-        (station.sourceId === avoidRadioPlaylistId
+      metaLine(
+        station.sourceId === avoidRadioPlaylistId
           ? undefined
-          : station.groupTitle || station.countryCode)
-    );
+          : station.groupTitle || station.countryCode
+      );
     const picture = {
       thumbnail: now?.artworkUrl ?? station.logoUrl,
       images: now?.images,

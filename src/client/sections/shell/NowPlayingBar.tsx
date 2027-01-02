@@ -106,7 +106,7 @@ export function NowPlayingBar({
                 creator={current.creator}
                 collection={current.collection}
                 radio={station}
-                className="text-meta min-w-0 shrink flex-nowrap overflow-x-clip [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
+                className="text-meta min-w-0 shrink flex-nowrap overflow-x-clip [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1 [&_a]:no-underline [&_a]:hover:underline"
               />
             )}
           </span>
