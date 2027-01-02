@@ -7,11 +7,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
 
 import { serverNowUs } from "@sonn-audio/node-sendspin";
-import { WebSocketServer } from "ws";
+import WebSocket, { WebSocketServer } from "ws";
 
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
-import { textIn, present, never, portOf } from "./values.fixture";
+import { textIn, jsonIn, present, never, portOf } from "./values.fixture";
 
 const until = async (check: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
@@ -632,3 +632,36 @@ for (const [when, sampleRate, atStart, twice] of [
       ]);
     }
   );
+
+void test("a capture that doesn't name its run is refused as it starts", async (t) => {
+  const sockets = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  await once(sockets, "listening");
+  t.after(() => sockets.close());
+  sockets.on("connection", (socket) =>
+    acceptCaptureUpload(
+      socket,
+      () => true,
+      () => {}
+    )
+  );
+  const answerTo = async (generation: unknown) => {
+    const capture = new WebSocket(`ws://127.0.0.1:${portOf(sockets)}`);
+    await once(capture, "open");
+    const answered = Promise.withResolvers<string>();
+    capture.once("message", (data) => answered.resolve(textIn(data)));
+    const start = { type: "start", generation, offsetUs: 0, rttUs: 10 };
+    capture.send(JSON.stringify(start));
+    capture.send(JSON.stringify({ type: "clock", clientUs: 1 }));
+    const answer = jsonIn<{ type: string; error?: string }>(
+      await answered.promise
+    );
+    capture.terminate();
+    return [answer.type, answer.error];
+  };
+  assert.deepEqual(await answerTo("run-1"), ["clock", undefined]);
+  for (const generation of [undefined, null, 5, ["run-1"], "", "a b"])
+    assert.deepEqual(await answerTo(generation), [
+      "error",
+      "The capture clock could not be synchronized.",
+    ]);
+});
