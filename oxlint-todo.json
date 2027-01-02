@@ -81,7 +81,6 @@
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/live-input.ts",
-    "src/server/mpv.ts",
     "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
