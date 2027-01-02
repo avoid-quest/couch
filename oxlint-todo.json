@@ -32,7 +32,6 @@
     "src/client/session/session.ts",
     "src/client/session/update-center.tsx",
     "src/client/session/what-failed.ts",
-    "src/client/session/where-it-plays.ts",
     "src/client/video-quality.ts",
     "src/server/audio-worker.ts",
     "src/server/capture-ingest.ts",
