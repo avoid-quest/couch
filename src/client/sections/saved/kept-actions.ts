@@ -4,6 +4,7 @@ import { hasOnlySound } from "@/art-shape";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
+import { inOrder } from "@/in-order";
 import { browserActions } from "@/original-page";
 import { savedSourceLabel } from "@/saved-source";
 import { useHomeVerb } from "@/sections/home/home-rows";
@@ -116,12 +117,12 @@ export function useKeptActions(onOpenList: (id: string) => void) {
   const enqueue = (all: Kept[], placement?: "next") => {
     const left = placement ? all.toReversed() : [...all];
     const send = (): Promise<unknown> =>
-      queue(async () => {
-        for (let kept = left[0]; kept; kept = left[0]) {
+      queue(() =>
+        inOrder([...left], async (kept) => {
           await add(kept, placement);
           left.shift();
-        }
-      }).catch((reason: unknown) =>
+        })
+      ).catch((reason: unknown) =>
         failed("Couldn't queue", reason, {
           retry: wasAnswered(reason) ? () => void send() : undefined,
         })

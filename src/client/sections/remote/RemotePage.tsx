@@ -68,7 +68,7 @@ export function RemotePage() {
     tvs.find((tv) => tv.id === chosen)?.id ??
     tvs.find((tv) => tv.id === state?.controlling)?.id ??
     tvs.find((tv) => tv.online)?.id ??
-    [...tvs].sort((a, b) => lastSeen(b.id) - lastSeen(a.id))[0]?.id;
+    [...tvs].toSorted((a, b) => lastSeen(b.id) - lastSeen(a.id))[0]?.id;
   const target = tvs.find((tv) => tv.id === targetId);
   const allowed =
     !!target &&
@@ -324,9 +324,7 @@ function RemoteText({
         event.preventDefault();
         if (pending) return;
         setPending(true);
-        await send(token, text, !!field.submit).finally(() =>
-          setPending(false)
-        );
+        await send(token, text, field.submit).finally(() => setPending(false));
       }}
     >
       <InputGroup className="min-h-11">

@@ -15,10 +15,7 @@ import { useOptionalSessionGate } from "@/session/session-context";
 
 import type { GuideChannel } from "../../../shared/iptv";
 import { hitMeta, hitSources, names, shapeOf } from "./search-hits";
-import {
-  type SearchHit,
-  type SearchResultSummary,
-} from "./SearchOnlineResults";
+import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 
 export function HitArt({
   hit,
@@ -61,6 +58,10 @@ export const coverOf = (hit: SearchHit) => ({
 });
 
 type Entry = [source: string, summary: SearchResultSummary];
+
+export function retryAll(summaries: Entry[]) {
+  for (const [, summary] of summaries) summary.retry?.();
+}
 
 export const hitRelated = (
   hit: SearchHit,
@@ -271,7 +272,7 @@ export function SourceProblems({ summaries }: { summaries: Entry[] }) {
                   )
                   .join(" ")
           }
-          onRetry={() => failed.forEach(([, summary]) => summary.retry?.())}
+          onRetry={() => retryAll(failed)}
         />
       )}
       {notes.length > 0 && (
@@ -304,7 +305,7 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
           <Button
             variant="link"
             className="text-foreground touch:min-h-0 h-auto p-0 align-baseline"
-            onClick={() => failed.forEach(([, summary]) => summary.retry?.())}
+            onClick={() => retryAll(failed)}
           >
             Try again
           </Button>

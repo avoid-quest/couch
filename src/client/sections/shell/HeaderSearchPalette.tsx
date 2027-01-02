@@ -279,6 +279,12 @@ export default function HeaderSearchPalette({
   );
 }
 
+const queueOf = (hit?: SearchHit) =>
+  hit?.actions.find(
+    (action) =>
+      action.label.startsWith("Queue") && action.run && !action.disabled
+  );
+
 function Typed({
   text,
   link,
@@ -330,11 +336,6 @@ function Typed({
           (hit) =>
             value === `hit:${hit.id}` || value.startsWith(`menu:${hit.id}:`)
         );
-  const queueOf = (hit?: SearchHit) =>
-    hit?.actions.find(
-      (action) =>
-        action.label.startsWith("Queue") && action.run && !action.disabled
-    );
   const keys: RowKeys = {
     queue: (value) => {
       const hit = rowOf(value);

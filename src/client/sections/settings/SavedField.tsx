@@ -5,7 +5,7 @@ import {
   useEffectEvent,
   useSyncExternalStore,
   type ComponentProps,
-  type FormEvent,
+  type SubmitEvent,
 } from "react";
 
 import { Problem } from "@/components/Problem";
@@ -29,13 +29,13 @@ export function SavedField({
     onSave: (value: string) => Promise<unknown>;
   }) {
   const typed = useOnce(() =>
-    createTypedText((error) => failed("Couldn't save the name", error))
+    createTypedText((reason) => failed("Couldn't save the name", reason))
   );
   const { text, isSaved, error } = useSyncExternalStore(
     typed.subscribe,
     typed.get
   );
-  const save = (event?: FormEvent) => {
+  const save = (event?: SubmitEvent) => {
     event?.preventDefault();
     typed.save(value, onSave);
   };

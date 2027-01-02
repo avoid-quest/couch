@@ -92,7 +92,12 @@ export function HereSearch({
             }}
           />
           {value && (
-            <ClearField onClear={() => (change(""), input.current?.focus())} />
+            <ClearField
+              onClear={() => {
+                change("");
+                input.current?.focus();
+              }}
+            />
           )}
         </InputGroup>
       </form>

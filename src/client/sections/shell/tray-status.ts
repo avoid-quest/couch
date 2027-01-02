@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
+import { ignore } from "@/ignore";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { sharedWhat, viewersOf } from "@/sections/share/share";
 import { couchApp } from "@/session/native-context";
@@ -44,7 +45,7 @@ export function useTrayStatus(connection: string) {
       sharing,
       pair,
     };
-    void couchApp?.trayStatus?.(status).catch(() => {});
+    void couchApp?.trayStatus?.(status).catch(ignore);
   }, [couch, connection, remoteControlEnabled, sharing, pair]);
   const act = useEffectEvent((action: TrayAction) => {
     if (action === "stop-sharing") {

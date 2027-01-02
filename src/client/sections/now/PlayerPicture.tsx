@@ -2,6 +2,7 @@ import { PlayerPicture as Picture } from "@avoid.quest/ui/video";
 import { useCallback, useRef } from "react";
 
 import { playbackCapabilities } from "@/components/PlaybackTransport";
+import { ignore } from "@/ignore";
 import { renderInto } from "@/session/parts";
 import { playbackControls } from "@/session/playback-controls";
 
@@ -81,7 +82,7 @@ export function PlayerPicture({
         else if (shownAtTouch.current && autoHide) hide();
         else wake();
       }}
-      onPress={closeInfo ?? (panel ? () => {} : undefined)}
+      onPress={closeInfo ?? (panel ? ignore : undefined)}
       onFullscreen={
         fullscreen.supported ? () => void fullscreen.toggle() : undefined
       }

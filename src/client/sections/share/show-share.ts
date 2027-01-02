@@ -20,17 +20,18 @@ const subscribe = (listener: () => void) => {
   };
 };
 
+const save = (value: boolean) => {
+  try {
+    localStorage.setItem(storageKey, String(value));
+  } catch {
+    return;
+  }
+  for (const listener of listeners) listener();
+};
+
 export function useShowShare() {
   const { tvPresentation } = useSessionGate();
   const stored = useSyncExternalStore(subscribe, read, () => null);
   const shown = stored === null ? !tvPresentation : stored === "true";
-  const save = (value: boolean) => {
-    try {
-      localStorage.setItem(storageKey, String(value));
-    } catch {
-      return;
-    }
-    listeners.forEach((listener) => listener());
-  };
   return { shown, save };
 }

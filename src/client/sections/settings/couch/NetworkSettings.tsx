@@ -1,6 +1,6 @@
 import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { lanHttpQuery, originDomainQuery } from "@/api/settings";
@@ -100,7 +100,7 @@ export function NetworkSettings({
     if (enabled) saveHttp.mutate(true);
     else setConfirm("http");
   };
-  function submitDomain(event: FormEvent) {
+  function submitDomain(event: SubmitEvent) {
     event.preventDefault();
     if (!saveDomain.isPending) saveDomain.mutate(domain.trim());
   }

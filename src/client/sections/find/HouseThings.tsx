@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { ShelfHeading } from "@/components/Shelf";
+import { ignore } from "@/ignore";
 import { Device } from "@/sections/mixer/DeviceRow";
 import { PlaceList } from "@/sections/mixer/PlaceList";
 import { settingPlace, useOpenSetting } from "@/sections/settings/open-setting";
@@ -31,7 +32,7 @@ export function FoundDevices({ rows }: { rows: Row[] }) {
       <ShelfHeading title="Devices" />
       <div className="max-w-xl">
         {choosesPlace(state, isTvPresentation()) ? (
-          <PlaceList {...props} rows={rows} onChosen={() => {}} />
+          <PlaceList {...props} rows={rows} onChosen={ignore} />
         ) : (
           <ul aria-label="Devices" className="grid">
             {rows.map((row) => (

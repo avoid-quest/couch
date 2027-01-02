@@ -48,7 +48,7 @@ export function AddToList({
       setName("");
       const undo = async () => {
         if (isNew) return removals.takeBack({ kind: "list", id, revision });
-        const { playlist } = await client.fetchQuery({
+        const { playlist } = await client.query({
           ...playlistQuery(credentials, id),
           staleTime: 0,
         });

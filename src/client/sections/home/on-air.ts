@@ -28,6 +28,12 @@ import {
   type RadioStation,
 } from "../../../shared/radio";
 
+const uniqueStations = (stations: RadioStation[]) =>
+  stations.filter(
+    (station, index, all) =>
+      all.findIndex((other) => other.id === station.id) === index
+  );
+
 export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   const { credentials, current } = useShell();
   const { connected, state } = useSessionGate();
@@ -39,12 +45,7 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
     ...radioSearchQuery(credentials, "avoid radio", ""),
     enabled: connected && enabled,
   });
-  const once = (stations: RadioStation[]) =>
-    stations.filter(
-      (station, index, all) =>
-        all.findIndex((other) => other.id === station.id) === index
-    );
-  const stations = once([
+  const stations = uniqueStations([
     ...(favorites.data?.favorites ?? []),
     ...recent,
     ...(builtIn.data?.stations ?? []),

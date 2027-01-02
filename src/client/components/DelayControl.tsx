@@ -1,5 +1,5 @@
 import { Button, Input } from "@avoid.quest/ui";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 export function DelayControl({
   id,
@@ -15,7 +15,7 @@ export function DelayControl({
   const [draft, setDraft] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function apply(event: FormEvent) {
+  async function apply(event: SubmitEvent) {
     event.preventDefault();
     if (draft === null) return;
     setPending(true);

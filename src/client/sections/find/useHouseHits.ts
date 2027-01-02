@@ -21,6 +21,7 @@ import {
   useDetailNavigation,
 } from "@/detail-navigation";
 import { errorText } from "@/error-text";
+import { ignore } from "@/ignore";
 import { useLatest } from "@/latest";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { browserActions, queuePageUrl } from "@/original-page";
@@ -92,7 +93,7 @@ type Held = Partial<SearchHit> &
 const heldHit = (hit: Held): SearchHit => ({
   kind: hasOnlySound(hit.source) ? "Music" : "Video",
   meta: "",
-  primary: { label: "Details", run: () => {} },
+  primary: { label: "Details", run: ignore },
   ...hit,
   held: true,
 });

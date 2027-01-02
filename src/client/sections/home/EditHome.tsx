@@ -16,7 +16,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
+  type SubmitEvent,
   type ReactNode,
 } from "react";
 
@@ -255,7 +255,7 @@ function Rename({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(name);
   const next = draft.trim();
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setOpen(false);
     if (next !== name) onRename(next);

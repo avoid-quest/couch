@@ -32,9 +32,9 @@ import {
   artAspect,
   entryShape,
   majorityShape,
+  shapeRatio,
   type ArtShape,
 } from "@/art-shape";
-import { shapeRatio } from "@/art-shape";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { useRelatedMenu } from "@/components/MediaContext";
 import { Problem } from "@/components/Problem";
@@ -71,6 +71,16 @@ type Props = {
   titled?: boolean;
   onClose?: () => void;
 };
+
+function endOf(entries: readonly QueueEntry[], startsIn: number | null) {
+  let ends = startsIn;
+  for (const entry of entries) {
+    const length = knownLength(entry);
+    if (ends === null || length === null) return null;
+    ends += length;
+  }
+  return ends;
+}
 
 function board(entries: readonly QueueEntry[], startsIn: number | null) {
   let starts = startsIn;
@@ -168,12 +178,7 @@ export function QueuePanel({
     ? null
     : Math.max(0, currentLength - (playbackClock.position ?? 0)) /
       (state?.player.speed || 1);
-  const doneIn = upNext.reduce<number | null>((seconds, entry) => {
-    const length = knownLength(entry);
-    return Predicate.isNullish(seconds) || Predicate.isNullish(length)
-      ? null
-      : seconds + length;
-  }, startsIn);
+  const doneIn = endOf(upNext, startsIn);
   const autoplay = state?.autoplay;
   const autoplayList = useAutoplayList(credentials, state?.playback, autoplay);
   const autoplayUpcoming = autoplayList.entries;

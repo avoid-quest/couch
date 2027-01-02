@@ -36,9 +36,9 @@ import {
   playbackDefault,
   type PlaybackDefaultSetting,
 } from "../../shared/playback-default";
-import type { PlaybackControls } from "../../shared/protocol";
 import type {
   Action,
+  PlaybackControls,
   PlaybackPreferences as Preferences,
   QueueEntry,
   VideoQualityLabels,

@@ -20,6 +20,7 @@ import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { DidntLoad, Problem } from "@/components/Problem";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { ignore } from "@/ignore";
 import { useLatest } from "@/latest";
 
 import type {
@@ -91,7 +92,7 @@ export function BluetoothSettings({
           body: JSON.stringify({
             action: { op: "cancel", token: latestOperation.current },
           }),
-        }).catch(() => {});
+        }).catch(ignore);
     },
     [credentials, latestOperation]
   );

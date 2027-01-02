@@ -11,6 +11,7 @@ import {
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { DidntLoad } from "@/components/Problem";
 import { fieldsOf } from "@/fields-of";
+import { ignore } from "@/ignore";
 import { forgetConnection } from "@/session/connection";
 import { loadLocalDeviceName } from "@/session/device-id";
 import { firstChoice } from "@/session/first-choice";
@@ -55,7 +56,7 @@ export function useFirstRun(credentials: Credentials | null) {
 export function useShellReady(usable = true) {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app shows its window once the page can be used.
   useEffect(() => {
-    if (usable) void couchApp?.shellReady?.().catch(() => {});
+    if (usable) void couchApp?.shellReady?.().catch(ignore);
   }, [usable]);
 }
 
@@ -93,7 +94,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!couchApp) return;
     let disposed = false;
-    void loadLocalDeviceName().catch(() => {});
+    void loadLocalDeviceName().catch(ignore);
     void (first ??= firstChoice(couchApp))
       .then((value) => {
         if (disposed) return;

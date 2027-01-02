@@ -147,38 +147,20 @@
     "tests/ui-audit.browser.tsx",
     "tests/video-performance.browser.ts"
   ],
-  "default-param-last": [
-    "src/client/sections/settings/couch/device-change.ts"
-  ],
   "eqeqeq": [
     "src/client/session/live-player.ts",
     "src/server/hub.ts",
     "src/server/session.ts",
     "src/server/sound-routing.ts"
   ],
-  "import/first": [
-    "src/client/sections/shell/AppShell.tsx"
-  ],
   "import/no-duplicates": [
     "app/main.ts",
-    "src/client/components/PlaybackSettings.tsx",
-    "src/client/sections/details/ItemPage.tsx",
-    "src/client/sections/now/QueuePanel.tsx",
-    "src/client/sections/settings/couch/PlaybackPreferences.tsx",
-    "src/client/sections/shell/AppShell.tsx",
     "src/server/providers/index.ts"
   ],
   "no-await-in-loop": [
     "app/live-output.ts",
     "app/main.ts",
     "app/native-capture.ts",
-    "src/client/components/StopButton.tsx",
-    "src/client/sections/mixer/DeviceRow.tsx",
-    "src/client/sections/saved/kept-actions.ts",
-    "src/client/sections/settings/couch/DevicesSettings.tsx",
-    "src/client/sections/share/RunningShare.tsx",
-    "src/client/sections/share/ShareForm.tsx",
-    "src/client/sections/share/share.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live-ring.ts",
     "src/client/session/live.ts",
@@ -208,8 +190,6 @@
     "scripts/core.ts",
     "scripts/release.ts",
     "scripts/test-integration.ts",
-    "src/client/components/LoadBoundary.tsx",
-    "src/client/sections/shell/AppShell.tsx",
     "src/client/session/capture-audio.ts",
     "src/client/session/live-feed.ts",
     "src/client/session/live-player.ts",
@@ -238,21 +218,6 @@
     "app/native-capture.ts",
     "app/native-input-process.ts",
     "scripts/build-airplay.ts",
-    "src/client/components/DurationBar.tsx",
-    "src/client/components/MediaArtwork.tsx",
-    "src/client/sections/find/HouseThings.tsx",
-    "src/client/sections/find/SearchRadioResults.tsx",
-    "src/client/sections/find/useHouseHits.ts",
-    "src/client/sections/now/PlayerPicture.tsx",
-    "src/client/sections/saved/SavedPage.tsx",
-    "src/client/sections/settings/couch/BluetoothSettings.tsx",
-    "src/client/sections/share/ShareForm.tsx",
-    "src/client/sections/shell/AppShell.tsx",
-    "src/client/sections/shell/DeviceForm.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/NoticeLine.tsx",
-    "src/client/sections/shell/PlaybackDevice.tsx",
-    "src/client/sections/shell/tray-status.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
     "src/client/session/native-audio.ts",
@@ -313,10 +278,6 @@
     "src/server/scheduled-audio.ts",
     "src/server/session.ts",
     "src/server/source-preparation.ts"
-  ],
-  "no-sequences": [
-    "src/client/sections/saved/SavedPage.tsx",
-    "src/client/sections/shell/HereSearch.tsx"
   ],
   "no-shadow": [
     "app/capture.ts",
@@ -508,9 +469,6 @@
     "src/shared/movies123.ts",
     "src/shared/providers.ts"
   ],
-  "oxc/branches-sharing-code": [
-    "src/client/sections/find/search-groups.ts"
-  ],
   "prefer-const": [
     "src/server/hub.ts",
     "tests/playback-presentation.integration.ts"
@@ -649,7 +607,6 @@
     "packaging/tv/diagnose.js",
     "scripts/build-airplay.ts",
     "scripts/core.ts",
-    "src/client/sections/settings/SavedField.tsx",
     "src/client/session/live-feed.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live-video-pacer-worker.ts",
@@ -1188,21 +1145,6 @@
     "tests/ui-audit.browser.tsx"
   ],
   "typescript/no-deprecated": [
-    "src/client/components/DelayControl.tsx",
-    "src/client/components/GuideSources.tsx",
-    "src/client/sections/find/SearchRadioResults.tsx",
-    "src/client/sections/home/EditHome.tsx",
-    "src/client/sections/now/AddToList.tsx",
-    "src/client/sections/saved/save.ts",
-    "src/client/sections/settings/SavedField.tsx",
-    "src/client/sections/settings/couch/DevicesSettings.tsx",
-    "src/client/sections/settings/couch/LiveRelaySettings.tsx",
-    "src/client/sections/settings/couch/NetworkSettings.tsx",
-    "src/client/sections/settings/sources/HiddenSettings.tsx",
-    "src/client/sections/settings/sources/RadioSettings.tsx",
-    "src/client/sections/settings/sources/StreamingCommunitySettings.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/WelcomePage.tsx",
     "src/server/scheduled-audio.ts",
     "tests/live-input.fixture.ts"
   ],
@@ -1210,12 +1152,8 @@
     "app/live-audio.ts",
     "src/server/hub.ts"
   ],
-  "typescript/no-import-type-side-effects": [
-    "src/client/sections/find/Hits.tsx"
-  ],
   "typescript/no-meaningless-void-operator": [
     "app/main.ts",
-    "src/client/sections/shell/PlayingOn.tsx",
     "src/client/session/parts.ts",
     "src/server/hub.ts"
   ],
@@ -1270,9 +1208,6 @@
     "src/shared/live-need.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
-    "src/client/sections/find/ProviderPage.tsx",
-    "src/client/sections/home/PageShelf.tsx",
-    "src/client/sections/remote/RemotePage.tsx",
     "src/server/http.ts",
     "src/server/hub.ts",
     "src/server/iptv.ts",
@@ -1478,19 +1413,6 @@
   "unicorn/consistent-function-scoping": [
     "app/capture.ts",
     "app/tray.ts",
-    "src/client/components/PlayWays.tsx",
-    "src/client/sections/find/SearchRadioResults.tsx",
-    "src/client/sections/home/RadioPage.tsx",
-    "src/client/sections/home/on-air.ts",
-    "src/client/sections/now/StationDay.tsx",
-    "src/client/sections/settings/couch/DevicesSettings.tsx",
-    "src/client/sections/share/RunningShare.tsx",
-    "src/client/sections/share/StartShare.tsx",
-    "src/client/sections/share/show-share.ts",
-    "src/client/sections/shell/AppShell.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/HeaderSearchPalette.tsx",
-    "src/client/sections/shell/PaletteResults.tsx",
     "src/client/session/live.ts",
     "src/server/artwork.ts",
     "src/server/audio-packets.ts",
@@ -1572,15 +1494,6 @@
     "src/server/radio-retry.ts"
   ],
   "unicorn/no-array-for-each": [
-    "src/client/components/ContentBreadcrumb.tsx",
-    "src/client/components/DurationBar.tsx",
-    "src/client/sections/find/Hits.tsx",
-    "src/client/sections/find/SearchResults.tsx",
-    "src/client/sections/find/search-groups.ts",
-    "src/client/sections/settings/typed-text.ts",
-    "src/client/sections/share/show-share.ts",
-    "src/client/sections/shell/NoticeLine.tsx",
-    "src/client/sections/shell/PaletteResults.tsx",
     "src/client/session/live-route.ts",
     "src/client/session/live-sources.ts",
     "src/client/session/live.ts",
@@ -1591,8 +1504,6 @@
     "src/server/scheduled-capture.ts"
   ],
   "unicorn/no-array-reduce": [
-    "src/client/components/BigPicture.tsx",
-    "src/client/sections/now/QueuePanel.tsx",
     "src/server/home.ts",
     "src/server/sendspin.ts",
     "src/shared/home.ts",
@@ -1604,16 +1515,6 @@
   ],
   "unicorn/no-array-sort": [
     "scripts/release.ts",
-    "src/client/sections/find/provider-progress.ts",
-    "src/client/sections/home/HomeSources.tsx",
-    "src/client/sections/home/RadioPage.tsx",
-    "src/client/sections/home/home-rows.ts",
-    "src/client/sections/now/StationDay.tsx",
-    "src/client/sections/now/player-presentation.ts",
-    "src/client/sections/remote/RemotePage.tsx",
-    "src/client/sections/saved/useKept.ts",
-    "src/client/sections/settings/couch/PlaybackPreferences.tsx",
-    "src/client/sections/shell/PaletteResults.tsx",
     "src/server/helpers.ts",
     "src/server/iptv.ts",
     "src/server/providers/index.ts",
@@ -1633,8 +1534,6 @@
     "scripts/build-live-audio.ts",
     "scripts/build-relay.ts",
     "scripts/package.ts",
-    "src/client/sections/details/ItemPage.tsx",
-    "src/client/sections/now/later-player-page.ts",
     "src/main.ts",
     "src/server/bluetooth-linux.ts",
     "src/server/catalog.ts",
@@ -1664,9 +1563,6 @@
     "packaging/tv/diagnose.js",
     "src/client/session/parts.ts"
   ],
-  "unicorn/no-useless-promise-resolve-reject": [
-    "src/client/sections/shell/AppShell.tsx"
-  ],
   "unicorn/prefer-add-event-listener": [
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live-feed-worker.ts",
@@ -1686,8 +1582,6 @@
   "unicorn/prefer-number-properties": [
     "packaging/tv/check-health.js",
     "packaging/tv/diagnose.js",
-    "src/client/components/ContentBreadcrumb.tsx",
-    "src/client/components/Shelf.tsx",
     "src/server/preview-manifest.ts",
     "src/server/session.ts"
   ]

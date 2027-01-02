@@ -52,7 +52,7 @@ export function Shelf({
   const advance = (direction: number) => {
     const element = row.current;
     if (!element) return;
-    const gutter = parseFloat(getComputedStyle(element).paddingLeft);
+    const gutter = Number.parseFloat(getComputedStyle(element).paddingLeft);
     element.scrollBy({
       left: direction * (element.clientWidth - 2 * gutter),
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches

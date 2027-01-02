@@ -12,6 +12,7 @@ import {
 } from "@/api/radio";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { errorText } from "@/error-text";
+import { ignore } from "@/ignore";
 import { useLatest } from "@/latest";
 import { browserActions } from "@/original-page";
 import { useRadioBoundaryClock } from "@/radio-clock";
@@ -99,6 +100,9 @@ function createRadioPlay({
   };
 }
 
+const isFromList = (station: RadioStation) =>
+  !!station.sourceId && station.sourceId !== avoidRadioPlaylistId;
+
 function filterRadioStations({
   directory,
   avoid,
@@ -116,8 +120,6 @@ function filterRadioStations({
   programmes: Record<string, RadioGuide> | undefined;
   now: number;
 }) {
-  const matches = (station: RadioStation) =>
-    !!station.sourceId && station.sourceId !== avoidRadioPlaylistId;
   const stationIds = new Set(stations.map((station) => station.id));
   return (
     directory || avoid
@@ -125,7 +127,7 @@ function filterRadioStations({
       : [
           ...stations,
           ...(favorites ?? []).filter(
-            (station) => matches(station) && !stationIds.has(station.id)
+            (station) => isFromList(station) && !stationIds.has(station.id)
           ),
         ]
   ).filter((station) =>
@@ -349,11 +351,11 @@ function useRadioSearchSource({
       refetchType: "none",
     });
     await client
-      .fetchQuery({
+      .query({
         ...radioSearchQuery(credentials, source, query, avoid),
         staleTime: 0,
       })
-      .catch(() => {});
+      .catch(ignore);
   });
   return useMemo<SearchResultSummary | undefined>(() => {
     if (!enabled || (!connected && !search.data)) return undefined;

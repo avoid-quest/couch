@@ -13,7 +13,7 @@ export function createTypedText(onLost: (error: unknown) => void) {
   const listeners = new Set<() => void>();
   const set = (change: Partial<TypedText>) => {
     state = { ...state, ...change };
-    listeners.forEach((listener) => listener());
+    for (const listener of listeners) listener();
   };
   const run = async (text: string, onSave: Save) => {
     running = text;

@@ -1,6 +1,7 @@
 import { Progress } from "@avoid.quest/ui";
 import { useSyncExternalStore } from "react";
 
+import { ignore } from "@/ignore";
 import { cn } from "@/lib/utils";
 import { formatRuntime } from "@/time-format";
 
@@ -12,7 +13,7 @@ function subscribe(listener: () => void) {
   if (!timer) {
     const tick = () => {
       now = Date.now();
-      listeners.forEach((notify) => notify());
+      for (const notify of listeners) notify();
     };
     tick();
     timer = setInterval(tick, 15_000);
@@ -26,7 +27,7 @@ function subscribe(listener: () => void) {
   };
 }
 const snapshot = () => now;
-const inactive = () => () => {};
+const inactive = () => ignore;
 const inactiveSnapshot = () => 0;
 export function useDurationClock(enabled = true) {
   return useSyncExternalStore(

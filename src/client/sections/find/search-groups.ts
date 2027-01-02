@@ -175,8 +175,8 @@ export function groupHits(
   }
   const ownHits: SearchHit[] = [];
   const online: SearchHit[][] = [];
+  const own = new Map<string, SearchHit>();
   if (hasOnline) {
-    const own = new Map<string, SearchHit>();
     for (const hit of house) {
       if (
         scope.source !== everySource &&
@@ -208,7 +208,6 @@ export function groupHits(
       ownHits.push(hit);
     }
   } else {
-    const own = new Map<string, SearchHit>();
     for (const hit of house) {
       if (
         scope.source !== everySource &&
@@ -456,7 +455,9 @@ function useElapsed(key: string, active: boolean) {
     const timers = [most, nearlyAll, atLast].map((time) =>
       setTimeout(() => setPassed({ key, time }), time)
     );
-    return () => timers.forEach(clearTimeout);
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
   }, [key, active]);
   return passed.key === key ? passed.time : 0;
 }

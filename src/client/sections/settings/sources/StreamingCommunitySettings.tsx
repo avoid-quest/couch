@@ -1,6 +1,6 @@
 import { Button, Input, Spinner } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { apiSend, unpaired } from "@/api/client";
 import { streamingCommunityQuery } from "@/api/settings";
@@ -40,7 +40,7 @@ export function StreamingCommunitySettings({
   const pending = saving.isPending;
   const value = site.trim().replace(/\/$/, "");
 
-  function save(event: FormEvent) {
+  function save(event: SubmitEvent) {
     event.preventDefault();
     if (credentials && available && page.data && !pending) saving.mutate(value);
   }

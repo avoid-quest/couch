@@ -36,6 +36,9 @@ const sourceLabels = {
   "Radio directory": "Directory",
 } as const satisfies Record<(typeof radioBrowseSources)[number], string>;
 
+const labelsOf = (hit: NonNullable<SearchResultSummary["hits"]>[number]) =>
+  radioLabels([...(hit.radio?.tags ?? []), ...(hit.radio?.categories ?? [])]);
+
 export function RadioPage() {
   const { focusSearch } = useShell();
   const { connected } = useSessionGate();
@@ -77,19 +80,23 @@ export function RadioPage() {
     wanted && shown.source === source && shown.asked === wanted
       ? ""
       : filter.trim().toLocaleLowerCase();
-  const labels = (hit: NonNullable<SearchResultSummary["hits"]>[number]) =>
-    radioLabels([...(hit.radio?.tags ?? []), ...(hit.radio?.categories ?? [])]);
-  const genres = radioLabels((summary.hits ?? []).flatMap(labels)).sort(
+  const genres = radioLabels((summary.hits ?? []).flatMap(labelsOf)).toSorted(
     (a, b) => a.localeCompare(b)
   );
   const hits = (summary.hits ?? [])
     .filter(
       (hit) =>
         (!genre ||
-          labels(hit).some(
+          labelsOf(hit).some(
             (label) => label.toLowerCase() === genre.toLowerCase()
           )) &&
-        [hit.title, hit.meta, hit.radio?.host, hit.radio?.group, ...labels(hit)]
+        [
+          hit.title,
+          hit.meta,
+          hit.radio?.host,
+          hit.radio?.group,
+          ...labelsOf(hit),
+        ]
           .join(" ")
           .toLocaleLowerCase()
           .includes(text)
