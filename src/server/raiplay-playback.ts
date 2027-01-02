@@ -8,11 +8,7 @@ import { Effect, Option } from "effect";
 import { constVoid } from "effect/Function";
 import { FetchHttpClient } from "effect/http";
 
-import {
-  buildKitWebMedia,
-  mediaUrl,
-  sanitizeMetadata,
-} from "./kit-video-media";
+import { buildKitWebMedia, sanitizeMetadata } from "./kit-video-media";
 import {
   createGuardedFetch,
   isCleanHttps,
@@ -24,6 +20,7 @@ import {
   type KitInspectOptions,
 } from "./kit-video-transport";
 import { ExtractionError, UnavailableError } from "./media-errors";
+import { mediaUrl } from "./media-selection";
 import { withPageCache } from "./providers/source";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";

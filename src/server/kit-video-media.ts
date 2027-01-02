@@ -1,28 +1,15 @@
 import {
-  buildQualityLabels as qualityLabels,
   dedupeSubtitleTitles,
   hasHlsDrm,
-  pickQualityVariant,
   sanitizeMediaHeaders,
 } from "@avoid.quest/media/hls";
-import {
-  parseHlsManifest,
-  type HlsMasterPlaylist,
-  type HlsVariantStream,
-  type MediaDelivery,
-  type SourceItem,
-  type StreamFormat,
-} from "@avoid.quest/sources";
+import type { MediaDelivery, SourceItem } from "@avoid.quest/sources";
 import { Twitch } from "@avoid.quest/sources/twitch";
 import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import { Result } from "effect";
 
 import type { CollectionLink } from "../shared/media";
-import type {
-  ExternalSubtitle,
-  VideoQuality,
-  VideoQualityLabels,
-} from "../shared/protocol";
+import type { ExternalSubtitle, VideoQuality } from "../shared/protocol";
 import { hlsPreview } from "./hls-preview";
 import {
   logMediaDiagnostic,
@@ -30,6 +17,12 @@ import {
   mediaHeaders,
 } from "./media-diagnostics";
 import { ExtractionError, UnavailableError } from "./media-errors";
+import {
+  mediaUrl,
+  normalizeQuality,
+  selectFile,
+  selectHls,
+} from "./media-selection";
 import { previewFromStoryboard, type PreviewInput } from "./preview-manifest";
 import { stripCrossOriginHeaders } from "./public-network";
 import { runtime } from "./runtime";
@@ -45,14 +38,6 @@ export type VideoDeliveryOptions = {
   output?: SelectedChannels;
 };
 
-type QualityChoice = Exclude<VideoQuality, "auto">;
-type SizedCandidate = {
-  url: string;
-  height: number;
-  width: number;
-  fps: number;
-  bandwidth: number;
-};
 type SubtitleInput = {
   url: string;
   label?: string;
@@ -60,9 +45,7 @@ type SubtitleInput = {
   mimeType?: string;
 };
 
-const QUALITY_CHOICES = ["best", "1080p", "720p", "480p"] as const;
 const MAX_SUBTITLES = 16;
-const AUDIO_CODEC_RE = /^(?:mp4a(?:\.|$)|ac-3$|ec-3$|opus$|flac$|vorbis$)/u;
 const cleanText = (value: unknown, limit = 200) =>
   typeof value === "string"
     ? value
@@ -70,29 +53,6 @@ const cleanText = (value: unknown, limit = 200) =>
         .trim()
         .slice(0, limit) || undefined
     : undefined;
-
-const INVALID_MEDIA_URL = "Couch can't play this link.";
-
-export function mediaUrl(value: unknown): string {
-  if (
-    typeof value !== "string" ||
-    value.length > 8192 ||
-    !/^https?:\/\//u.test(value.toLowerCase()) ||
-    /[\u0000-\u0020\u007f\\]/u.test(value)
-  )
-    throw new Error(INVALID_MEDIA_URL);
-  const url = new URL(value);
-  if (url.username || url.password) throw new Error(INVALID_MEDIA_URL);
-  return url.href;
-}
-
-export function normalizeQuality(
-  quality: VideoQuality = "auto"
-): QualityChoice {
-  if (quality === "auto") return "1080p";
-  if (QUALITY_CHOICES.includes(quality)) return quality;
-  throw new Error("That quality isn't there. Choose another.");
-}
 
 export function rejectHlsDrm(text: string): void {
   if (hasHlsDrm(text))
@@ -217,132 +177,6 @@ function formatSubtitles(
   return dedupeSubtitleTitles(ordered);
 }
 
-const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/iu.test(url);
-
-export const pickForChoice = (
-  candidates: readonly SizedCandidate[],
-  choice: QualityChoice
-) => pickQualityVariant(candidates, choice);
-
-export const buildQualityLabels = (
-  candidates: readonly SizedCandidate[],
-  cappedHls: boolean
-): VideoQualityLabels | undefined =>
-  qualityLabels(candidates, cappedHls, QUALITY_CHOICES);
-
-function isAudioOnlyVariant(variant: HlsVariantStream): boolean {
-  if (variant.resolution) return false;
-  const codecs = variant.codecs
-    ?.split(",")
-    .map((codec) => codec.trim())
-    .filter(Boolean);
-  return (
-    (!!codecs?.length &&
-      codecs.every((codec) => AUDIO_CODEC_RE.test(codec.toLowerCase()))) ||
-    variant.attributes.VIDEO?.toLowerCase() === "audio_only"
-  );
-}
-
-function candidatesFromFormats(
-  formats: readonly StreamFormat[],
-  protocol: "hls" | "progressive"
-): SizedCandidate[] {
-  return formats.flatMap((format) => {
-    if (format.protocol !== protocol || !format.height || format.height <= 0)
-      return [];
-    try {
-      return [
-        {
-          url: mediaUrl(format.url),
-          height: format.height,
-          width: format.width ?? 0,
-          fps: format.fps ?? 0,
-          bandwidth: format.bitrate ?? 0,
-        },
-      ];
-    } catch {
-      return [];
-    }
-  });
-}
-
-function selectHlsFromMaster(
-  masterUrl: string,
-  master: HlsMasterPlaylist,
-  choice: QualityChoice,
-  output: SelectedChannels | undefined,
-  hasOriginHeaders: boolean
-) {
-  const videoVariants = master.variants.filter(
-    (variant) => !isAudioOnlyVariant(variant)
-  );
-  const audioVariants = master.variants
-    .filter(isAudioOnlyVariant)
-    .toSorted((a, b) => b.bandwidth - a.bandwidth);
-  const audioRenditions = master.renditions.filter(
-    (row) => row.type.toUpperCase() === "AUDIO"
-  );
-  const audioUris = audioRenditions.filter((row) => !!row.url);
-  const hasInBandSubtitles = master.renditions.some(
-    (row) => row.type.toUpperCase() === "SUBTITLES"
-  );
-  const candidates: SizedCandidate[] = videoVariants.flatMap((variant) =>
-    variant.resolution && variant.resolution.height > 0
-      ? [
-          {
-            url: variant.url,
-            height: variant.resolution.height,
-            width: variant.resolution.width,
-            fps: variant.frameRate ?? 0,
-            bandwidth: variant.bandwidth,
-          },
-        ]
-      : []
-  );
-  const chosen = pickForChoice(candidates, choice);
-  const soundOnly = output?.picture === false && output.sound;
-  const audioOnly =
-    videoVariants.length === 0 &&
-    (soundOnly || audioVariants.length > 0 || audioUris.length > 0)
-      ? true
-      : undefined;
-
-  let source = masterUrl;
-  let hlsMaxHeight = chosen?.height;
-  let inBandSubtitles = hasInBandSubtitles;
-
-  if (soundOnly) {
-    if (audioRenditions.length > 1) {
-      hlsMaxHeight = undefined;
-    } else {
-      const singleAudioUrl = audioVariants[0]?.url ?? audioUris[0]?.url;
-      if (singleAudioUrl && !isSessionBoundUri(singleAudioUrl)) {
-        try {
-          const audioUrl = mediaUrl(singleAudioUrl);
-          if (
-            !hasOriginHeaders ||
-            new URL(audioUrl).origin === new URL(masterUrl).origin
-          ) {
-            source = audioUrl;
-            hlsMaxHeight = undefined;
-            inBandSubtitles = false;
-          }
-        } catch {}
-      }
-    }
-  }
-
-  return {
-    source,
-    ...(hlsMaxHeight ? { hlsMaxHeight } : {}),
-    audioOnly,
-    videoQualities: audioOnly
-      ? undefined
-      : buildQualityLabels(candidates, !!hlsMaxHeight),
-    hasInBandSubtitles: inBandSubtitles,
-  };
-}
-
 export type BuildKitMediaInput = VideoDeliveryOptions & {
   extractor: string;
   url: string;
@@ -367,11 +201,11 @@ function hasCrossOriginRestrictedHeaders(
   return false;
 }
 
-function chaptersOf({
-  source,
-  url,
-  chapters,
-}: MediaDelivery): WebMediaSource["chapters"] {
+function chaptersOf(
+  delivery: MediaDelivery | undefined
+): WebMediaSource["chapters"] {
+  if (!delivery) return;
+  const { source, url, chapters } = delivery;
   const site = [YouTubeDirect, Twitch].find(({ id }) => id === source);
   return (
     chapters ??
@@ -380,134 +214,89 @@ function chaptersOf({
   );
 }
 
-export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
-  const choice = normalizeQuality(input.quality);
-  const { delivery } = input;
-  const primary = delivery?.primary;
-  const fallbackUrl = mediaUrl(primary?.url ?? input.url);
-  if (primary?.protocol === "dash")
-    throw new ExtractionError("Couch can't play from this website yet.");
-  if (input.manifest) rejectHlsDrm(input.manifest.text);
+function headersOf({ delivery, headers }: BuildKitMediaInput) {
+  const sanitized = sanitizeMediaHeaders({
+    ...delivery?.primary?.requiredHeaders,
+    ...headers,
+  });
+  return Result.isSuccess(sanitized) ? { ...sanitized.success } : {};
+}
 
-  const isHls =
-    primary?.protocol === "hls" ||
-    !!input.manifest ||
-    /\.m3u8(?:[?#]|$)/iu.test(fallbackUrl);
-  const metadata = sanitizeMetadata({
-    ...input.metadata,
-    ...(input.metadata?.endless === undefined && delivery?.live !== undefined
+function headersFor(
+  source: string,
+  given: string,
+  headers: Record<string, string>
+) {
+  if (new URL(source).origin === new URL(given).origin) return headers;
+  const stripped = new Headers(headers);
+  stripCrossOriginHeaders(stripped);
+  return Object.fromEntries(stripped.entries());
+}
+
+const metadataOf = ({ delivery, metadata }: BuildKitMediaInput) =>
+  sanitizeMetadata({
+    ...metadata,
+    ...(metadata?.endless === undefined && delivery?.live !== undefined
       ? { endless: delivery.live }
       : {}),
-    ...(input.metadata?.title === undefined && delivery?.title
+    ...(metadata?.title === undefined && delivery?.title
       ? { title: delivery.title }
       : {}),
   });
-  const endless = metadata.endless === true;
 
-  let source = fallbackUrl;
-  let hls: boolean | undefined = isHls ? true : undefined;
-  let hlsMaxHeight: number | undefined;
-  let audioOnly: boolean | undefined;
-  let videoQualities: VideoQualityLabels | undefined;
-  let hasInBandSubtitles = false;
+const isPlaylist = (
+  { delivery, manifest }: BuildKitMediaInput,
+  given: string
+) =>
+  delivery?.primary?.protocol === "hls" ||
+  !!manifest ||
+  /\.m3u8(?:[?#]|$)/iu.test(given);
 
-  const sanitized = sanitizeMediaHeaders({
-    ...primary?.requiredHeaders,
-    ...input.headers,
-  });
-  let headers: Record<string, string> = Result.isSuccess(sanitized)
-    ? { ...sanitized.success }
-    : {};
-  const hasOriginHeaders = hasCrossOriginRestrictedHeaders(headers);
+function subtitlesOf(input: BuildKitMediaInput, hasOwn: boolean) {
+  if (hasOwn && !input.allowExternalSubtitlesOnMaster) return [];
+  return formatSubtitles(
+    input.subtitles ?? input.delivery?.subtitles,
+    input.subtitleLanguage
+  );
+}
 
-  if (isHls) {
-    const parsed = input.manifest
-      ? parseHlsManifest(input.manifest.text, input.manifest.url)
-      : undefined;
-    if (parsed?.kind === "master") {
-      const selected = selectHlsFromMaster(
-        fallbackUrl,
-        parsed,
-        choice,
-        input.output,
-        hasOriginHeaders
-      );
-      ({ source, hlsMaxHeight, audioOnly, videoQualities, hasInBandSubtitles } =
-        selected);
-    } else if (!parsed && delivery?.video?.length) {
-      const candidates = candidatesFromFormats(delivery.video, "hls");
-      const chosen = pickForChoice(candidates, choice);
-      if (chosen) {
-        hlsMaxHeight = chosen.height;
-        videoQualities = buildQualityLabels(candidates, true);
-      }
-    }
-  } else {
-    const playableVideo = (delivery?.video ?? []).filter(
-      (format) => format.protocol === "progressive"
-    );
-    const candidates = candidatesFromFormats(playableVideo, "progressive");
-    const soundOnly = input.output?.picture === false && input.output.sound;
-    let audio: StreamFormat | undefined;
-    if (soundOnly || !playableVideo.length) {
-      let invalidAudio: Error | undefined;
-      for (const format of delivery?.audio ?? []) {
-        if (
-          (format.protocol !== "progressive" && format.protocol !== "hls") ||
-          format.videoOnly ||
-          format.height ||
-          (playableVideo.length > 0 && format.url === fallbackUrl) ||
-          (audio && (audio.bitrate ?? 0) >= (format.bitrate ?? 0))
-        )
-          continue;
-        try {
-          source = mediaUrl(format.url);
-          audio = format;
-        } catch (error) {
-          if (!(error instanceof Error)) throw error;
-          invalidAudio = error;
-        }
-      }
-      if (!audio && !playableVideo.length && invalidAudio) throw invalidAudio;
-    }
-    if (audio) {
-      hls = audio.protocol === "hls" ? true : undefined;
-      audioOnly = playableVideo.length === 0 ? true : undefined;
-    } else {
-      source = pickForChoice(candidates, choice)?.url ?? source;
-    }
-    if (candidates.length)
-      videoQualities = buildQualityLabels(candidates, false);
-  }
+const previewOf = (
+  { delivery, manifest, preview }: BuildKitMediaInput,
+  playlist: string | undefined
+): PreviewInput | undefined =>
+  preview ??
+  previewFromStoryboard(delivery?.previews) ??
+  (playlist
+    ? hlsPreview(manifest?.url ?? playlist, manifest?.text)
+    : undefined);
 
-  if (
-    hasOriginHeaders &&
-    new URL(source).origin !== new URL(fallbackUrl).origin
-  ) {
-    const stripped = new Headers(headers);
-    stripCrossOriginHeaders(stripped);
-    headers = Object.fromEntries(stripped.entries());
-  }
+export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
+  const choice = normalizeQuality(input.quality);
+  const { delivery, manifest } = input;
+  const primary = delivery?.primary;
+  const given = mediaUrl(primary?.url ?? input.url);
+  if (primary?.protocol === "dash")
+    throw new ExtractionError("Couch can't play from this website yet.");
+  if (manifest) rejectHlsDrm(manifest.text);
 
-  const omitInBand =
-    hasInBandSubtitles &&
-    source === fallbackUrl &&
-    !input.allowExternalSubtitlesOnMaster;
-  const subtitles = omitInBand
-    ? []
-    : formatSubtitles(
-        input.subtitles ?? delivery?.subtitles,
-        input.subtitleLanguage
-      );
-  const preview: PreviewInput | undefined = endless
-    ? undefined
-    : (input.preview ??
-      previewFromStoryboard(delivery?.previews) ??
-      (hls && source === fallbackUrl
-        ? hlsPreview(input.manifest?.url ?? source, input.manifest?.text)
-        : undefined));
-
-  const chapters = delivery && !endless ? chaptersOf(delivery) : undefined;
+  const metadata = metadataOf(input);
+  const allHeaders = headersOf(input);
+  const hasOriginHeaders = hasCrossOriginRestrictedHeaders(allHeaders);
+  const { hasSubtitles = false, ...playing } = isPlaylist(input, given)
+    ? selectHls(given, input, choice, hasOriginHeaders)
+    : selectFile(given, input, choice);
+  const { source, hls } = playing;
+  const headers = hasOriginHeaders
+    ? headersFor(source, given, allHeaders)
+    : allHeaders;
+  const isWhole = source === given;
+  const subtitles = subtitlesOf(input, hasSubtitles && isWhole);
+  const { preview, chapters } = metadata.endless
+    ? {}
+    : {
+        preview: previewOf(input, hls && isWhole ? source : undefined),
+        chapters: chaptersOf(delivery),
+      };
 
   logMediaDiagnostic("resolved", input.playbackId, {
     extractor: input.extractor,
@@ -518,13 +307,9 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   });
 
   return {
-    source,
+    ...playing,
     publicNetwork: true,
-    ...(hls ? { hls: true } : {}),
     ...(preview ? { preview } : {}),
-    ...(hlsMaxHeight ? { hlsMaxHeight } : {}),
-    ...(videoQualities ? { videoQualities } : {}),
-    ...(audioOnly ? { audioOnly: true } : {}),
     ...(subtitles.length ? { subtitles } : {}),
     ...(chapters ? { chapters } : {}),
     ...(Object.keys(headers).length ? { headers } : {}),
