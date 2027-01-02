@@ -35,7 +35,6 @@
     "src/server/session.ts"
   ],
   "no-console": [
-    "src/client/session/live-feed.ts",
     "src/client/session/live-player.ts",
     "src/client/session/renderer.ts",
     "src/server/hub.ts",
@@ -62,13 +61,9 @@
     "src/server/session.ts"
   ],
   "no-use-before-define": [
-    "src/client/session/live-opus.ts",
     "src/client/session/now-playing.ts",
     "src/client/session/sendspin.ts",
     "src/server/hub.ts"
-  ],
-  "no-useless-return": [
-    "src/client/session/live-feed.ts"
   ],
   "prefer-const": [
     "src/server/hub.ts"
@@ -77,7 +72,6 @@
     "src/server/session.ts"
   ],
   "promise/avoid-new": [
-    "src/client/session/live-opus.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
     "src/server/sendspin.ts"
@@ -166,7 +160,6 @@
     "src/server/hub.ts"
   ],
   "typescript/switch-exhaustiveness-check": [
-    "src/client/session/live-feed.ts",
     "src/server/scheduled-audio.ts",
     "src/server/session.ts"
   ],

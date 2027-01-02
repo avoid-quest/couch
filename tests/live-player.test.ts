@@ -17,7 +17,7 @@ import type {
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
 import { sendspinVolume } from "../src/shared/volume";
-import { present, never } from "./values.fixture";
+import { present, never, replaced } from "./values.fixture";
 
 class FixtureCore {
   config!: { onStateChange(state: unknown): void };
@@ -68,9 +68,6 @@ void mock.module("@sendspin/sendspin-js", () => ({
   },
 }));
 let opus: Promise<OpusDecoder> = never();
-void mock.module("../src/client/session/live-opus", () => ({
-  loadOpusDecoder: () => opus,
-}));
 let liveOutput: ((open: boolean) => Promise<boolean>) | undefined;
 const couchApp = {
   get liveOutput() {
@@ -120,9 +117,10 @@ class FixtureWorker {
         message.stored,
         message.pageMs,
         message.isLive,
-        (data) => this.onmessage({ data })
+        (data) => this.onmessage({ data }),
+        () => opus
       );
-    else this.feed?.handle(message);
+    else if (message.type !== "ready") this.feed?.handle(message);
   }
 }
 class FixtureNode {
@@ -234,7 +232,8 @@ Object.assign(globalThis, {
   Worker: FixtureWorker,
   window: { couchApp },
 });
-const { LiveFeed } = await import("../src/client/session/live-feed");
+const { createFeedWorker, LiveFeed } =
+  await import("../src/client/session/live-feed");
 const { endReady, getReady, LivePlayer } =
   await import("../src/client/session/live-player");
 const live = () => new LivePlayer({ minBufferMs: 0 }, true);
@@ -322,19 +321,16 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
 });
 
 test("a Worker that waits loads the decoder, and tells the page where that fails", async () => {
-  const { reportError } = globalThis,
-    before = opus,
-    told = mock((_error: unknown) => {}),
+  const told = mock((_error: unknown) => {}),
     failure = new Error("offline");
-  await import("../src/client/session/live-feed-worker");
-  globalThis.reportError = told;
-  opus = Promise.reject(failure);
-  self.dispatchEvent(new MessageEvent("message", { data: { type: "ready" } }));
+  using _report = replaced(globalThis, "reportError", told);
+  createFeedWorker(
+    () => {},
+    () => {},
+    () => Promise.reject(failure)
+  )({ type: "ready", pageMs: 0 });
   await Bun.sleep(0);
   expect(told.mock.calls).toEqual([[failure]]);
-  globalThis.reportError = reportError;
-  self.onmessage = null;
-  opus = before;
 });
 
 test("an error in a running Worker doesn't stop its player", () => {
