@@ -64,6 +64,7 @@ export function SavedField({
         <Input
           autoComplete="off"
           maxLength={60}
+          // oxlint-disable-next-line shadcn/no-restyle -- The check that says it is saved stands there.
           className="w-full pr-9"
           value={text ?? value}
           disabled={disabled}

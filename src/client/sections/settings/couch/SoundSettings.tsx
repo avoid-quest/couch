@@ -155,19 +155,21 @@ function TestRow({
       description={help && <output>{help}</output>}
       problem={problem("test", "stop")}
     >
-      <Button
-        variant="secondary"
-        aria-disabled={pending || undefined}
-        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-        disabled={!connected || (!isActive && !isReady)}
-        onClick={() =>
-          void (isActive
-            ? change("stop", { testId: test?.id })
-            : change("test", { output: tested }))
-        }
-      >
-        {isActive ? "Stop" : "Play"}
-      </Button>
+      <div className="has-aria-disabled:opacity-50">
+        <Button
+          variant="secondary"
+          aria-disabled={pending || undefined}
+          className="aria-disabled:pointer-events-none"
+          disabled={!connected || (!isActive && !isReady)}
+          onClick={() =>
+            void (isActive
+              ? change("stop", { testId: test?.id })
+              : change("test", { output: tested }))
+          }
+        >
+          {isActive ? "Stop" : "Play"}
+        </Button>
+      </div>
     </SettingsRow>
   );
 }

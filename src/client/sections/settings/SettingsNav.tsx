@@ -104,7 +104,8 @@ export function SettingsNav({
       className={
         index
           ? "grid gap-4"
-          : "hidden min-w-0 flex-col gap-4 md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
+          : // oxlint-disable-next-line shadcn/no-arbitrary-values -- It stays 2rem under the header while the page scrolls.
+            "hidden min-w-0 flex-col gap-4 md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
       }
     >
       {!tvPresentation && (index || isDesktop) && (
@@ -125,10 +126,13 @@ export function SettingsNav({
               <ButtonLink
                 key={id}
                 variant="ghost"
+                tone={index || current === id ? "strong" : "muted"}
                 className={
                   index
-                    ? "text-foreground h-auto min-h-14 w-full justify-start rounded-none px-0"
-                    : "h-control-lg text-muted-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground w-full justify-start px-3.5"
+                    ? // oxlint-disable-next-line shadcn/no-restyle -- On a phone the pages are lines of a list, from edge to edge.
+                      "h-auto min-h-14 w-full justify-start rounded-none px-0"
+                    : // oxlint-disable-next-line shadcn/no-restyle -- The page that is open is filled, without the edge of a filled button.
+                      "h-control-lg dark:aria-[current=page]:bg-secondary w-full justify-start px-3.5"
                 }
                 data-settings-page={id}
                 data-page-first={

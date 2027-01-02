@@ -60,12 +60,7 @@ function Timeline({
   );
   return (
     <div className="relative">
-      <PlaybackTimeline
-        state={state}
-        connected={connected}
-        times="below"
-        timesClassName="text-sm"
-      />
+      <PlaybackTimeline state={state} connected={connected} times="below" />
       <p className="text-body text-muted-foreground pointer-events-none absolute inset-x-16 bottom-0 truncate text-center">
         {says}
       </p>

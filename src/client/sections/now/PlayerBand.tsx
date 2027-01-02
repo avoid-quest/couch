@@ -150,7 +150,6 @@ export function PlayerBand({
               connected={connected}
               picture="max-w-56 sm:max-w-72 outline-2 outline-white"
               times={isPhone || peek ? "beside" : undefined}
-              timesClassName="text-sm"
               tellsSeeks={tvPresentation && osd}
             />
             {isPhone && (

@@ -134,12 +134,14 @@ export function PlaybackTimeline({
   state,
   connected,
   picture,
-  ...shown
+  times,
+  tellsSeeks,
+  className,
 }: Omit<Props, "run"> & {
   picture?: string;
 } & Pick<
     ComponentProps<typeof SeekBar>,
-    "times" | "timesClassName" | "tellsSeeks" | "className"
+    "times" | "tellsSeeks" | "className"
   >) {
   const playbackClock = usePlaybackClock();
   const media = useMedia();
@@ -152,20 +154,22 @@ export function PlaybackTimeline({
   const live = isEndless(current);
   const canSeek = seekable && !!playbackClock.duration;
   if (!canSeek && (live || !current.duration)) return null;
-  const { times, timesClassName, className } = shown;
   const isOpen = live && !!times;
   const preview = (second: number) =>
     playbackId && (
       <PlaybackThumbnail
         playbackId={playbackId}
         second={second}
+        // oxlint-disable-next-line shadcn/require-static-classes -- Who draws the line says how large its pictures are.
         className={picture}
       />
     );
   const bar = (
     <SeekBar
-      {...shown}
+      tellsSeeks={tellsSeeks}
       times={isOpen ? undefined : times}
+      // oxlint-disable-next-line shadcn/no-restyle -- The times are as large as the other words of the player.
+      timesClassName="text-sm"
       className={isOpen ? "min-w-0" : className}
       label="Playback position"
       disabled={!transportReady || !canSeek}
@@ -195,12 +199,7 @@ export function PlaybackTimeline({
   );
   return isOpen ? (
     <div className={cn("flex w-full items-center gap-3", className)}>
-      <span
-        className={cn(
-          "text-muted-foreground shrink-0 tabular-nums",
-          timesClassName
-        )}
-      >
+      <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
         <MediaTime type="current" />
       </span>
       {bar}
@@ -230,7 +229,9 @@ export function PlayerClock({
         className
       )}
     >
-      <MediaTime type="current" className="text-foreground" />
+      <span className="text-foreground">
+        <MediaTime type="current" />
+      </span>
       {!live && (
         <>
           {" / "}
@@ -266,7 +267,7 @@ export function PlayButton({
       : transportReady && pausable;
   return (
     <VideoPlayButton
-      className="text-foreground"
+      tone="strong"
       iconClassName={iconClassName}
       data-page-first={(pageFirst && enabled) || undefined}
       data-play-button
@@ -290,7 +291,7 @@ export function StopPlayback({
       key={state.playback}
       here={asksHere ? stopsHere(state, deviceId()) : null}
       run={run}
-      className={cn("text-foreground", className)}
+      className={className}
       disabled={!stoppable}
     />
   );
@@ -338,7 +339,8 @@ export function NextButton({
     <Button
       variant="ghost"
       size="icon"
-      className={cn("text-foreground", className)}
+      tone="strong"
+      className={className}
       onFocus={({ currentTarget }) => {
         row.current = currentTarget.closest(
           '[data-slot="player-controls-choices"]'
@@ -427,12 +429,14 @@ export function PlaybackVolume({
     >
       <VolumeControl
         key={target ?? state.playback}
+        // oxlint-disable-next-line shadcn/no-restyle -- The sign and the slider stand as close as in a line of the mixer.
         className={cn(slider === "always" && "flex-1 gap-2")}
         slider={slider}
         disabled={!canAdjust({ state, connected }, target)}
         step={isTvPresentation() ? 2 : 1}
       />
       {showValue && (
+        // oxlint-disable-next-line shadcn/no-arbitrary-values -- Room for 100, so the slider keeps its length.
         <span className="w-[3ch] shrink-0 text-right tabular-nums">
           {isUnknown ? "—" : <VolumeValue />}
         </span>
@@ -479,7 +483,7 @@ function VolumeButton({ state, connected, run }: Props) {
           // oxlint-disable-next-line react/refs -- The panel stands where its button is each time it is drawn.
           {...toolPanel(trigger.current)}
           aria-label="Volume controls"
-          className="p-3"
+          flush
           initialFocus={() => {
             const slider = tv
               ? panel.current?.querySelector<HTMLElement>(sliders)
@@ -488,7 +492,9 @@ function VolumeButton({ state, connected, run }: Props) {
             return slider ?? true;
           }}
         >
-          <PlaybackVolume state={state} connected={connected} run={run} />
+          <div className="p-3">
+            <PlaybackVolume state={state} connected={connected} run={run} />
+          </div>
         </PopoverContent>
       )}
     </Popover>

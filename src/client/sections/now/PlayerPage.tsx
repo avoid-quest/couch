@@ -152,6 +152,7 @@ function Identifying({
     current?.source,
   ]);
   return (
+    // oxlint-disable-next-line shadcn/no-arbitrary-values -- It ends where the other things over the picture do.
     <div className="bg-media/70 absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg px-3 empty:hidden">
       <IdentifySong
         key={key}

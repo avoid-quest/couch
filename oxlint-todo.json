@@ -104,14 +104,6 @@
     "src/client/session/update-center.tsx"
   ],
   "shadcn/no-arbitrary-values": [
-    "src/client/components/Pane.tsx",
-    "src/client/components/PlaybackTransport.tsx",
-    "src/client/sections/now/NextUp.tsx",
-    "src/client/sections/now/PlayerInfo.tsx",
-    "src/client/sections/now/PlayerPage.tsx",
-    "src/client/sections/now/UpNextTool.tsx",
-    "src/client/sections/settings/SettingsLayout.tsx",
-    "src/client/sections/settings/SettingsNav.tsx",
     "src/client/sections/shell/HeaderSearch.tsx",
     "src/client/sections/shell/KeyboardShortcutsDialog.tsx",
     "src/client/sections/shell/NoticeLine.tsx",
@@ -129,23 +121,6 @@
     "src/client/sections/shell/SearchFieldParts.tsx"
   ],
   "shadcn/no-restyle": [
-    "src/client/components/Pane.tsx",
-    "src/client/components/PlaybackGear.tsx",
-    "src/client/components/PlaybackSettings.tsx",
-    "src/client/components/PlaybackTransport.tsx",
-    "src/client/sections/now/ChaptersTool.tsx",
-    "src/client/sections/now/NextUp.tsx",
-    "src/client/sections/now/PlayerBand.tsx",
-    "src/client/sections/now/PlayerPicture.tsx",
-    "src/client/sections/now/QueuePanel.tsx",
-    "src/client/sections/now/SidePanel.tsx",
-    "src/client/sections/now/UpNextTool.tsx",
-    "src/client/sections/remote/RemotePage.tsx",
-    "src/client/sections/settings/Advanced.tsx",
-    "src/client/sections/settings/SavedField.tsx",
-    "src/client/sections/settings/SettingsNav.tsx",
-    "src/client/sections/settings/couch/SoundSettings.tsx",
-    "src/client/sections/settings/couch/StartupSettings.tsx",
     "src/client/sections/shell/AppShell.tsx",
     "src/client/sections/shell/BarFrame.tsx",
     "src/client/sections/shell/CouchSwitch.tsx",
@@ -166,11 +141,6 @@
     "src/client/sections/now/QueuePanel.tsx",
     "src/client/sections/shell/AppShell.tsx",
     "src/client/sections/shell/PairForm.tsx"
-  ],
-  "shadcn/require-static-classes": [
-    "src/client/components/PlaybackSettings.tsx",
-    "src/client/components/PlaybackTransport.tsx",
-    "src/client/sections/now/QueuePanel.tsx"
   ],
   "symbol-description": [
     "src/server/hub.ts"

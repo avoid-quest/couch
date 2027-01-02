@@ -48,6 +48,7 @@ export function SettingsLayout({
     <section
       aria-label="Settings"
       data-page="Settings"
+      // oxlint-disable-next-line shadcn/no-arbitrary-values -- The pages take the left, and the one that is open the rest.
       className="grid min-w-0 items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12"
     >
       <SettingsNav active={section} />

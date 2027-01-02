@@ -145,7 +145,9 @@ const QueueRow = memo(function QueueRow({
       data-side-row
       data-queue-entry-id={onPlay ? entry.id : undefined}
       className={cn(
+        // oxlint-disable-next-line shadcn/no-restyle -- What comes by itself is grey; a row has no tone in kit.
         quiet && "text-muted-foreground",
+        // oxlint-disable-next-line shadcn/require-static-classes -- Its menu says what a long press leaves alone.
         options.item.className,
         className
       )}
@@ -415,7 +417,7 @@ function Played({
   rows: Rows;
 }) {
   return (
-    <Collapsible className={cn(column, "gap-2")}>
+    <Collapsible className={column}>
       <CollapsibleTrigger
         render={<Button variant="ghost" className="-mx-2.5 justify-between" />}
       >
@@ -423,7 +425,7 @@ function Played({
         <ChevronDown aria-hidden="true" />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <ul aria-label="Played" className={rowsClass}>
+        <ul aria-label="Played" className={cn(rowsClass, "mt-2")}>
           {previous.toReversed().map((entry) => (
             <QueueRow
               {...row}

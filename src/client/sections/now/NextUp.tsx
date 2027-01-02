@@ -43,8 +43,11 @@ export function NextUp({
     <Button
       data-next-up
       variant="ghost"
+      tone="strong"
+      ends="tight"
       aria-label={`Next: ${next.title}`}
-      className="text-foreground h-auto w-[min(22rem,calc(100%-2*var(--gutter)))] justify-start p-2 text-left whitespace-normal"
+      // oxlint-disable-next-line shadcn/no-arbitrary-values -- A card at the edge of the picture, and no wider than a phone.
+      className="h-auto w-[min(22rem,calc(100%-2*var(--gutter)))] justify-start text-left whitespace-normal"
       onClick={() => {
         if (player.playbackId)
           void run({ type: "next", playbackId: player.playbackId });
@@ -55,7 +58,7 @@ export function NextUp({
         thumbnail={next.thumbnail}
         images={next.images}
         aria-hidden="true"
-        className="cover-h-16 cover-w-28"
+        className="cover-h-16 cover-w-28 my-2"
       >
         <MediaArtwork
           thumbnail={next.thumbnail}
@@ -63,7 +66,7 @@ export function NextUp({
           title={next.title}
         />
       </CoverFrame>
-      <span className="grid min-w-0 gap-0.5">
+      <span className="my-2 grid min-w-0 gap-0.5">
         <span className="text-muted-foreground text-sm">Next</span>
         <span className="line-clamp-2 font-medium break-words">
           {next.title}

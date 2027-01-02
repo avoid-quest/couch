@@ -65,17 +65,17 @@ export function StartupSettings({ credentials, connected }: Props) {
       />
       <Collapsible>
         <CollapsibleTrigger
-          render={
-            <Button variant="ghost" className="text-muted-foreground -ml-2.5" />
-          }
+          render={<Button variant="ghost" tone="muted" className="-ml-2.5" />}
         >
           Startup recovery
         </CollapsibleTrigger>
-        <CollapsibleContent className="text-muted-foreground pt-2 text-sm">
-          Over SSH: <code>sudo couch-session autostart enable</code>, then{" "}
-          <code>sudo systemctl restart lightdm</code>. For logs and restarts:{" "}
-          <code>sudo couch-session logs</code>,{" "}
-          <code>sudo couch-session restart</code>.
+        <CollapsibleContent>
+          <p className="text-muted-foreground pt-2 text-sm">
+            Over SSH: <code>sudo couch-session autostart enable</code>, then{" "}
+            <code>sudo systemctl restart lightdm</code>. For logs and restarts:{" "}
+            <code>sudo couch-session logs</code>,{" "}
+            <code>sudo couch-session restart</code>.
+          </p>
         </CollapsibleContent>
       </Collapsible>
     </>

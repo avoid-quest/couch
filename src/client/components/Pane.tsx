@@ -50,6 +50,14 @@ export function toolPanel(trigger: HTMLElement | null): {
   };
 }
 
+// oxlint-disable-next-line shadcn/no-arbitrary-values -- As wide as the lists in it need, and never as wide as the window.
+const width = "w-[min(27.5rem,calc(100vw-2rem))]";
+// oxlint-disable-next-line shadcn/no-arbitrary-values -- Up next has 8 px more for its times and handles.
+const wideWidth = "w-[min(28rem,calc(100vw-2rem))]";
+const heightOverBar =
+  // oxlint-disable-next-line shadcn/no-arbitrary-values -- It ends above the bar, or above the controls of the player.
+  "max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))]";
+
 export function Pane({
   trigger,
   anchor,
@@ -58,7 +66,7 @@ export function Pane({
   title,
   head,
   children,
-  className,
+  wide = false,
   ...content
 }: {
   trigger?: ReactElement;
@@ -68,7 +76,7 @@ export function Pane({
   title: string;
   head?: ReactElement | "own";
   children: ReactNode;
-  className?: string;
+  wide?: boolean;
   "data-tv-local-only"?: boolean;
 } & Pick<
   ComponentProps<typeof PopoverContent>,
@@ -86,15 +94,16 @@ export function Pane({
               : { align: "end", sideOffset: 10, collisionPadding: 16 })}
             {...content}
             aria-label={title}
+            flush
             className={cn(
-              "w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3",
-              anchor
-                ? "max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))]"
-                : "max-h-(--available-height)",
-              className
+              "overflow-y-auto overscroll-contain",
+              wide ? wideWidth : width,
+              anchor ? heightOverBar : "max-h-(--available-height)"
             )}
           >
-            {children}
+            <div className={cn("flex flex-col", wide ? "p-4" : "p-3")}>
+              {children}
+            </div>
           </PopoverContent>
         )}
       </Popover>
