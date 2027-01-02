@@ -25,13 +25,19 @@ let sampleRate: 44100 | 48000 | undefined,
 let stopUpload: (() => void) | undefined,
   uploadId: string | undefined,
   ended = false;
+const soundTracks = () => capture?.getAudioTracks() ?? [];
+const soundTrack = () => {
+  const [track] = soundTracks();
+  if (!track) throw new Error("The audio input's sound is missing.");
+  return track;
+};
 const stop = () => {
   ended = true;
   stopUpload?.();
   stopUpload = undefined;
-  void frames?.cancel().catch(() => {});
+  void frames?.cancel().catch(() => undefined);
   frames = undefined;
-  capture?.getTracks().forEach((track) => track.stop());
+  for (const track of capture?.getTracks() ?? []) track.stop();
 };
 addEventListener("pagehide", stop, { once: true });
 let pending = Promise.resolve();
@@ -49,7 +55,7 @@ bridge.onCommand((command) => {
           },
         });
         if (ended) {
-          stream.getTracks().forEach((track) => track.stop());
+          for (const track of stream.getTracks()) track.stop();
           throw new Error("Capture was canceled.");
         }
         capture = stream;
@@ -77,11 +83,7 @@ bridge.onCommand((command) => {
       } else if (command.op === "upload") {
         if (!capture || stopUpload)
           throw new Error("The audio input is not ready for this upload.");
-        frames ??= await prepareCaptureAudio(
-          capture.getAudioTracks()[0]!,
-          true,
-          sampleRate
-        );
+        frames ??= await prepareCaptureAudio(soundTrack(), true, sampleRate);
         uploadId = command.uploadId;
         stopUpload = uploadCaptureAudio(frames, command.url, (failure) => {
           if (uploadId !== command.uploadId || ended) return;
@@ -100,9 +102,7 @@ bridge.onCommand((command) => {
           uploadId = undefined;
         }
       } else if (command.op === "mute") {
-        capture?.getAudioTracks().forEach((track) => {
-          track.enabled = !command.muted;
-        });
+        for (const track of soundTracks()) track.enabled = !command.muted;
       } else stop();
       bridge.event({
         request: command.request,
