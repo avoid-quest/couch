@@ -1,8 +1,55 @@
 import { Predicate } from "effect";
 
-import type { PlaybackActor } from "../shared/protocol";
+import type {
+  PlaybackActor,
+  QueueEntry,
+  SessionState,
+} from "../shared/protocol";
+import type {
+  HistoryItem,
+  HistorySelection,
+  WatchingProfile,
+} from "../shared/viewing";
+import type { createContinue } from "./continue";
 import { StatusError } from "./messages";
+import type { Store } from "./store";
 
+export type Viewing = {
+  readonly state: Pick<
+    SessionState,
+    "activeProfile" | "queue" | "currentEntryId"
+  >;
+  createProfile(name: unknown): WatchingProfile;
+  renameProfile(
+    id: string,
+    name: unknown,
+    expectedName: string
+  ): WatchingProfile;
+  namePerson(id: string, name: unknown, expectedName: string): WatchingProfile;
+  removeProfile(id: string, expectedName: string): WatchingProfile;
+  selectProfile(id: string): WatchingProfile;
+  loadQueue(
+    entries: QueueEntry[],
+    mode: "append" | "replace" | "play",
+    authorize: () => void,
+    playedBy?: PlaybackActor,
+    placement?: "next"
+  ): void;
+  playHistory(
+    mediaId: string,
+    startAt: number | undefined,
+    authorize: () => void,
+    playedBy?: PlaybackActor,
+    selection?: HistorySelection
+  ): void;
+};
+
+export type ViewingServices = {
+  store: Store;
+  session: Viewing;
+  continuing: Pick<ReturnType<typeof createContinue>, "unfinished">;
+  refreshHistory?: (items: HistoryItem[]) => void;
+};
 export type Asked = {
   request: Request;
   pathname: string;
