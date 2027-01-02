@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import type { ChildProcess } from "node:child_process";
-import { EventEmitter, once } from "node:events";
+import { ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
-import { connect, type Socket } from "node:net";
+import { connect, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
@@ -27,7 +27,18 @@ import {
 } from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
 import type { LiveSource } from "../src/shared/live-input";
-import { present, closed, listening } from "./values.fixture";
+import {
+  present,
+  closed,
+  listening,
+  portOf,
+  onUpgrade,
+  byName,
+  nothing,
+  wrongly,
+  standIn,
+  playing,
+} from "./values.fixture";
 
 const sleep = (ms: number) => {
   const { promise, resolve } = Promise.withResolvers();
@@ -65,11 +76,11 @@ void test(
       ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     });
     const server = createServer();
-    server.on("upgrade", (request, socket, head) =>
-      audio.upgrade(request, socket as Socket, head)
+    onUpgrade(server, (request, socket, head) =>
+      audio.upgrade(request, socket, head)
     );
     await listening(server);
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const url = `ws://127.0.0.1:${portOf(server)}`;
     const healthy = new SendspinClient("healthy", "Healthy", [Roles.PLAYER], {
       playerSupport: {
         supported_formats: [
@@ -189,7 +200,7 @@ void test(
       audio.accept(socket, request)
     );
     await listening(server);
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const url = `ws://127.0.0.1:${portOf(server)}`;
     const healthy = new SendspinClient("healthy", "Receiver", [Roles.PLAYER], {
       playerSupport: {
         supported_formats: [
@@ -274,6 +285,12 @@ void test(
   }
 );
 
+const codecOf = {
+  pcm: AudioCodec.PCM,
+  opus: AudioCodec.OPUS,
+  flac: AudioCodec.FLAC,
+};
+type Codec = keyof typeof codecOf;
 const createBuffer = (channels: number, length: number, sampleRate: number) => {
   const data = Array.from({ length: channels }, () => new Float32Array(length));
   return {
@@ -290,21 +307,24 @@ const createBufferSource = () => ({
   start() {},
   stop() {},
 });
+type Scheduling = ConstructorParameters<typeof AudioScheduler>[0];
 function playedBySdk(chunks: { at: number; frames: number }[]) {
-  const scheduler = new AudioScheduler({
-    stateManager: {
-      isPlaying: true,
-      isChunkLive: () => true,
-      resetStreamAnchors() {},
-    },
-    timeFilter: {
-      is_synchronized: true,
-      error: 0,
-      drift: 0,
-      computeClientTime: (us: number) =>
-        us - present(chunks[0]).at + (performance.now() + 100) * 1000,
-    },
-  } as never);
+  const scheduler = new AudioScheduler(
+    standIn<Scheduling>({
+      stateManager: playing<Scheduling["stateManager"]>({
+        isPlaying: true,
+        isChunkLive: () => true,
+        resetStreamAnchors() {},
+      }),
+      timeFilter: playing<Scheduling["timeFilter"]>({
+        is_synchronized: true,
+        error: 0,
+        drift: 0,
+        computeClientTime: (us: number) =>
+          us - present(chunks[0]).at + (performance.now() + 100) * 1000,
+      }),
+    })
+  );
   Object.assign(scheduler, {
     audioContext: {
       state: "running",
@@ -345,7 +365,7 @@ void test(
       audio.accept(socket, request)
     );
     await listening(server);
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const url = `ws://127.0.0.1:${portOf(server)}`;
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
     t.after(async () => {
@@ -551,9 +571,7 @@ void test(
     await sleep(1000);
     group.members([{ deviceId: "guest", level: 100 }]);
     await sleep(500);
-    await client.connect(
-      `ws://127.0.0.1:${(server.address() as { port: number }).port}`
-    );
+    await client.connect(`ws://127.0.0.1:${portOf(server)}`);
     await until(() => chunks > 20);
     group.members([]);
     await sleep(500);
@@ -579,7 +597,7 @@ void test(
       audio.accept(socket, request)
     );
     await listening(server);
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const url = `ws://127.0.0.1:${portOf(server)}`;
     const heard = { pcm: 0, opus: 0 };
     let from = 0,
       to = Infinity;
@@ -588,7 +606,7 @@ void test(
         playerSupport: {
           supported_formats: [
             {
-              codec: codec as AudioCodec,
+              codec: codecOf[codec],
               sample_rate: 48000,
               channels: 2,
               bit_depth: 16,
@@ -694,7 +712,7 @@ void test(
       audio.accept(socket, request)
     );
     await listening(server);
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const url = `ws://127.0.0.1:${portOf(server)}`;
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
     t.after(async () => {
@@ -853,7 +871,7 @@ void test(
       audio.accept(socket, request);
     });
     await listening(server);
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const url = `ws://127.0.0.1:${portOf(server)}`;
     const healthy = pcmListener("healthy", frames),
       stalled = pcmListener("stalled", stalledFrames);
     await healthy.connect(url);
@@ -908,11 +926,10 @@ void test(
       await closed(server);
     });
     await until(() => stalledFrames.length > 20 && frames.length > 20);
-    const socket = (
-      stalled as unknown as {
-        ws: { _socket: { pause(): void; resume(): void } };
-      }
-    ).ws._socket;
+    const connection: unknown = Reflect.get(stalled, "ws");
+    assert.ok(typeof connection === "object" && connection);
+    const socket: unknown = Reflect.get(connection, "_socket");
+    assert.ok(socket instanceof Socket);
     let backlog = true,
       writes = 0;
     Object.defineProperty(stalledSocket, "bufferedAmount", {
@@ -920,10 +937,10 @@ void test(
       get: () => (backlog ? 1 << 20 : 0),
     });
     const send = stalledSocket.send.bind(stalledSocket);
-    stalledSocket.send = ((...args: Parameters<typeof send>) => {
+    t.mock.method(stalledSocket, "send", (...args: Parameters<typeof send>) => {
       writes++;
-      return send(...args);
-    }) as typeof send;
+      send(...args);
+    });
     socket.pause();
     const before = frames.length;
     await sleep(4000);
@@ -961,7 +978,7 @@ async function concert(t: TestContext) {
     sockets = new WebSocketServer({ server });
   sockets.on("connection", (socket, request) => audio.accept(socket, request));
   await listening(server);
-  const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const url = `ws://127.0.0.1:${portOf(server)}`;
   const clients: SendspinClient[] = [];
   let generation = "first",
     sequence = 0,
@@ -989,7 +1006,7 @@ async function concert(t: TestContext) {
     await closed(server);
   });
   const player = async (
-    codecs = ["pcm", "opus"],
+    codecs: Codec[] = ["pcm", "opus"],
     identity = Identity.generate()
   ) => {
     let chunks = new Set<string>(),
@@ -1003,7 +1020,7 @@ async function concert(t: TestContext) {
         encryption: { identity, suite: "25519_AESGCM_SHA256" },
         playerSupport: {
           supported_formats: codecs.map((codec) => ({
-            codec: codec as AudioCodec,
+            codec: codecOf[codec],
             sample_rate: 48_000,
             channels: 2,
             bit_depth: 16,
@@ -1017,7 +1034,7 @@ async function concert(t: TestContext) {
     client.addAudioChunkListener((at, data, { codec }) => {
       stamps.push(at);
       const wire = [200, 1200].includes(data.length) ? "opus" : "pcm";
-      chunks.add(codec === wire ? wire : `${wire} labelled ${codec}`);
+      chunks.add(codec === codecOf[wire] ? wire : `${wire} labelled ${codec}`);
       count++;
     });
     await client.connect(url);
@@ -1035,7 +1052,7 @@ async function concert(t: TestContext) {
       },
       heard: () => count,
       stamps,
-      async asksFor(codec: string, { away = false, rate = 48_000 } = {}) {
+      async asksFor(codec: Codec, { away = false, rate = 48_000 } = {}) {
         if (away) {
           await client.sendAvailable(false);
           await sleep(100);
@@ -1043,7 +1060,7 @@ async function concert(t: TestContext) {
         await client.sendPlayerState({
           state: ClientStateType.SYNCHRONIZED,
           format: {
-            codec: codec as AudioCodec,
+            codec: codecOf[codec],
             sample_rate: rate,
             channels: 2,
             bit_depth: 16,
@@ -1405,7 +1422,7 @@ void test(
         ({ status }) => void states.push(status)
       );
     audio.registerSource("capture", liveCapture);
-    group.screens(null as never);
+    wrongly(group.screens, null);
     await until(() => states.at(-1) === "error");
     const { port } = new URL(present(await audio.directUpload("capture"))),
       socket = connect(Number(port), "127.0.0.1");
@@ -1414,7 +1431,7 @@ void test(
       "GET // HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"
     );
     await once(socket, "close");
-    group.screens(null as never);
+    wrongly(group.screens, null);
     await until(() => states.length === 2);
   }
 );
@@ -1425,10 +1442,10 @@ void test(
   async (t) => {
     const processes = process.getBuiltinModule("node:child_process");
     const spawn = t.mock.method(processes, "spawn", () => {
-      const child = Object.assign(new EventEmitter(), { kill: () => false });
+      const child = Object.assign(new ChildProcess(), { kill: () => false });
       setImmediate(() => child.emit("error", new Error("spawn ffmpeg EMFILE")));
       setImmediate(() => child.emit("close", -24, null));
-      return child as ChildProcess;
+      return child;
     });
     syncBuiltinESMExports();
     const failed: string[] = [];
@@ -1467,7 +1484,7 @@ void test(
     group.send({
       type: "load",
       playbackId: "programme",
-      source: `http://127.0.0.1:${(web.address() as { port: number }).port}/tone.wav`,
+      source: `http://127.0.0.1:${portOf(web)}/tone.wav`,
     });
     await until(() => failed.length === 2);
     await sleep(50);
@@ -1510,7 +1527,7 @@ void test(
       audio.accept(socket, request)
     );
     await listening(server);
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const url = `ws://127.0.0.1:${portOf(server)}`;
     const frames: number[] = [];
     const healthy = listenerWith("healthy", 1 << 20),
       full = listenerWith("full", 512),
@@ -1567,12 +1584,10 @@ void test(
     });
     await until(() => frames.length > 20);
     for (const client of [frozen, muted]) {
-      const clock = client as unknown as {
-        scheduleTimeSync(): void;
-        stopTimeSync(): void;
-      };
-      clock.scheduleTimeSync = () => {};
-      clock.stopTimeSync();
+      const stopTimeSync = byName(client, "stopTimeSync");
+      byName(client, "scheduleTimeSync");
+      Object.assign(client, { scheduleTimeSync: nothing });
+      stopTimeSync();
     }
     await sleep(4000);
     assert.deepEqual(audio.status().stalled, ["full"]);

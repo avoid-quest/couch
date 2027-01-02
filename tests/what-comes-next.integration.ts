@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import dns from "node:dns";
 import { createServer, type ServerResponse } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
-import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { authorityFixture, until } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
-import { present, listening } from "./values.fixture";
+import { present, listening, portOf } from "./values.fixture";
 
 const entry = (id: string) => ({
   id,
@@ -220,7 +219,7 @@ async function files(t: TestContext) {
     server.closeAllConnections();
     server.close();
   });
-  const { port } = server.address() as AddressInfo;
+  const port = portOf(server);
   return (id: string) => ({
     id,
     title: id,

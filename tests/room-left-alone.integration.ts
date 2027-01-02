@@ -10,7 +10,7 @@ import { playbackCapabilities } from "../src/client/components/PlaybackTransport
 import { resultRefused } from "./hub-authority.fixture";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { present, listening, nothing } from "./values.fixture";
+import { present, listening, nothing, portOf } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
 const isListening = (client: { messages: WholeMessage[] }) => {
@@ -306,7 +306,7 @@ const heldFilm = async () => {
     });
   });
   await listening(server);
-  const { port } = server.address() as { port: number };
+  const port = portOf(server);
   return {
     source: `http://127.0.0.1:${port}/film.m3u8`,
     hold() {

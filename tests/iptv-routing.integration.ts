@@ -36,6 +36,7 @@ import {
   closed,
   listening,
   statusOf,
+  jsonIn,
 } from "./values.fixture";
 import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
@@ -62,9 +63,8 @@ const nativeRecords = (path: string) =>
         .split("\n")
         .slice(0, -1)
         .filter((line) => line.trim())
-        .map(
-          (line) =>
-            JSON.parse(line) as { pid: number; source: string; filter?: string }
+        .map((line) =>
+          jsonIn<{ pid: number; source: string; filter?: string }>(line)
         )
     : [];
 
@@ -288,7 +288,11 @@ async function fixture(raw = false) {
             process.kill(pid, 0);
             return false;
           } catch (error) {
-            return (error as NodeJS.ErrnoException).code === "ESRCH";
+            return (
+              error instanceof Error &&
+              "code" in error &&
+              error.code === "ESRCH"
+            );
           }
         })
       );

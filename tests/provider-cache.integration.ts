@@ -4,7 +4,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createProviders } from "../src/server/providers/index";
 import type { BrowseRequest, ProviderPage } from "../src/shared/providers";
-import { present, statusOf } from "./values.fixture";
+import { present, statusOf, standIn } from "./values.fixture";
 
 const page: ProviderPage = { items: [], title: "Shared result" };
 const tick = () => nextTurn();
@@ -27,9 +27,9 @@ function catalog(
 ) {
   return createProviders({
     databasePath: ":memory:",
-    browse: { bandcamp: browse, twitch: browse } as Parameters<
-      typeof createProviders
-    >[0]["browse"],
+    browse: standIn<
+      NonNullable<Parameters<typeof createProviders>[0]["browse"]>
+    >({ bandcamp: browse, twitch: browse }),
   });
 }
 

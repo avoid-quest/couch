@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present, closed, listening } from "./values.fixture";
+import { present, closed, listening, portOf } from "./values.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const languages = ["en", "it"];
@@ -45,7 +45,7 @@ async function fixture(t: TestContext, selectedLive = false) {
   });
   const f = await liveFixture();
   t.after(() => f.close());
-  const source = `http://127.0.0.1:${(media.address() as { port: number }).port}/master.m3u8`;
+  const source = `http://127.0.0.1:${portOf(media)}/master.m3u8`;
   resultOk(
     await f.receiver.command({
       type: "preferences",

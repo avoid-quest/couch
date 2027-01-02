@@ -23,7 +23,13 @@ import { WebSocketServer } from "ws";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
-import { present, progressOf, closed, listening } from "./values.fixture";
+import {
+  present,
+  progressOf,
+  closed,
+  listening,
+  byName,
+} from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -248,17 +254,13 @@ async function fixture(
     });
     client.addStreamStartListener(() => streams.push("start"));
     client.addStreamClearListener(() => streams.push("clear"));
-    const raw = client as unknown as {
-      handleStreamClear(message: {
-        payload: { from_timestamp?: number };
-      }): void;
-    };
-    const cleared = raw.handleStreamClear.bind(client);
-    raw.handleStreamClear = (message) => {
+    const cleared = byName(client, "handleStreamClear");
+    const clear = (message: { payload: { from_timestamp?: number } }) => {
       const from = message.payload.from_timestamp ?? serverNowUs();
       kept = kept.filter((frame) => frame.timestamp < from);
       cleared(message);
     };
+    Object.assign(client, { handleStreamClear: clear });
     client.addStreamEndListener((wantedRoles) =>
       streams.push(wantedRoles ? `end ${wantedRoles.join(",")}` : "end")
     );
@@ -1414,7 +1416,8 @@ async function lastSeconds(
     silence: (heard = speaker.heard) => {
       const sounds = heard.filter(({ to }) => to > 0);
       assert.equal(sounds.length, 2, JSON.stringify(sounds));
-      const [last, next] = sounds as [(typeof sounds)[0], (typeof sounds)[0]];
+      const last = present(sounds[0]),
+        next = present(sounds[1]);
       assert.equal(last.to, 29_999);
       assert.ok(next.from <= 1);
       return (next.end - last.end) / 1000 - next.to;

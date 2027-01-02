@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createProviders } from "../src/server/providers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { browseSoundCloud } from "../src/server/providers/soundcloud";
-import { statusOf } from "./values.fixture";
+import { statusOf, fetching, standIn } from "./values.fixture";
 
 void test("SoundCloud details reuse fresh search metadata without resolving again", async (t) => {
   let apiCalls = 0;
@@ -31,32 +31,31 @@ void test("SoundCloud details reuse fresh search metadata without resolving agai
       ],
     },
   };
-  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
-    Promise.try(() => {
-      const url = new URL(input instanceof Request ? input.url : String(input));
-      if (url.href === "https://soundcloud.com/")
-        return new Response(
-          '<script crossorigin src="https://a-v2.sndcdn.com/assets/app.js"></script>'
-        );
-      if (url.href === "https://a-v2.sndcdn.com/assets/app.js")
-        return new Response('var cfg={client_id:"cid_integration"};');
-      if (url.hostname === "api-v2.soundcloud.com") {
-        apiCalls++;
-        if (url.pathname === "/search/tracks")
-          return Response.json({ collection: [track], total_results: 1 });
-        if (
-          url.pathname === "/resolve" &&
-          url.searchParams.get("url") === trackUrl
-        )
-          return Response.json(track);
-      }
-      return new Response("Not found", { status: 404 });
-    })) as typeof fetch;
+  catalogueTransport.fetch = fetching((asked) => {
+    const url = new URL(asked);
+    if (url.href === "https://soundcloud.com/")
+      return new Response(
+        '<script crossorigin src="https://a-v2.sndcdn.com/assets/app.js"></script>'
+      );
+    if (url.href === "https://a-v2.sndcdn.com/assets/app.js")
+      return new Response('var cfg={client_id:"cid_integration"};');
+    if (url.hostname === "api-v2.soundcloud.com") {
+      apiCalls++;
+      if (url.pathname === "/search/tracks")
+        return Response.json({ collection: [track], total_results: 1 });
+      if (
+        url.pathname === "/resolve" &&
+        url.searchParams.get("url") === trackUrl
+      )
+        return Response.json(track);
+    }
+    return new Response("Not found", { status: 404 });
+  });
   const providers = createProviders({
     databasePath: ":memory:",
-    browse: { soundcloud: browseSoundCloud } as Parameters<
-      typeof createProviders
-    >[0]["browse"],
+    browse: standIn<
+      NonNullable<Parameters<typeof createProviders>[0]["browse"]>
+    >({ soundcloud: browseSoundCloud }),
   });
   const details = () =>
     providers.handle(

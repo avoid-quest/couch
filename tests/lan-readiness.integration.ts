@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import * as https from "node:https";
-import { createServer, type AddressInfo } from "node:net";
+import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -11,7 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
 import { createLanListener, selectLan } from "../src/server/lan-listener";
-import { present, closed } from "./values.fixture";
+import { present, closed, portOf } from "./values.fixture";
 
 const interfaces = networkInterfaces();
 const candidate = (() => {
@@ -24,7 +24,7 @@ const candidate = (() => {
 })();
 const probe = createServer().listen(0);
 await once(probe, "listening");
-const { port } = probe.address() as AddressInfo;
+const port = portOf(probe);
 await closed(probe);
 
 async function fixture(

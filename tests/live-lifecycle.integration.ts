@@ -6,7 +6,7 @@ import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present } from "./values.fixture";
+import { present, byName } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const publication = {
@@ -66,13 +66,13 @@ async function fixture(t: TestContext) {
     );
     clients.push(client);
     if (minBufferMs === null) {
-      const declaring = client as unknown as {
-        fullPlayerState(): Record<string, unknown>;
-      };
-      const full = declaring.fullPlayerState.bind(client);
-      declaring.fullPlayerState = () => ({
-        ...full(),
-        min_buffer_ms: undefined,
+      const full = byName(client, "fullPlayerState");
+      Object.assign(client, {
+        fullPlayerState: () => {
+          const state = full();
+          assert.ok(typeof state === "object");
+          return { ...state, min_buffer_ms: undefined };
+        },
       });
     }
     const frames: {

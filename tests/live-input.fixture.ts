@@ -28,7 +28,6 @@ import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type {
   Action,
-  PlaybackCommand,
   PlayerState,
   ServerMessage,
   SessionState,
@@ -36,7 +35,7 @@ import type {
 import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
-import { urlOf, textIn, present } from "./values.fixture";
+import { urlOf, textIn, present, jsonIn } from "./values.fixture";
 import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
@@ -275,14 +274,14 @@ setInterval(() => {}, 1000);
           socket.send(aliveMessage);
           return promise;
         },
-        load: () => {
-          const message = messages.findLast(
-            (sent) => sent.type === "player" && sent.command.type === "load"
-          );
-          return message?.type === "player"
-            ? (message.command as Extract<PlaybackCommand, { type: "load" }>)
-            : undefined;
-        },
+        load: () =>
+          messages
+            .flatMap((sent) =>
+              sent.type === "player" && sent.command.type === "load"
+                ? [sent.command]
+                : []
+            )
+            .at(-1),
       };
     }
     const publisher = await connect(0),
@@ -295,7 +294,7 @@ setInterval(() => {}, 1000);
     const answerUploads = (client: { socket: WebSocket }, device = 0) => {
       const mine = new Set<WebSocket>();
       client.socket.on("message", (data) => {
-        const message = JSON.parse(textIn(data)) as ServerMessage;
+        const message = jsonIn<ServerMessage>(textIn(data));
         if (message.type !== "livePeers") return;
         const open = uploads.get(message.sourceId);
         if (message.upload && !open) {
@@ -461,9 +460,8 @@ setInterval(() => {}, 1000);
           ? readFileSync(encoderLog, "utf8")
               .trim()
               .split("\n")
-              .map(
-                (line) =>
-                  JSON.parse(line) as { pid: number; cwd: string; args: string }
+              .map((line) =>
+                jsonIn<{ pid: number; cwd: string; args: string }>(line)
               )
           : [],
       restart: async () => {

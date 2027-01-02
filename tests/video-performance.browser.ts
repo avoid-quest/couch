@@ -14,6 +14,25 @@ import type { PlayerState } from "../src/shared/protocol";
 import { present, wait } from "./page.fixture";
 import { mountUiAudit } from "./ui-audit.browser";
 
+declare global {
+  interface Window {
+    MediaStreamTrackGenerator?: unknown;
+    MediaStreamTrackProcessor?: new (options: {
+      track: MediaStreamTrack;
+      maxBufferSize: number;
+    }) => { readable: ReadableStream<VideoFrame> };
+    nativePresentation?: boolean;
+    prepareVideoReceiver?: (
+      bridge: ReceiverBridge
+    ) => Promise<SecondaryFixture>;
+    probeFrames?: boolean;
+    receiveVideo?: (message: LiveSignalMessage) => void;
+  }
+  interface VideoFrame {
+    metadata?: () => unknown;
+  }
+}
+
 const percentile = (values: number[], fraction: number) =>
   values.toSorted((a, b) => a - b)[
     Math.min(values.length - 1, Math.floor(values.length * fraction))
@@ -83,10 +102,7 @@ export async function prepareVideo(
   const audit = await mountUiAudit();
   const errors: string[] = [];
   const peers: RTCPeerConnection[] = [];
-  const frameGlobals = window as Window & {
-    MediaStreamTrackGenerator?: unknown;
-    nativePresentation?: boolean;
-  };
+  const frameGlobals = window;
   const NativeGenerator = frameGlobals.MediaStreamTrackGenerator;
   if (frameGlobals.nativePresentation)
     frameGlobals.MediaStreamTrackGenerator = undefined;
@@ -280,13 +296,8 @@ export async function prepareVideo(
         secondaryFrame.addEventListener("load", () => loaded.resolve());
         document.body.append(secondaryFrame);
         await loaded.promise;
-        const other = secondaryFrame.contentWindow as Window & {
-          prepareVideoReceiver: (
-            bridge: ReceiverBridge
-          ) => Promise<SecondaryFixture>;
-          receiveVideo?: (message: LiveSignalMessage) => void;
-        };
-        const preparing = other.prepareVideoReceiver({
+        const other = present(secondaryFrame.contentWindow);
+        const preparing = present(other.prepareVideoReceiver)({
           source,
           send: (message) => present(publisher).receive(message),
         });
@@ -324,11 +335,7 @@ export async function prepareVideo(
           ],
         });
       if (external)
-        (
-          window as Window & {
-            receiveVideo?: (message: LiveSignalMessage) => void;
-          }
-        ).receiveVideo = (message) => present(receiver).receive(message);
+        window.receiveVideo = (message) => present(receiver).receive(message);
     } else
       play({
         type: "load",
@@ -366,18 +373,8 @@ export async function prepareVideo(
         for (const viewer of peer.getReceivers())
           if (viewer.track.kind === "audio" && "jitterBufferTarget" in viewer)
             viewer.jitterBufferTarget = audioJitter;
-    if (
-      (window as Window & { probeFrames?: boolean }).probeFrames &&
-      video.srcObject instanceof MediaStream
-    ) {
-      const Processor = (
-        window as Window & {
-          MediaStreamTrackProcessor?: new (options: {
-            track: MediaStreamTrack;
-            maxBufferSize: number;
-          }) => { readable: ReadableStream<VideoFrame> };
-        }
-      ).MediaStreamTrackProcessor;
+    if (window.probeFrames && video.srcObject instanceof MediaStream) {
+      const Processor = window.MediaStreamTrackProcessor;
       if (!Processor) throw new Error("Frame processor unavailable");
       processorTrack = present(video.srcObject.getVideoTracks()[0]).clone();
       processorReader = new Processor({
@@ -392,9 +389,7 @@ export async function prepareVideo(
             processorFrames.push({
               now: performance.now(),
               timestamp: value.timestamp,
-              metadata: (
-                value as VideoFrame & { metadata?: () => unknown }
-              ).metadata?.(),
+              metadata: value.metadata?.(),
             });
           value.close();
         }

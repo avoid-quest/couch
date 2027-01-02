@@ -89,7 +89,7 @@ void test(
       present(socket).once("error", done.reject);
       await done.promise;
       const response = await api(phone, "/api/updates/targets");
-      const targets = (await response.json()) as UpdateTarget[];
+      const targets = await bodyOf<UpdateTarget[]>(response);
       assert.deepEqual(
         targets.map((target) => [target.id, target.name]),
         [

@@ -11,7 +11,7 @@ import { crc32 } from "node:zlib";
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { serveLiveStun } from "../src/server/live-stun";
-import { present } from "./values.fixture";
+import { present, bytesOf } from "./values.fixture";
 
 void test("LAN STUN returns the receiver's real address and port", async () => {
   const server = await serveLiveStun(
@@ -30,7 +30,7 @@ void test("LAN STUN returns the receiver's real address and port", async () => {
       signal: AbortSignal.timeout(1000),
     });
     client.send(request, server.port, "127.0.0.1");
-    const [response] = (await reply) as [Buffer];
+    const response = await bytesOf(reply);
     assert.equal(response.readUInt16BE(0), 0x0101);
     assert.equal(response.readUInt16BE(2), response.length - 20);
     assert.deepEqual(response.subarray(4, 20), request.subarray(4, 20));
@@ -94,7 +94,7 @@ void test(
         server.port,
         "127.0.0.1"
       );
-      const [reply] = (await routed) as [Buffer];
+      const reply = await bytesOf(routed);
       assert.equal(
         reply.toString("hex", 8, 20),
         request.toString("hex", 8, 20)
@@ -170,7 +170,7 @@ void test(
         hub.server.port,
         present(lan).address
       );
-      const [response] = (await reply) as [Buffer];
+      const response = await bytesOf(reply);
       assert.equal(response.readUInt16BE(26) ^ 0x2112, client.address().port);
       const off = await fetch(`${hub.origin}/api/settings/sharing`, {
         method: "POST",

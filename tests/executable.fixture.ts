@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { WorkerOptions } from "node:worker_threads";
 
+import { jsonIn } from "./values.fixture";
+
 export const executableName = (name: string) =>
   name + (process.platform === "win32" && !name.endsWith(".exe") ? ".exe" : "");
 
@@ -62,7 +64,7 @@ function redirect(
     }
     return child;
   };
-  cp.spawn = ((file: string, args: string[], options: SpawnOptions) => {
+  const start = (file: string, args: string[], options: SpawnOptions) => {
     const [command, argv] = argumentsFor(file, args);
     const child = spawn(command, argv, options);
     if (file === native?.path && !args.includes("-version"))
@@ -75,13 +77,14 @@ function redirect(
         }) + "\n"
       );
     return command !== file ? record(child) : child;
-  }) as typeof cp.spawn;
-  cp.execFile = ((file: string, args: string[], ...rest: unknown[]) => {
+  };
+  const run = (file: string, args: string[], ...rest: unknown[]) => {
     const [command, argv] = argumentsFor(file, args);
     const child = Reflect.apply(execFile, cp, [command, argv, ...rest]);
     return command !== file ? record(child) : child;
-  }) as typeof cp.execFile;
-  Object.defineProperty(cp.execFile, promisify.custom, {
+  };
+  Object.assign(cp, { spawn: start, execFile: run });
+  Object.defineProperty(run, promisify.custom, {
     value: (file: string, args: string[], options: ExecFileOptions) => {
       const [command, argv] = argumentsFor(file, args);
       const promise = promisify(execFile)(command, argv, options);
@@ -133,10 +136,7 @@ export function nodeExecutables(
       .trim()
       .split("\n")
       .filter(Boolean)) {
-      const { pid, closed } = JSON.parse(line) as {
-        pid: number;
-        closed: boolean;
-      };
+      const { pid, closed } = jsonIn<{ pid: number; closed: boolean }>(line);
       if (closed) pids.delete(pid);
       else pids.add(pid);
     }

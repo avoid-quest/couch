@@ -54,7 +54,7 @@ async function fixture() {
       method,
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-  const poll = (code: string, secret: string) =>
+  const poll = (code: string, secret: string | null) =>
     post("/api/pair/tv/poll", { code, secret });
   return {
     hub,
@@ -91,13 +91,11 @@ void test("an admin approves a TV's code and the TV collects its credentials onc
       409,
       "a code is approved once"
     );
-    const credentials = (await bodyOf(
-      f.poll(request.code, request.secret)
-    )) as {
+    const credentials = await bodyOf<{
       token: string;
       installationId: string;
       device: { id: string; role: string };
-    };
+    }>(f.poll(request.code, request.secret));
     assert.equal(credentials.device.id, request.id);
     assert.equal(credentials.device.role, "controller");
     assert.ok(credentials.installationId);
@@ -146,7 +144,7 @@ void test("a wrong secret collects nothing", async () => {
       `${request.secret}x`,
       null,
     ]) {
-      const response = await f.poll(request.code, secret as string);
+      const response = await f.poll(request.code, secret);
       assert.equal(response.status, 401);
       const refusal = await bodyOf<object>(response);
       assert.ok(!("token" in refusal));

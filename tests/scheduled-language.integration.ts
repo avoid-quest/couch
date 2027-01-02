@@ -18,7 +18,13 @@ import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import { prepareSource } from "../src/server/source-preparation";
 import type { PlayerState } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
-import { present, closed, listening } from "./values.fixture";
+import {
+  present,
+  closed,
+  listening,
+  portOf,
+  onUpgrade,
+} from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const until = async (check: () => boolean, label: string) => {
@@ -175,11 +181,11 @@ for (const choice of cases)
       changed() {},
       ffmpeg: () => Promise.resolve(decoder),
     });
-    server.on("upgrade", (request, socket, head) =>
-      core.upgrade(request, socket as import("node:net").Socket, head)
+    onUpgrade(server, (request, socket, head) =>
+      core.upgrade(request, socket, head)
     );
     await listening(server);
-    const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const origin = `http://127.0.0.1:${portOf(server)}`;
     const prepared = await prepareSource(
       { source: `${origin}/master.m3u8` },
       { picture: false, sound: true },

@@ -248,7 +248,7 @@ void test(
         () => {}
       );
       t.after(() => source.close());
-      const beside = { opus: [] as number[], pcm: [] as number[] };
+      const beside: Record<"opus" | "pcm", number[]> = { opus: [], pcm: [] };
       source.subscribe((event) => {
         if (event.type === "chunk")
           beside[event.wire].push(

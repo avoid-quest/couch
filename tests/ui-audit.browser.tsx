@@ -25,7 +25,7 @@ import { isTvPresentation } from "../src/client/session/presentation";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
 import { avoidRadioPlaylistId } from "../src/shared/radio";
-import { present, wait as waitFor } from "./page.fixture";
+import { present, wait as waitFor, playing } from "./page.fixture";
 
 const wait = (ms = 160) => waitFor(ms);
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";
@@ -367,7 +367,7 @@ export async function mountUiAudit(
     versions: {},
     administratorClaimed: true,
   };
-  let gate = {
+  let gate = playing<SessionGateValue>({
     credentials: {
       origin: location.origin,
       token: "visual-fixture",
@@ -397,15 +397,13 @@ export async function mountUiAudit(
         actions.push(action);
         return true;
       }),
-    setError: () => {},
     offerUndo: () => {},
     unpair: () => {},
     setCredentials: () => {},
     remoteControlEnabled: true,
     booting: false,
-    error: null,
     state: baseState,
-  } as unknown as SessionGateValue;
+  });
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -455,7 +453,7 @@ export async function mountUiAudit(
             subtitle: undefined,
           }
         : entry;
-      gate = {
+      gate = playing<SessionGateValue>({
         ...gate,
         state: {
           ...baseState,
@@ -467,7 +465,7 @@ export async function mountUiAudit(
           ],
           playbacks: [{ ...baseState.playbacks[0], audioOnly: !options.video }],
         },
-      } as SessionGateValue;
+      });
       render();
       await router.navigate({ href });
       await wait(350);

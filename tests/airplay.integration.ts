@@ -33,18 +33,19 @@ import { openStore } from "../src/server/store";
 import type { AirPlayState } from "../src/shared/airplay";
 import type {
   Action,
-  PlaybackCommand,
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
 import { resultRefused, resultOk } from "./hub-authority.fixture";
 import {
-  urlOf,
   present,
   never,
   statusOf,
   bodyOf,
   textIn,
+  jsonIn,
+  bytesOf,
+  fetching,
 } from "./values.fixture";
 import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
@@ -56,12 +57,10 @@ const linux =
   spawnSync("setpriv", ["--version"], { stdio: "ignore" }).status === 0;
 
 if (process.env.COUCH_TEST_AIRPLAY_CORE) {
-  const { executable, directory } = JSON.parse(
-    process.env.COUCH_TEST_AIRPLAY_CORE
-  ) as {
+  const { executable, directory } = jsonIn<{
     executable: string;
     directory: string;
-  };
+  }>(process.env.COUCH_TEST_AIRPLAY_CORE);
   createAirPlay({
     executable,
     directory,
@@ -196,10 +195,11 @@ async function fixture(
   { uxplay: replacement }: { uxplay?: string } = {}
 ) {
   const fetchLocal = globalThis.fetch;
-  globalThis.fetch = ((input, init) =>
-    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(urlOf(input))
-      ? fetchLocal(input, init)
-      : Promise.resolve(new Response(""))) as typeof fetch;
+  globalThis.fetch = fetching((url, init) =>
+    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(url)
+      ? fetchLocal(url, init)
+      : new Response("")
+  );
   const directory = await mkdtemp(join(tmpdir(), "couch-airplay-")),
     databasePath = join(directory, "data", "couch.sqlite");
   const uxplay = join(directory, "uxplay"),
@@ -327,14 +327,14 @@ async function fixture(
         socket.send(JSON.stringify({ type: "command", requestId, action }));
         return promise;
       },
-      load: () => {
-        const message = messages.findLast(
-          (sent) => sent.type === "player" && sent.command.type === "load"
-        );
-        return message?.type === "player"
-          ? (message.command as Extract<PlaybackCommand, { type: "load" }>)
-          : undefined;
-      },
+      load: () =>
+        messages
+          .flatMap((sent) =>
+            sent.type === "player" && sent.command.type === "load"
+              ? [sent.command]
+              : []
+          )
+          .at(-1),
     };
   };
   const next = async (count: number) => {
@@ -467,7 +467,7 @@ void test(
             headers: { Origin: hub.origin },
           });
       assert.equal(response.status, 200);
-      const details = (await response.json()) as Record<string, unknown>;
+      const details = await bodyOf<Record<string, unknown>>(response);
       assert.equal(details.airplay, "available");
       for (const field of ["enabled", "status", "code", "sender", "error"])
         assert.equal(field in details, false);
@@ -728,7 +728,7 @@ void test(
     assert.equal(await statusOf(airplay()), "receiving");
     assert.equal(await senderOf(airplay()), "Kitchen iPhone");
     const response = await fetch(`${hub.origin}/api/connection`);
-    const publicDetails = (await response.json()) as Record<string, unknown>;
+    const publicDetails = await bodyOf<Record<string, unknown>>(response);
     assert.equal(
       publicDetails.airplay,
       "available",
@@ -1252,7 +1252,7 @@ void test(
     const before = code;
     const response = await request("/api/settings/airplay/code", { body: {} });
     assert.equal(response.status, 200);
-    const after = ((await response.json()) as AirPlayState).code;
+    const { code: after } = await bodyOf<AirPlayState>(response);
     assert.notEqual(after, before);
     await until(() => !alive(fake.pid));
     fake = await next(2);
@@ -1300,7 +1300,8 @@ void test(
       body: { enabled: false },
     });
     assert.equal(response.status, 200);
-    assert.equal(((await response.json()) as AirPlayState).askCode, false);
+    const answered = await bodyOf<AirPlayState>(response);
+    assert.equal(answered.askCode, false);
     await until(() => !alive(fake.pid));
     fake = await next(2);
     assert.equal(await readFile(startup, "utf8"), "");
@@ -1450,7 +1451,8 @@ const ask = async (socket: NetSocket, sequence: number) => {
   socket.write(
     `GET /info RTSP/1.0\r\nCSeq: ${sequence}\r\nUser-Agent: AirPlay/800.0\r\n\r\n`
   );
-  return String(((await once(socket, "data")) as [Buffer])[0]);
+  const bytes = await bytesOf(once(socket, "data"));
+  return bytes.toString();
 };
 void test(
   "the real UxPlay starts with Couch's arguments, and a connection that never pairs publishes nothing",
@@ -1575,13 +1577,10 @@ const portsIn = (plist: Buffer) => {
       );
     throw new Error(`unexpected binary plist object ${kind}`);
   };
-  return present(
-    (
-      object(Number(plist.readBigUInt64BE(plist.length - 16))) as {
-        streams: { dataPort: number; controlPort: number }[];
-      }
-    ).streams[0]
-  );
+  const { streams } = jsonIn<{
+    streams: { dataPort: number; controlPort: number }[];
+  }>(JSON.stringify(object(Number(plist.readBigUInt64BE(plist.length - 16)))));
+  return present(streams[0]);
 };
 void test(
   "the real UxPlay sets up sound only for a sender that answers with the code",

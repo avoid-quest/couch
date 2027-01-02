@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { createLiveStreams } from "../src/server/live-stream";
-import { textIn, present, closed, statusOf } from "./values.fixture";
+import { textIn, present, closed, statusOf, firstOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -119,7 +119,8 @@ async function fixture(t: TestContext) {
     const messages: { type: string; error?: string }[] = [];
     client.on("message", (data) => messages.push(JSON.parse(textIn(data))));
     await once(client, "open");
-    const [socket] = (await connected) as [WebSocket];
+    const socket = await firstOf(connected);
+    assert.ok(socket instanceof WebSocket);
     const accepted = streams.accept(sourceId, socket);
     if (!accepted) socket.close();
     return { client, socket, messages, accepted };

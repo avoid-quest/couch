@@ -20,7 +20,7 @@ import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present, closed, listening } from "./values.fixture";
+import { present, closed, listening, jsonIn } from "./values.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
 async function webFixture(t: TestContext) {
@@ -50,7 +50,7 @@ process.stdin.resume();
         ? readFileSync(decodeLog, "utf8")
             .split("\n")
             .filter(Boolean)
-            .map((line) => JSON.parse(line) as string[])
+            .map((line) => jsonIn<string[]>(line))
         : [],
     close: async () => {
       const forcedPlayback = await f.close();

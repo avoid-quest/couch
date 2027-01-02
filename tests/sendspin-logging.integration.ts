@@ -15,7 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 import { nodeExecutables } from "./executable.fixture";
-import { present, closed, listening } from "./values.fixture";
+import { present, closed, listening, portOf } from "./values.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -54,7 +54,7 @@ async function fixture(t: TestContext) {
   const load: SyncedLoad = {
     type: "load",
     playbackId: "p".repeat(36),
-    source: `http://127.0.0.1:${(source.address() as { port: number }).port}/input?sig=synthetic-secret`,
+    source: `http://127.0.0.1:${portOf(source)}/input?sig=synthetic-secret`,
   };
   t.after(async () => {
     group.close();

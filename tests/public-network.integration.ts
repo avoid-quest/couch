@@ -3,7 +3,7 @@ import dns from "node:dns";
 import type { LookupOptions } from "node:dns";
 import { once } from "node:events";
 import http from "node:http";
-import net, { type LookupFunction, type AddressInfo } from "node:net";
+import net, { type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import { test, type TestContext } from "node:test";
 import tls from "node:tls";
@@ -30,7 +30,14 @@ import {
 } from "../src/server/public-network";
 import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
-import { urlOf, present, closed, statusOf, urisIn } from "./values.fixture";
+import {
+  present,
+  closed,
+  statusOf,
+  urisIn,
+  portOf,
+  fetching,
+} from "./values.fixture";
 
 const told = (options: LookupOptions) => {
   const { promise, resolve } = Promise.withResolvers<unknown[]>();
@@ -78,7 +85,7 @@ void test("literal and DNS private targets never reach a local sentinel", async 
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => closed(server));
-  const port = (server.address() as AddressInfo).port;
+  const port = portOf(server);
   let lookups = 0;
   t.mock.method(
     dns.promises,
@@ -116,7 +123,7 @@ void test("Kit's sources leave Core's runtime through Kit's pinned client, which
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => closed(server));
-  const port = (server.address() as AddressInfo).port;
+  const port = portOf(server);
   t.mock.method(dns.promises, "lookup", () =>
     Promise.resolve([{ address: "127.0.0.1", family: 4 }])
   );
@@ -170,7 +177,7 @@ void test("public HLS relay rejects signed private variants, keys and segments b
   sentinel.listen(0, "127.0.0.1");
   await once(sentinel, "listening");
   t.after(() => closed(sentinel));
-  const local = `http://127.0.0.1:${(sentinel.address() as AddressInfo).port}`;
+  const local = `http://127.0.0.1:${portOf(sentinel)}`;
   const master = "https://public-media.test/master.m3u8";
   const manifests = [
     `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\n${local}/variant.m3u8\n`,
@@ -178,14 +185,14 @@ void test("public HLS relay rejects signed private variants, keys and segments b
   ];
   const denied: string[] = [];
   for (const manifest of manifests) {
-    const request = (async (input, init) => {
-      if (urlOf(input) !== master) return publicFetch(input, init);
+    const request = fetching(async (url, init) => {
+      if (url !== master) return publicFetch(url, init);
       const response = new Response(manifest, {
         headers: { "Content-Type": "application/vnd.apple.mpegurl" },
       });
       Object.defineProperty(response, "url", { value: master });
       return response;
-    }) as typeof fetch;
+    });
     const relay = createPassThrough((id) => id === "guarded", request);
     const media = await relay.prepare(
       "guarded",
@@ -224,17 +231,17 @@ void test("Core's media listener is literal loopback, guarded and media-only", a
   sentinel.listen(0, "127.0.0.1");
   await once(sentinel, "listening");
   t.after(() => closed(sentinel));
-  const port = (sentinel.address() as AddressInfo).port;
+  const port = portOf(sentinel);
   const master = "https://public-media.test/master.m3u8";
-  const request = (async (input, init) => {
-    if (urlOf(input) !== master) return publicFetch(input, init);
+  const request = fetching(async (url, init) => {
+    if (url !== master) return publicFetch(url, init);
     const response = new Response(
       `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nhttp://127.0.0.1:${port}/private.m3u8\n`,
       { headers: { "Content-Type": "application/vnd.apple.mpegurl" } }
     );
     Object.defineProperty(response, "url", { value: master });
     return response;
-  }) as typeof fetch;
+  });
   const relay = createPassThrough((id) => id === "core", request);
   t.after(() => relay.close());
   const origin = await relay.coreOrigin();
@@ -327,7 +334,7 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
             "93.184.216.34"
           );
         await listening;
-        socket.connect((server.address() as AddressInfo).port, "127.0.0.1");
+        socket.connect(portOf(server), "127.0.0.1");
         await once(socket, "connect");
         protocols.set(present(socket.localPort), protocol);
         if (protocol === "https:") socket.emit("secureConnect");
@@ -357,7 +364,7 @@ void test("public fetch preserves the original URL host and streams its response
   assert.equal(await response.text(), "public content");
   assert.equal(calls[0]?.url.hostname, "media.public.test");
   assert.equal(
-    (present(calls[0]).options.headers as Record<string, string>).host,
+    present(calls[0]).options.headers.host,
     "media.public.test:8443"
   );
   assert.equal(typeof calls[0]?.options.lookup, "function");
@@ -463,7 +470,7 @@ void test("every HLS preview hop retains public DNS and redirect checks, without
       "https://rebound.test/private",
     ]) {
       const calls = transport(t, (call) => {
-        const headers = call.options.headers as Record<string, string>;
+        const headers = call.options.headers;
         assert.equal(headers["user-agent"], "Couch");
         assert.equal(headers.authorization, undefined);
         assert.equal(headers.cookie, undefined);
@@ -576,7 +583,7 @@ void test("public redirects strip credentials, change POST to GET, and expose th
   assert.equal(calls[0]?.upload, "payload");
   assert.equal(calls[1]?.options.method, "GET");
   assert.equal(calls[1]?.upload, "");
-  const headers = calls[1]?.options.headers as Record<string, string>;
+  const headers = calls[1]?.options.headers;
   assert.equal(headers.host, "cdn.public.test");
   assert.equal(headers.authorization, undefined);
   assert.equal(headers.cookie, undefined);
@@ -622,7 +629,7 @@ void test("redirects keep same-origin credentials but never restore them after a
   assert.equal(await response.text(), "done");
   assert.equal(calls.length, 4);
   for (const [index, call] of calls.entries()) {
-    const headers = call.options.headers as Record<string, string>;
+    const headers = call.options.headers;
     assert.equal(
       headers.authorization,
       index < 2 ? "Bearer private" : undefined
@@ -659,14 +666,8 @@ for (const [label, referer, expected] of [
       headers: { rEfErEr: referer },
     });
     assert.equal(await response.text(), "done");
-    assert.equal(
-      (present(calls[0]).options.headers as Record<string, string>).referer,
-      referer
-    );
-    assert.equal(
-      (present(calls[1]).options.headers as Record<string, string>).referer,
-      expected
-    );
+    assert.equal(present(calls[0]).options.headers.referer, referer);
+    assert.equal(present(calls[1]).options.headers.referer, expected);
   });
 }
 

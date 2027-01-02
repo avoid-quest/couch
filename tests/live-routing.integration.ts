@@ -113,12 +113,9 @@ function routing() {
       intent: "live",
     });
   const notices = () =>
-    messages
-      .filter((item) => item.message.type === "livePeers")
-      .map((item) => ({
-        socket: item.socket,
-        ...(item.message as Extract<ServerMessage, { type: "livePeers" }>),
-      }));
+    messages.flatMap(({ socket, message }) =>
+      message.type === "livePeers" ? [{ socket, ...message }] : []
+    );
   return { live, messages, publish, notices };
 }
 

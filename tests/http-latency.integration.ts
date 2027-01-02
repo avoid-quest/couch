@@ -17,7 +17,7 @@ import { serve } from "../src/server/http";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import { percentile, writeEvidence } from "./evidence";
-import { textIn, present } from "./values.fixture";
+import { textIn, present, fetching } from "./values.fixture";
 
 void test(
   "shared HTTP and HTTPS keep-alive responses retain plain HTTP latency",
@@ -217,7 +217,7 @@ void test(
             }
           )
       );
-    const relay = createPassThrough(() => true, station as typeof fetch);
+    const relay = createPassThrough(() => true, fetching(station));
     t.after(() => relay.close());
     const { source } = await relay.prepare(
       "station",

@@ -7,7 +7,7 @@ import type {
 import type { lookup } from "node:dns/promises";
 import { once } from "node:events";
 import type { ClientRequest, IncomingMessage } from "node:http";
-import { connect, type Server } from "node:net";
+import { connect, Socket, type AddressInfo, type Server } from "node:net";
 import { promisify } from "node:util";
 
 import type {
@@ -55,9 +55,25 @@ export async function closed(server: {
   await close();
 }
 
+export const onUpgrade = (
+  server: Server,
+  take: (request: IncomingMessage, socket: Socket, head: Buffer) => void
+) =>
+  server.on("upgrade", (request: IncomingMessage, socket, head: Buffer) => {
+    if (!(socket instanceof Socket)) throw new Error("This is no socket.");
+    take(request, socket, head);
+  });
+
 export async function listening(server: Server) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+}
+
+export function portOf(server: { address: () => AddressInfo | string | null }) {
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("This server has no port.");
+  return address.port;
 }
 
 export async function connects(address: string) {
@@ -102,6 +118,12 @@ export function textIn(data: RawData | string) {
 export function jsonIn<Shape>(text: string): Shape {
   // oxlint-disable-next-line typescript/no-unsafe-return -- JSON has no type, and what a test reads of it, it also compares.
   return JSON.parse(text);
+}
+
+export async function bytesOf(event: Promise<unknown[]>) {
+  const [bytes] = await event;
+  if (!Buffer.isBuffer(bytes)) throw new Error("No bytes came.");
+  return bytes;
 }
 
 export async function firstOf(event: Promise<unknown[]>) {

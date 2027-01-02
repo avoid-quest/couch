@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { channel } from "node:diagnostics_channel";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { IncomingMessage, ServerResponse } from "node:http";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -147,10 +147,11 @@ void test(
     const core: number[] = [],
       responses = channel("http.server.response.finish");
     const observe = (message: unknown) => {
-      const { request, response } = message as {
-        request: IncomingMessage;
-        response: ServerResponse;
-      };
+      assert.ok(message instanceof Object);
+      assert.ok("request" in message && "response" in message);
+      const { request, response } = message;
+      assert.ok(request instanceof IncomingMessage);
+      assert.ok(response instanceof ServerResponse);
       if (coreLink.test(request.url ?? "")) core.push(response.statusCode);
     };
     responses.subscribe(observe);
@@ -201,7 +202,9 @@ void test(
       for (const client of screens) client.report();
       await until(() => f.heard(1) > 0);
       const links = screens.map((client) => present(client.load()).source),
-        [saved, receiving, watching] = links as [string, string, string];
+        saved = present(links[0]),
+        receiving = present(links[1]),
+        watching = present(links[2]);
       assert.equal(new Set(links).size, 3, "each screen has its own link");
       for (const [index, client] of screens.entries())
         assert.ok(present(links[index]).includes(`/${client.id}/`));
