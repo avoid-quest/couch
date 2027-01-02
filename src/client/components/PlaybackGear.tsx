@@ -20,7 +20,7 @@ import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../shared/protocol";
 
 const PlaybackMenu = lazyPart(() =>
-  import("@/components/PlaybackSettings").then((loaded) => ({
+  import("@/components/PlaybackMenu").then((loaded) => ({
     default: loaded.PlaybackMenu,
   }))
 );
