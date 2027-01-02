@@ -175,7 +175,7 @@ const Kind = memo(function Kind({
 function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="grid gap-3">
+    <Collapsible open={open} onOpenChange={setOpen} className="grid">
       <CollapsibleTrigger
         render={
           <Button
@@ -189,7 +189,9 @@ function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
         mention “{query}”
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <Rows hits={hits} label="Other results" />
+        <div className="pt-3">
+          <Rows hits={hits} label="Other results" />
+        </div>
       </CollapsibleContent>
     </Collapsible>
   );

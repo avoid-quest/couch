@@ -95,13 +95,15 @@ export function CaptureBufferSelect({
 }: CaptureSelectProps) {
   return (
     <Select {...props} onValueChange={(value) => value && onValueChange(value)}>
-      <SelectTrigger
-        id={id}
-        aria-disabled={restarting || undefined}
-        className="ml-auto w-44 max-w-full aria-disabled:opacity-50"
-      >
-        <SelectValue />
-      </SelectTrigger>
+      <div className="ml-auto w-44 max-w-full has-aria-disabled:opacity-50">
+        <SelectTrigger
+          id={id}
+          aria-disabled={restarting || undefined}
+          className="w-full"
+        >
+          <SelectValue />
+        </SelectTrigger>
+      </div>
       <SelectList data-tv-local-only>
         {nativeInputBufferOptions.map((value) => (
           <SelectItem key={value} value={value}>
@@ -122,13 +124,15 @@ export function CaptureChannelsSelect({
 }: CaptureSelectProps & { channels: number }) {
   return (
     <Select {...props} onValueChange={(value) => value && onValueChange(value)}>
-      <SelectTrigger
-        id={id}
-        aria-disabled={restarting || undefined}
-        className="ml-auto w-44 max-w-full aria-disabled:opacity-50"
-      >
-        <SelectValue />
-      </SelectTrigger>
+      <div className="ml-auto w-44 max-w-full has-aria-disabled:opacity-50">
+        <SelectTrigger
+          id={id}
+          aria-disabled={restarting || undefined}
+          className="w-full"
+        >
+          <SelectValue />
+        </SelectTrigger>
+      </div>
       <SelectList data-tv-local-only>
         {nativeInputChannelOptions(channels).map((value) => (
           <SelectItem key={value} value={value}>
@@ -236,13 +240,15 @@ export function LiveSettings({
             if (codec && settings && !save.isPending) save.mutate({ codec });
           }}
         >
-          <SelectTrigger
-            id="live-codec"
-            aria-disabled={save.isPending || undefined}
-            className="ml-auto w-44 aria-disabled:opacity-50"
-          >
-            <SelectValue placeholder="Loading…" />
-          </SelectTrigger>
+          <div className="ml-auto w-44 has-aria-disabled:opacity-50">
+            <SelectTrigger
+              id="live-codec"
+              aria-disabled={save.isPending || undefined}
+              className="w-full"
+            >
+              <SelectValue placeholder="Loading…" />
+            </SelectTrigger>
+          </div>
           <SelectList data-tv-local-only>
             <SelectItem value="auto">Automatic</SelectItem>
             <SelectItem value="pcm">PCM</SelectItem>

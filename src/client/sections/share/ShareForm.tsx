@@ -459,47 +459,53 @@ export function ShareForm({
                 ? "Choose where it plays"
                 : "Play on"}
           </h3>
-          <ToggleGroup
-            multiple
-            aria-labelledby="share-play-on"
-            loopFocus={false}
-            spacing={1.5}
-            className="max-h-40 w-full flex-wrap overflow-y-auto rounded-none"
-            value={chosen.map((device) => device.id)}
-            disabled={pending}
-            onValueChange={setTargets}
-          >
-            {devices.map((device) => {
-              const playing = playsThere(state, device.id);
-              return (
-                <ToggleGroupItem
-                  key={device.id}
-                  value={device.id}
-                  className={cn(
-                    "min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full gap-1.5 whitespace-normal",
-                    playing && "py-1",
-                    !chosen.includes(device) && "text-muted-foreground"
-                  )}
-                  disabled={!takes(device)}
-                  title={takes(device) ? undefined : "Private"}
-                >
-                  {chosen.includes(device) ? (
-                    <Check aria-hidden="true" />
-                  ) : (
-                    <DeviceIcon device={device} />
-                  )}
-                  <span className="grid min-w-0 text-left wrap-anywhere">
-                    {device.name}
-                    {playing && (
-                      <span className="text-meta text-muted-foreground line-clamp-1">
-                        {playsNow(playing)}
-                      </span>
+          <div className="max-h-40 overflow-y-auto">
+            <ToggleGroup
+              multiple
+              aria-labelledby="share-play-on"
+              loopFocus={false}
+              spacing={1.5}
+              className="w-full flex-wrap"
+              value={chosen.map((device) => device.id)}
+              disabled={pending}
+              onValueChange={setTargets}
+            >
+              {devices.map((device) => {
+                const playing = playsThere(state, device.id);
+                return (
+                  <ToggleGroupItem
+                    key={device.id}
+                    value={device.id}
+                    className={cn(
+                      "min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full gap-1.5 whitespace-normal",
+                      !chosen.includes(device) && "text-muted-foreground"
                     )}
-                  </span>
-                </ToggleGroupItem>
-              );
-            })}
-          </ToggleGroup>
+                    disabled={!takes(device)}
+                    title={takes(device) ? undefined : "Private"}
+                  >
+                    {chosen.includes(device) ? (
+                      <Check aria-hidden="true" />
+                    ) : (
+                      <DeviceIcon device={device} />
+                    )}
+                    <span
+                      className={cn(
+                        "grid min-w-0 text-left wrap-anywhere",
+                        playing && "py-1"
+                      )}
+                    >
+                      {device.name}
+                      {playing && (
+                        <span className="text-meta text-muted-foreground line-clamp-1">
+                          {playsNow(playing)}
+                        </span>
+                      )}
+                    </span>
+                  </ToggleGroupItem>
+                );
+              })}
+            </ToggleGroup>
+          </div>
         </div>
       )}
       <div className="grid empty:hidden">

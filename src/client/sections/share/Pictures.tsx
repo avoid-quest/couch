@@ -48,46 +48,48 @@ export function Pictures({
       />
     );
   return (
-    <ToggleGroup
-      required
-      aria-label={label}
-      loopFocus={false}
-      value={value}
-      disabled={disabled}
-      onValueChange={onValueChange}
-      className="grid max-h-72 w-full grid-cols-2 items-start gap-y-3 overflow-y-auto rounded-none p-1"
-    >
-      {sources.map((source) => (
-        <ToggleGroupItem
-          key={source.id}
-          value={source.id}
-          title={source.name}
-          className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start p-0 text-left focus-visible:bg-transparent"
-        >
-          <span
-            className={cn(
-              "bg-secondary group-focus-visible/picture:outline-foreground grid aspect-video place-items-center overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent",
-              source.id === value && "outline-foreground"
-            )}
+    <div className="max-h-72 overflow-y-auto p-1">
+      <ToggleGroup
+        required
+        aria-label={label}
+        loopFocus={false}
+        value={value}
+        disabled={disabled}
+        onValueChange={onValueChange}
+        className="grid w-full grid-cols-2 items-start gap-y-3"
+      >
+        {sources.map((source) => (
+          <ToggleGroupItem
+            key={source.id}
+            value={source.id}
+            title={source.name}
+            className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start p-0 text-left focus-visible:bg-transparent"
           >
-            {source.thumbnail && (
-              <img
-                src={source.thumbnail}
-                alt=""
-                className="size-full object-contain"
-              />
-            )}
-          </span>
-          <span
-            className={cn(
-              "text-meta truncate",
-              source.id !== value && "text-muted-foreground"
-            )}
-          >
-            {source.name}
-          </span>
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+            <span
+              className={cn(
+                "bg-secondary group-focus-visible/picture:outline-foreground grid aspect-video place-items-center overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent",
+                source.id === value && "outline-foreground"
+              )}
+            >
+              {source.thumbnail && (
+                <img
+                  src={source.thumbnail}
+                  alt=""
+                  className="size-full object-contain"
+                />
+              )}
+            </span>
+            <span
+              className={cn(
+                "text-meta truncate",
+                source.id !== value && "text-muted-foreground"
+              )}
+            >
+              {source.name}
+            </span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }
