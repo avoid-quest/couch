@@ -11,52 +11,6 @@ import { apiJson, type ApiCredentials } from "./client";
 
 export type ProviderSearchPage = ProviderPage & { warning?: string };
 
-export const providerPageQuery = (
-  credentials: ApiCredentials,
-  provider: ProviderId,
-  request: BrowseRequest
-) =>
-  queryOptions({
-    queryKey: ["search", "provider-page", provider, request] as const,
-    queryFn: async ({ signal }) => {
-      const page = await browse(credentials, provider, request, signal);
-      const season = page.items[0];
-      if (
-        provider !== "streamingcommunity" ||
-        !request.url ||
-        request.cursor ||
-        page.nextCursor ||
-        page.item?.kind !== "collection" ||
-        !/\/titles\/\d+(?:-[\w-]+)?$/u.test(new URL(request.url).pathname) ||
-        page.items.length !== 1 ||
-        season?.kind !== "collection" ||
-        !season.url.startsWith(`${page.item.url}/season-`)
-      )
-        return page;
-      try {
-        const episodes = await browse(
-          credentials,
-          provider,
-          { url: season.url },
-          signal
-        );
-        return episodes.items.length &&
-          episodes.items.every((item) => item.kind === "media") &&
-          !episodes.nextCursor
-          ? { ...page, items: episodes.items }
-          : page;
-      } catch (error) {
-        signal.throwIfAborted();
-        return {
-          ...page,
-          warning: errorText(error),
-        };
-      }
-    },
-    staleTime: provider === "twitch" ? 20_000 : 60_000,
-    retry: false,
-  });
-
 const normalize = (value: string) =>
   value.toLocaleLowerCase().replace(/\s/gu, "");
 
@@ -112,6 +66,52 @@ async function browse(
       : {}),
   };
 }
+
+export const providerPageQuery = (
+  credentials: ApiCredentials,
+  provider: ProviderId,
+  request: BrowseRequest
+) =>
+  queryOptions({
+    queryKey: ["search", "provider-page", provider, request] as const,
+    queryFn: async ({ signal }) => {
+      const page = await browse(credentials, provider, request, signal);
+      const season = page.items[0];
+      if (
+        provider !== "streamingcommunity" ||
+        !request.url ||
+        request.cursor ||
+        page.nextCursor ||
+        page.item?.kind !== "collection" ||
+        !/\/titles\/\d+(?:-[\w-]+)?$/u.test(new URL(request.url).pathname) ||
+        page.items.length !== 1 ||
+        season?.kind !== "collection" ||
+        !season.url.startsWith(`${page.item.url}/season-`)
+      )
+        return page;
+      try {
+        const episodes = await browse(
+          credentials,
+          provider,
+          { url: season.url },
+          signal
+        );
+        return episodes.items.length &&
+          episodes.items.every((item) => item.kind === "media") &&
+          !episodes.nextCursor
+          ? { ...page, items: episodes.items }
+          : page;
+      } catch (error) {
+        signal.throwIfAborted();
+        return {
+          ...page,
+          warning: errorText(error),
+        };
+      }
+    },
+    staleTime: provider === "twitch" ? 20_000 : 60_000,
+    retry: false,
+  });
 
 export const providerBrowseQuery = (
   credentials: ApiCredentials,

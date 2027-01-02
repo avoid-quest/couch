@@ -14,6 +14,12 @@ export const readSearchRecents = (installationId: string): string[] => {
     return [];
   }
 };
+function write(installationId: string, recents: string[]) {
+  try {
+    localStorage.setItem(key(installationId), JSON.stringify(recents));
+  } catch {}
+  return recents;
+}
 export function rememberSearch(installationId: string, query: string) {
   const next = [
     query,
@@ -30,9 +36,3 @@ export const forgetSearch = (installationId: string, query?: string) =>
       ? []
       : readSearchRecents(installationId).filter((entry) => entry !== query)
   );
-function write(installationId: string, recents: string[]) {
-  try {
-    localStorage.setItem(key(installationId), JSON.stringify(recents));
-  } catch {}
-  return recents;
-}

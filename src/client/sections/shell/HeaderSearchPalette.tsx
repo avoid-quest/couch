@@ -66,219 +66,6 @@ export type RowKeys = {
 
 const none = "none";
 
-export default function HeaderSearchPalette({
-  value,
-  text,
-  url,
-  link,
-  scope,
-  labels,
-  completed,
-  recents,
-  connected,
-  selected,
-  moved,
-  onMoved,
-  rowKeys,
-  listRef,
-  surfaceClassName,
-  onSelectRow,
-  onIds,
-  onRescope,
-  onChoose,
-  onRun,
-  onPlayed,
-  onSearch,
-  onRecent,
-  onForget,
-  onOpen,
-  onPlayStation,
-  onClearDraftIfSame,
-  onClearDraft,
-  onBlurInput,
-}: {
-  value: string;
-  text: string;
-  url: string | undefined;
-  link: boolean;
-  scope: SearchScope;
-  labels: string[];
-  completed: Scope | undefined;
-  recents: string[];
-  connected: boolean;
-  selected: string;
-  moved: boolean;
-  onMoved: () => void;
-  rowKeys: RefObject<RowKeys | null>;
-  listRef: RefObject<HTMLDivElement | null>;
-  surfaceClassName: string;
-  onSelectRow: (value: string) => void;
-  onIds: (ids: { list?: string; active?: string }) => void;
-  onRescope: (next: SearchScope) => void;
-  onChoose: (next: Scope) => void;
-  onRun: (run: () => void) => void;
-  onPlayed: (query: string) => void;
-  onSearch: () => void;
-  onRecent: (query: string) => void;
-  onForget: (query?: string) => void;
-  onOpen: (href: string) => void;
-  onPlayStation: (station: RadioStation) => void;
-  onClearDraftIfSame: (submitted: string) => void;
-  onClearDraft: () => void;
-  onBlurInput: () => void;
-}) {
-  const { credentials, run, videoQualityPreference } = useSessionGate();
-  const listCommand = useListCommand(run);
-  const [menu, setMenu] = useState<string | null>(null);
-  const live = useChannelLive(
-    credentials,
-    url ?? "",
-    url ? linkTarget(url) : undefined
-  );
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list decides which rows a link has, and the page tells which are there.
-  useLayoutEffect(() => {
-    if (!link || moved) return;
-    const base = typedRow(value, connected) ?? none;
-    const preferred = live && base === "link:open" ? "link:play" : base;
-    const next = listRef.current?.querySelector(
-      `[cmdk-item][data-value="${CSS.escape(preferred)}"]`
-    )
-      ? preferred
-      : listRef.current?.querySelector<HTMLElement>("[cmdk-item]")?.dataset
-          .value;
-    if (next && next !== selected) onSelectRow(next);
-  });
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list makes its ids, and the field beside it names them for screen readers.
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    onIds({
-      list: list?.id,
-      active:
-        selected === none
-          ? undefined
-          : list?.querySelector<HTMLElement>(
-              `[cmdk-item][data-value="${CSS.escape(selected)}"]`
-            )?.id,
-    });
-  });
-  const chipActions = useLatest({ onRescope, onChoose });
-  const { kind, source } = scope;
-  const scopeChips = useMemo(
-    () => [
-      {
-        label: "All",
-        checked: !hasScope({ kind, source }),
-        onPress: () =>
-          chipActions.current.onRescope({ kind: undefined, source: "All" }),
-      },
-      ...chipScopes({ kind, source }).map((item) => ({
-        label: item.label,
-        checked: isChosen({ kind, source }, item),
-        hint: completed === item && (
-          <Kbd aria-hidden="true" className="tv:hidden pointer-coarse:hidden">
-            Tab
-          </Kbd>
-        ),
-        onPress: () => chipActions.current.onChoose(item),
-      })),
-    ],
-    [kind, source, completed, chipActions]
-  );
-  const onMoreChip = useCallback(
-    (label: string) => onSelectRow(`chip:${label}`),
-    [onSelectRow]
-  );
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The ids go with the list.
-  useEffect(() => () => onIds({}), [onIds]);
-  return (
-    <Command
-      label="Search or paste a link"
-      shouldFilter={false}
-      loop={false}
-      vimBindings={false}
-      value={selected}
-      onValueChange={onSelectRow}
-      className="contents"
-    >
-      <CommandList
-        ref={listRef}
-        label="Suggestions"
-        onPointerDown={(event) => event.preventDefault()}
-        onPointerMove={(event) => {
-          if (event.pointerType === "mouse" && !isTvPresentation()) {
-            onMoved();
-            event.currentTarget.setAttribute("data-pointer", "");
-          }
-        }}
-        className={surfaceClassName}
-      >
-        {!link && (
-          <ScopeChips
-            chips={scopeChips}
-            onMore={onMoreChip}
-            className="touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6 px-0.5 pb-2"
-          />
-        )}
-        {text ? (
-          <Typed
-            text={url ?? value}
-            link={link}
-            scope={scope}
-            labels={labels}
-            recents={recents}
-            connected={connected}
-            selected={selected}
-            moved={moved}
-            rowKeys={rowKeys}
-            onSelectRow={onSelectRow}
-            onRun={onRun}
-            onPlayed={onPlayed}
-            onSearch={onSearch}
-            onRecent={onRecent}
-            onOpen={onOpen}
-            onPlayStation={onPlayStation}
-            onLink={(verb, list) =>
-              onRun(() => {
-                if (!url) return;
-                const submitted = value;
-                void listCommand(
-                  linkAction(
-                    url,
-                    linkTarget(url),
-                    verb,
-                    videoQualityPreference?.quality ?? "auto",
-                    list
-                  ),
-                  list
-                ).then((ok) => {
-                  if (ok) onClearDraftIfSame(submitted);
-                });
-                onBlurInput();
-              })
-            }
-            onHome={(action) =>
-              onRun(() => {
-                action();
-                onClearDraft();
-                onBlurInput();
-              })
-            }
-          />
-        ) : (
-          <PaletteStart
-            recents={recents}
-            menu={menu}
-            onMenu={(id) => setMenu(menu === id ? null : id)}
-            onRecent={onRecent}
-            onForget={onForget}
-            onRun={onRun}
-          />
-        )}
-      </CommandList>
-    </Command>
-  );
-}
-
 const queueOf = (hit?: SearchHit) =>
   hit?.actions.find(
     (action) =>
@@ -533,5 +320,218 @@ function Typed({
         keys={keys.hint(selected)}
       />
     </>
+  );
+}
+
+export default function HeaderSearchPalette({
+  value,
+  text,
+  url,
+  link,
+  scope,
+  labels,
+  completed,
+  recents,
+  connected,
+  selected,
+  moved,
+  onMoved,
+  rowKeys,
+  listRef,
+  surfaceClassName,
+  onSelectRow,
+  onIds,
+  onRescope,
+  onChoose,
+  onRun,
+  onPlayed,
+  onSearch,
+  onRecent,
+  onForget,
+  onOpen,
+  onPlayStation,
+  onClearDraftIfSame,
+  onClearDraft,
+  onBlurInput,
+}: {
+  value: string;
+  text: string;
+  url: string | undefined;
+  link: boolean;
+  scope: SearchScope;
+  labels: string[];
+  completed: Scope | undefined;
+  recents: string[];
+  connected: boolean;
+  selected: string;
+  moved: boolean;
+  onMoved: () => void;
+  rowKeys: RefObject<RowKeys | null>;
+  listRef: RefObject<HTMLDivElement | null>;
+  surfaceClassName: string;
+  onSelectRow: (value: string) => void;
+  onIds: (ids: { list?: string; active?: string }) => void;
+  onRescope: (next: SearchScope) => void;
+  onChoose: (next: Scope) => void;
+  onRun: (run: () => void) => void;
+  onPlayed: (query: string) => void;
+  onSearch: () => void;
+  onRecent: (query: string) => void;
+  onForget: (query?: string) => void;
+  onOpen: (href: string) => void;
+  onPlayStation: (station: RadioStation) => void;
+  onClearDraftIfSame: (submitted: string) => void;
+  onClearDraft: () => void;
+  onBlurInput: () => void;
+}) {
+  const { credentials, run, videoQualityPreference } = useSessionGate();
+  const listCommand = useListCommand(run);
+  const [menu, setMenu] = useState<string | null>(null);
+  const live = useChannelLive(
+    credentials,
+    url ?? "",
+    url ? linkTarget(url) : undefined
+  );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list decides which rows a link has, and the page tells which are there.
+  useLayoutEffect(() => {
+    if (!link || moved) return;
+    const base = typedRow(value, connected) ?? none;
+    const preferred = live && base === "link:open" ? "link:play" : base;
+    const next = listRef.current?.querySelector(
+      `[cmdk-item][data-value="${CSS.escape(preferred)}"]`
+    )
+      ? preferred
+      : listRef.current?.querySelector<HTMLElement>("[cmdk-item]")?.dataset
+          .value;
+    if (next && next !== selected) onSelectRow(next);
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list makes its ids, and the field beside it names them for screen readers.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    onIds({
+      list: list?.id,
+      active:
+        selected === none
+          ? undefined
+          : list?.querySelector<HTMLElement>(
+              `[cmdk-item][data-value="${CSS.escape(selected)}"]`
+            )?.id,
+    });
+  });
+  const chipActions = useLatest({ onRescope, onChoose });
+  const { kind, source } = scope;
+  const scopeChips = useMemo(
+    () => [
+      {
+        label: "All",
+        checked: !hasScope({ kind, source }),
+        onPress: () =>
+          chipActions.current.onRescope({ kind: undefined, source: "All" }),
+      },
+      ...chipScopes({ kind, source }).map((item) => ({
+        label: item.label,
+        checked: isChosen({ kind, source }, item),
+        hint: completed === item && (
+          <Kbd aria-hidden="true" className="tv:hidden pointer-coarse:hidden">
+            Tab
+          </Kbd>
+        ),
+        onPress: () => chipActions.current.onChoose(item),
+      })),
+    ],
+    [kind, source, completed, chipActions]
+  );
+  const onMoreChip = useCallback(
+    (label: string) => onSelectRow(`chip:${label}`),
+    [onSelectRow]
+  );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The ids go with the list.
+  useEffect(() => () => onIds({}), [onIds]);
+  return (
+    <Command
+      label="Search or paste a link"
+      shouldFilter={false}
+      loop={false}
+      vimBindings={false}
+      value={selected}
+      onValueChange={onSelectRow}
+      className="contents"
+    >
+      <CommandList
+        ref={listRef}
+        label="Suggestions"
+        onPointerDown={(event) => event.preventDefault()}
+        onPointerMove={(event) => {
+          if (event.pointerType === "mouse" && !isTvPresentation()) {
+            onMoved();
+            event.currentTarget.setAttribute("data-pointer", "");
+          }
+        }}
+        className={surfaceClassName}
+      >
+        {!link && (
+          <ScopeChips
+            chips={scopeChips}
+            onMore={onMoreChip}
+            className="touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6 px-0.5 pb-2"
+          />
+        )}
+        {text ? (
+          <Typed
+            text={url ?? value}
+            link={link}
+            scope={scope}
+            labels={labels}
+            recents={recents}
+            connected={connected}
+            selected={selected}
+            moved={moved}
+            rowKeys={rowKeys}
+            onSelectRow={onSelectRow}
+            onRun={onRun}
+            onPlayed={onPlayed}
+            onSearch={onSearch}
+            onRecent={onRecent}
+            onOpen={onOpen}
+            onPlayStation={onPlayStation}
+            onLink={(verb, list) =>
+              onRun(() => {
+                if (!url) return;
+                const submitted = value;
+                void listCommand(
+                  linkAction(
+                    url,
+                    linkTarget(url),
+                    verb,
+                    videoQualityPreference?.quality ?? "auto",
+                    list
+                  ),
+                  list
+                ).then((ok) => {
+                  if (ok) onClearDraftIfSame(submitted);
+                });
+                onBlurInput();
+              })
+            }
+            onHome={(action) =>
+              onRun(() => {
+                action();
+                onClearDraft();
+                onBlurInput();
+              })
+            }
+          />
+        ) : (
+          <PaletteStart
+            recents={recents}
+            menu={menu}
+            onMenu={(id) => setMenu(menu === id ? null : id)}
+            onRecent={onRecent}
+            onForget={onForget}
+            onRun={onRun}
+          />
+        )}
+      </CommandList>
+    </Command>
   );
 }

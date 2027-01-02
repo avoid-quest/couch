@@ -119,9 +119,6 @@ const PairingPage = lazyPart(() => import("./PairingPage"));
 
 const sections = ["Home", "Saved", "Remote", "Settings"];
 
-export type ShellValue = ReturnType<typeof useShellValue>;
-export { useShell } from "./shell-context";
-
 const focus = () => {
   const field = document.getElementById("media-search");
   field?.focus();
@@ -489,6 +486,9 @@ function useShellValue() {
   };
 }
 
+export type ShellValue = ReturnType<typeof useShellValue>;
+export { useShell } from "./shell-context";
+
 class ShellErrorBoundary extends Component<
   PropsWithChildren,
   { error: Error | null }
@@ -515,37 +515,9 @@ class ShellErrorBoundary extends Component<
   }
 }
 
-export function AppShell() {
-  const { state, run } = useSessionGate();
-  const shell = useShellValue();
-  return (
-    <ShellErrorBoundary>
-      <DetailFocusRestoration />
-      <ShellContext.Provider value={shell}>
-        <ShellLight />
-        <CouchPlayer
-          state={shell.section === "Remote" ? null : state}
-          run={run}
-        >
-          <ShellChrome>
-            <Outlet />
-          </ShellChrome>
-        </CouchPlayer>
-      </ShellContext.Provider>
-      <MediaSessionBridge />
-    </ShellErrorBoundary>
-  );
-}
-
 function ShellLight() {
   const { artwork } = useWhatPlays();
   return <Light playing={coverAt(artwork.thumbnail, artwork.images, 16)} />;
-}
-
-function MediaSessionBridge() {
-  useMediaSession();
-  useTapToHear();
-  return null;
 }
 
 function useTapToHear() {
@@ -566,6 +538,12 @@ function useTapToHear() {
       dismiss("tap-to-hear");
     };
   }, [isWelcome]);
+}
+
+function MediaSessionBridge() {
+  useMediaSession();
+  useTapToHear();
+  return null;
 }
 
 function ConnectionStatus() {
@@ -598,6 +576,69 @@ function ConnectionStatus() {
   if (state?.player.status === "unavailable" && state.player.error)
     return <StatusLine>{state.player.error}</StatusLine>;
   return null;
+}
+
+function AppPage({ children }: PropsWithChildren) {
+  const { nativeHost, tvPresentation } = useSessionGate();
+  const className = "app-page flex min-w-0 flex-1 flex-col";
+  const found = { "data-scroll-restoration-id": "app-page" };
+  return nativeHost && !tvPresentation && !/Mac/u.test(navigator.platform) ? (
+    <ScrollArea
+      className="app-page-scroll flex min-h-0 min-w-0 flex-1 flex-col"
+      viewportClassName={className}
+      viewportProps={found}
+    >
+      {children}
+    </ScrollArea>
+  ) : (
+    <div className={className} {...found}>
+      {children}
+    </div>
+  );
+}
+
+function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The page leaves as much room at its top as the header takes.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || !shown) return;
+    const root = document.documentElement.style;
+    const publish = () =>
+      root.setProperty("--top-bar", `${element.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(element, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      root.removeProperty("--top-bar");
+    };
+  }, [ref, shown]);
+}
+
+function SectionTabs({ className }: { className: string }) {
+  const { section, sectionUrl } = useShell();
+  const { tvPresentation, state } = useSessionGate();
+  const remote =
+    !tvPresentation && !!state?.devices?.some((device) => device.tv);
+  return (
+    <nav
+      data-app-nav
+      aria-label="Main navigation"
+      className={cn("tabs", className)}
+    >
+      {sections
+        .filter((name) => name !== "Remote" || remote)
+        .map((name) => (
+          <Link
+            key={name}
+            to={sectionUrl(name)}
+            aria-current={section === name ? "page" : undefined}
+          >
+            {name}
+          </Link>
+        ))}
+    </nav>
+  );
 }
 
 function ShellChrome({ children }: PropsWithChildren) {
@@ -835,65 +876,24 @@ function ShellChrome({ children }: PropsWithChildren) {
   );
 }
 
-function AppPage({ children }: PropsWithChildren) {
-  const { nativeHost, tvPresentation } = useSessionGate();
-  const className = "app-page flex min-w-0 flex-1 flex-col";
-  const found = { "data-scroll-restoration-id": "app-page" };
-  return nativeHost && !tvPresentation && !/Mac/u.test(navigator.platform) ? (
-    <ScrollArea
-      className="app-page-scroll flex min-h-0 min-w-0 flex-1 flex-col"
-      viewportClassName={className}
-      viewportProps={found}
-    >
-      {children}
-    </ScrollArea>
-  ) : (
-    <div className={className} {...found}>
-      {children}
-    </div>
-  );
-}
-
-function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The page leaves as much room at its top as the header takes.
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element || !shown) return;
-    const root = document.documentElement.style;
-    const publish = () =>
-      root.setProperty("--top-bar", `${element.offsetHeight}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(element, { box: "border-box" });
-    return () => {
-      observer.disconnect();
-      root.removeProperty("--top-bar");
-    };
-  }, [ref, shown]);
-}
-
-function SectionTabs({ className }: { className: string }) {
-  const { section, sectionUrl } = useShell();
-  const { tvPresentation, state } = useSessionGate();
-  const remote =
-    !tvPresentation && !!state?.devices?.some((device) => device.tv);
+export function AppShell() {
+  const { state, run } = useSessionGate();
+  const shell = useShellValue();
   return (
-    <nav
-      data-app-nav
-      aria-label="Main navigation"
-      className={cn("tabs", className)}
-    >
-      {sections
-        .filter((name) => name !== "Remote" || remote)
-        .map((name) => (
-          <Link
-            key={name}
-            to={sectionUrl(name)}
-            aria-current={section === name ? "page" : undefined}
-          >
-            {name}
-          </Link>
-        ))}
-    </nav>
+    <ShellErrorBoundary>
+      <DetailFocusRestoration />
+      <ShellContext.Provider value={shell}>
+        <ShellLight />
+        <CouchPlayer
+          state={shell.section === "Remote" ? null : state}
+          run={run}
+        >
+          <ShellChrome>
+            <Outlet />
+          </ShellChrome>
+        </CouchPlayer>
+      </ShellContext.Provider>
+      <MediaSessionBridge />
+    </ShellErrorBoundary>
   );
 }

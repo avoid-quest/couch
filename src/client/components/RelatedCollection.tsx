@@ -31,46 +31,6 @@ const channelVideos = (creator?: CollectionLink): ProviderItem | undefined =>
       }
     : undefined;
 
-export function RelatedCollection({
-  collection,
-  creator,
-  currentUrl,
-  currentTitle,
-  provider,
-}: {
-  collection?: MediaCollection;
-  creator?: CollectionLink;
-  currentUrl?: string;
-  currentTitle?: string;
-  provider?: ProviderId;
-}) {
-  const channel = collection ? undefined : channelVideos(creator);
-  const target =
-    collectionLinks(collection).at(-1) ??
-    channel ??
-    (provider
-      ? {
-          id: provider,
-          provider,
-          title: providerNames[provider],
-          url: "",
-          kind: "collection" as const,
-        }
-      : undefined);
-  return (
-    target && (
-      <RelatedItems
-        key={`${target.provider}:${target.url}`}
-        target={target}
-        collection={collection}
-        more={!!channel}
-        currentUrl={currentUrl}
-        currentTitle={currentTitle}
-      />
-    )
-  );
-}
-
 function RelatedItems({
   target,
   collection,
@@ -146,5 +106,45 @@ function RelatedItems({
       </Shelf>
       <SourcesUnanswered summaries={[[target.title, summary]]} />
     </section>
+  );
+}
+
+export function RelatedCollection({
+  collection,
+  creator,
+  currentUrl,
+  currentTitle,
+  provider,
+}: {
+  collection?: MediaCollection;
+  creator?: CollectionLink;
+  currentUrl?: string;
+  currentTitle?: string;
+  provider?: ProviderId;
+}) {
+  const channel = collection ? undefined : channelVideos(creator);
+  const target =
+    collectionLinks(collection).at(-1) ??
+    channel ??
+    (provider
+      ? {
+          id: provider,
+          provider,
+          title: providerNames[provider],
+          url: "",
+          kind: "collection" as const,
+        }
+      : undefined);
+  return (
+    target && (
+      <RelatedItems
+        key={`${target.provider}:${target.url}`}
+        target={target}
+        collection={collection}
+        more={!!channel}
+        currentUrl={currentUrl}
+        currentTitle={currentTitle}
+      />
+    )
   );
 }

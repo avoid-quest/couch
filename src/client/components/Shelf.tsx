@@ -9,6 +9,43 @@ import {
 } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 
+export function ShelfHeading({
+  title,
+  href,
+  time,
+  loading = false,
+}: {
+  title: string;
+  href?: string;
+  time?: string;
+  loading?: boolean;
+}) {
+  const details = useDetailNavigation();
+  return (
+    <header className="flex min-h-11 min-w-0 items-center gap-1">
+      <h2 className="text-heading min-w-0 truncate pr-2 font-semibold">
+        {title}
+      </h2>
+      {href && (
+        <ButtonLink
+          variant="ghost"
+          className="text-muted-foreground -my-1 px-2"
+          id={`shelf-${title.toLowerCase().replace(/\W+/gu, "-")}`}
+          aria-label={`All of ${title}`}
+          href={detailHref(href)}
+          onClick={plainClick(() => details.open(href))}
+        >
+          All
+        </ButtonLink>
+      )}
+      {loading && <output className="sr-only">Loading {title}…</output>}
+      {time && (
+        <p className="text-meta text-muted-foreground tabular-nums">{time}</p>
+      )}
+    </header>
+  );
+}
+
 export function Shelf({
   title,
   label = title,
@@ -123,42 +160,5 @@ export function Wall({
     >
       {children}
     </ul>
-  );
-}
-
-export function ShelfHeading({
-  title,
-  href,
-  time,
-  loading = false,
-}: {
-  title: string;
-  href?: string;
-  time?: string;
-  loading?: boolean;
-}) {
-  const details = useDetailNavigation();
-  return (
-    <header className="flex min-h-11 min-w-0 items-center gap-1">
-      <h2 className="text-heading min-w-0 truncate pr-2 font-semibold">
-        {title}
-      </h2>
-      {href && (
-        <ButtonLink
-          variant="ghost"
-          className="text-muted-foreground -my-1 px-2"
-          id={`shelf-${title.toLowerCase().replace(/\W+/gu, "-")}`}
-          aria-label={`All of ${title}`}
-          href={detailHref(href)}
-          onClick={plainClick(() => details.open(href))}
-        >
-          All
-        </ButtonLink>
-      )}
-      {loading && <output className="sr-only">Loading {title}…</output>}
-      {time && (
-        <p className="text-meta text-muted-foreground tabular-nums">{time}</p>
-      )}
-    </header>
   );
 }

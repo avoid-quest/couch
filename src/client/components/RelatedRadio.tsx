@@ -11,27 +11,6 @@ import { useSessionGate } from "@/session/session-context";
 
 import { avoidRadioPlaylistId, type RadioStation } from "../../shared/radio";
 
-export function RelatedRadio({
-  stationId,
-  station: known,
-}: {
-  stationId?: string;
-  station?: RadioStation;
-}) {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
-  const query = useQuery({
-    ...radioStationQuery(credentials, stationId ?? ""),
-    enabled: connected && !!stationId && !known,
-  });
-  const station = known ?? query.data;
-  if (stationId && !station && query.isPending && connected)
-    return <MediaRowsSkeleton count={4} />;
-  return (
-    <RadioItems key={station?.sourceId ?? "directory"} station={station} />
-  );
-}
-
 function RadioItems({ station }: { station?: RadioStation }) {
   const { connected } = useSessionGate();
   const source =
@@ -72,5 +51,26 @@ function RadioItems({ station }: { station?: RadioStation }) {
       />
       <SourcesUnanswered summaries={[[source, summary]]} />
     </section>
+  );
+}
+
+export function RelatedRadio({
+  stationId,
+  station: known,
+}: {
+  stationId?: string;
+  station?: RadioStation;
+}) {
+  const { credentials } = useShell();
+  const { connected } = useSessionGate();
+  const query = useQuery({
+    ...radioStationQuery(credentials, stationId ?? ""),
+    enabled: connected && !!stationId && !known,
+  });
+  const station = known ?? query.data;
+  if (stationId && !station && query.isPending && connected)
+    return <MediaRowsSkeleton count={4} />;
+  return (
+    <RadioItems key={station?.sourceId ?? "directory"} station={station} />
   );
 }

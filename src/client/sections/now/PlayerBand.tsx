@@ -30,6 +30,41 @@ import { usePlaying } from "./usePlaying";
 
 const opened = '[aria-expanded="true"]';
 
+function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
+  const { state, player } = usePlaying();
+  const next = comesNext(state);
+  const { position } = usePlaybackClock();
+  const { name: chapter } = chapterAt(player?.chapters, position);
+  return (
+    <p
+      aria-hidden="true"
+      className={cn(
+        "text-body flex min-h-11 items-center gap-6",
+        queueOpen && "invisible"
+      )}
+    >
+      <span className="flex items-center gap-1.5">
+        <ChevronUpIcon className="size-5" />
+        Controls
+      </span>
+      {hasUpNext(state) && (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ChevronDownIcon className="size-5 shrink-0" />
+          <span className="truncate">Up next{next && `, ${next.title}`}</span>
+        </span>
+      )}
+      {chapter && (
+        <span className="text-soft ml-auto min-w-0 truncate">{chapter}</span>
+      )}
+      {player?.status === "paused" && (
+        <span className={cn("shrink-0 font-medium", !chapter && "ml-auto")}>
+          Paused
+        </span>
+      )}
+    </p>
+  );
+}
+
 export function PlayerBand({
   surface,
   shown,
@@ -214,40 +249,5 @@ export function PlayerBand({
         </div>
       )}
     </div>
-  );
-}
-
-function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
-  const { state, player } = usePlaying();
-  const next = comesNext(state);
-  const { position } = usePlaybackClock();
-  const { name: chapter } = chapterAt(player?.chapters, position);
-  return (
-    <p
-      aria-hidden="true"
-      className={cn(
-        "text-body flex min-h-11 items-center gap-6",
-        queueOpen && "invisible"
-      )}
-    >
-      <span className="flex items-center gap-1.5">
-        <ChevronUpIcon className="size-5" />
-        Controls
-      </span>
-      {hasUpNext(state) && (
-        <span className="flex min-w-0 items-center gap-1.5">
-          <ChevronDownIcon className="size-5 shrink-0" />
-          <span className="truncate">Up next{next && `, ${next.title}`}</span>
-        </span>
-      )}
-      {chapter && (
-        <span className="text-soft ml-auto min-w-0 truncate">{chapter}</span>
-      )}
-      {player?.status === "paused" && (
-        <span className={cn("shrink-0 font-medium", !chapter && "ml-auto")}>
-          Paused
-        </span>
-      )}
-    </p>
   );
 }

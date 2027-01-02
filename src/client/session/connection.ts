@@ -74,6 +74,22 @@ export function knownConnection(): KnownConnection | null {
   }
 }
 
+export function knownConnections(): KnownCouch[] {
+  const current = knownConnection();
+  try {
+    return unique([
+      ...couches(localStorage.getItem(couchesKey)),
+      ...(current
+        ? [{ origin: current.origin, name: current.details.name }]
+        : []),
+    ]);
+  } catch {
+    return current
+      ? [{ origin: current.origin, name: current.details.name }]
+      : [];
+  }
+}
+
 export const fromSavedCouch =
   typeof location !== "undefined" &&
   knownConnections().some((item) => item.origin === referrer());
@@ -112,22 +128,6 @@ if (typeof location !== "undefined") {
         location.search +
         (fragment.size ? `#${fragment}` : "")
     );
-  }
-}
-
-export function knownConnections(): KnownCouch[] {
-  const current = knownConnection();
-  try {
-    return unique([
-      ...couches(localStorage.getItem(couchesKey)),
-      ...(current
-        ? [{ origin: current.origin, name: current.details.name }]
-        : []),
-    ]);
-  } catch {
-    return current
-      ? [{ origin: current.origin, name: current.details.name }]
-      : [];
   }
 }
 

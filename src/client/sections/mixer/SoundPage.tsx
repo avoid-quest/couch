@@ -122,57 +122,6 @@ export function SoundPage({
   );
 }
 
-export function DevicePage({
-  row,
-  state,
-  connected,
-  run,
-}: { row: Row } & MixerProps) {
-  const { device, mine, sync, move } = row;
-  return (
-    <>
-      {sync && (
-        <Earlier
-          delay={sync.delay}
-          disabled={!connected}
-          onCommit={(delay) =>
-            void run({ type: "output", deviceId: device.id, delay })
-          }
-        />
-      )}
-      {(mine || device.sharing?.audio) && (
-        <BassAndTreble
-          tone={device.tone}
-          unavailable={noTone(state, device.id)}
-          disabled={!connected}
-          onTurn={(tone) => run({ type: "tone", deviceId: device.id, ...tone })}
-        />
-      )}
-      {!move && (
-        <p className="text-body text-muted-foreground px-1 py-2">
-          It plays only here.
-        </p>
-      )}
-      <div data-nav-row className="flex flex-wrap items-center gap-2 pt-1">
-        {move && (
-          <Button
-            variant="secondary"
-            disabled={!connected || !move.enabled}
-            title={move.reason}
-            onClick={() => void run({ type: "solo", deviceId: device.id })}
-          >
-            Move to this device
-          </Button>
-        )}
-        <RemoteLink device={device} />
-        {move?.reason && (
-          <p className="text-meta text-muted-foreground">{move.reason}</p>
-        )}
-      </div>
-    </>
-  );
-}
-
 const Setting = ({
   label,
   value,
@@ -295,6 +244,57 @@ function BassAndTreble({
           {unavailable}
         </p>
       )}
+    </>
+  );
+}
+
+export function DevicePage({
+  row,
+  state,
+  connected,
+  run,
+}: { row: Row } & MixerProps) {
+  const { device, mine, sync, move } = row;
+  return (
+    <>
+      {sync && (
+        <Earlier
+          delay={sync.delay}
+          disabled={!connected}
+          onCommit={(delay) =>
+            void run({ type: "output", deviceId: device.id, delay })
+          }
+        />
+      )}
+      {(mine || device.sharing?.audio) && (
+        <BassAndTreble
+          tone={device.tone}
+          unavailable={noTone(state, device.id)}
+          disabled={!connected}
+          onTurn={(tone) => run({ type: "tone", deviceId: device.id, ...tone })}
+        />
+      )}
+      {!move && (
+        <p className="text-body text-muted-foreground px-1 py-2">
+          It plays only here.
+        </p>
+      )}
+      <div data-nav-row className="flex flex-wrap items-center gap-2 pt-1">
+        {move && (
+          <Button
+            variant="secondary"
+            disabled={!connected || !move.enabled}
+            title={move.reason}
+            onClick={() => void run({ type: "solo", deviceId: device.id })}
+          >
+            Move to this device
+          </Button>
+        )}
+        <RemoteLink device={device} />
+        {move?.reason && (
+          <p className="text-meta text-muted-foreground">{move.reason}</p>
+        )}
+      </div>
     </>
   );
 }

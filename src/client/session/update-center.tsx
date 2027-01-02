@@ -71,26 +71,6 @@ export function useUpdateCenter() {
   return value;
 }
 
-export function UpdateCenterProvider({ children }: PropsWithChildren) {
-  const { credentials, details, identity } = useSessionGate();
-  const origin =
-    credentials?.origin ??
-    (typeof location === "undefined" ? "" : location.origin);
-  const installation =
-    credentials?.installationId ??
-    details?.installationId ??
-    `local:${deviceId()}`;
-  const storageKey = updateBatchKey(origin, installation, deviceId());
-  return (
-    <UpdateCenterSession
-      key={`${storageKey}:${credentials?.token ?? ""}:${identity?.authority ?? ""}`}
-      storageKey={storageKey}
-    >
-      {children}
-    </UpdateCenterSession>
-  );
-}
-
 const activeState = (state?: UpdateState) =>
   !!state && ["checking", "downloading", "installing"].includes(state.status);
 const interval = 1_500;
@@ -651,5 +631,25 @@ function UpdateCenterSession({
     <UpdateCenterContext.Provider value={value}>
       {children}
     </UpdateCenterContext.Provider>
+  );
+}
+
+export function UpdateCenterProvider({ children }: PropsWithChildren) {
+  const { credentials, details, identity } = useSessionGate();
+  const origin =
+    credentials?.origin ??
+    (typeof location === "undefined" ? "" : location.origin);
+  const installation =
+    credentials?.installationId ??
+    details?.installationId ??
+    `local:${deviceId()}`;
+  const storageKey = updateBatchKey(origin, installation, deviceId());
+  return (
+    <UpdateCenterSession
+      key={`${storageKey}:${credentials?.token ?? ""}:${identity?.authority ?? ""}`}
+      storageKey={storageKey}
+    >
+      {children}
+    </UpdateCenterSession>
   );
 }

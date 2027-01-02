@@ -45,6 +45,12 @@ const liveTvLocation = ({
 }: LiveTvSearch = {}) =>
   `/live-tv${defaultStringifySearch({ group: group || undefined, page: page > 1 ? page : undefined, filter: filter || undefined })}`;
 const allGroups = "\u0000";
+
+function ChannelLogo({ channel }: { channel: GuideChannel }) {
+  return (
+    <MediaArtwork thumbnail={useChannelLogo(channel)} title={channel.name} />
+  );
+}
 export function LiveTvPage() {
   const { credentials, focusSearch } = useShell();
   const { connected } = useSessionGate();
@@ -225,11 +231,5 @@ export function LiveTvPage() {
           </Empty>
         )}
     </section>
-  );
-}
-
-function ChannelLogo({ channel }: { channel: GuideChannel }) {
-  return (
-    <MediaArtwork thumbnail={useChannelLogo(channel)} title={channel.name} />
   );
 }

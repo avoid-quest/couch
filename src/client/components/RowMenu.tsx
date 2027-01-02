@@ -159,25 +159,6 @@ export function useItemMenu(actions: MenuAction[]) {
   };
 }
 
-export function RowOptions({
-  title,
-  actions,
-  disabled,
-}: {
-  title: string;
-  actions: MenuAction[];
-  disabled?: boolean;
-}) {
-  return (
-    <ItemMenu
-      menu={useItemMenu(actions)}
-      title={title}
-      disabled={disabled}
-      runAfterClose
-    />
-  );
-}
-
 export function ItemMenu({
   menu,
   title,
@@ -301,5 +282,24 @@ export function ItemMenu({
         </LoadBoundary>
       )}
     </>
+  );
+}
+
+export function RowOptions({
+  title,
+  actions,
+  disabled,
+}: {
+  title: string;
+  actions: MenuAction[];
+  disabled?: boolean;
+}) {
+  return (
+    <ItemMenu
+      menu={useItemMenu(actions)}
+      title={title}
+      disabled={disabled}
+      runAfterClose
+    />
   );
 }

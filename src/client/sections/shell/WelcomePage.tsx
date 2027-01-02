@@ -51,56 +51,6 @@ import {
   WelcomeStage,
 } from "./WelcomeStage";
 
-export function WelcomePage() {
-  const { state } = useSessionGate();
-  const own = state?.playbacks?.find((playback) =>
-    playback.outputs.some(
-      (output) =>
-        output.deviceId === deviceId() && (playback.running || output.error)
-    )
-  );
-  const leave = useLeave();
-  if (!state || !own) return <Joined />;
-  if (own.mode === "live" && livePlayback(state))
-    return <LivePage state={state} onBack={leave} />;
-  return <PlayingOn state={state} playback={own} />;
-}
-
-function Joined() {
-  const { state } = useSessionGate();
-  const live = state && liveInTheHouse(state, deviceId());
-  const playback = !live && state && playsInTheHouse(state, deviceId());
-  const leave = useLeave();
-  return (
-    <WelcomeStage
-      playback={playback || undefined}
-      title="You're in"
-      description={<OwnName />}
-    >
-      {!state ? (
-        <StatusLine busy>Loading…</StatusLine>
-      ) : live ? (
-        <JoinLive source={live} />
-      ) : playback ? (
-        <Join state={state} playback={playback} />
-      ) : (
-        <Stations state={state} />
-      )}
-      <div className="grid gap-4 max-lg:mt-auto">
-        <LetOthersPlay />
-        <Button
-          variant="ghost"
-          data-back
-          className="justify-self-center lg:-ml-3.5 lg:justify-self-start"
-          onClick={leave}
-        >
-          Skip
-        </Button>
-      </div>
-    </WelcomeStage>
-  );
-}
-
 function JoinLive({ source }: { source: LiveSource }) {
   const { state, connected, run } = useSessionGate();
   const join = useMutation({ mutationFn: () => joinHere(run, state, source) });
@@ -321,4 +271,54 @@ function LetOthersPlay() {
       />
     </Field>
   );
+}
+
+function Joined() {
+  const { state } = useSessionGate();
+  const live = state && liveInTheHouse(state, deviceId());
+  const playback = !live && state && playsInTheHouse(state, deviceId());
+  const leave = useLeave();
+  return (
+    <WelcomeStage
+      playback={playback || undefined}
+      title="You're in"
+      description={<OwnName />}
+    >
+      {!state ? (
+        <StatusLine busy>Loading…</StatusLine>
+      ) : live ? (
+        <JoinLive source={live} />
+      ) : playback ? (
+        <Join state={state} playback={playback} />
+      ) : (
+        <Stations state={state} />
+      )}
+      <div className="grid gap-4 max-lg:mt-auto">
+        <LetOthersPlay />
+        <Button
+          variant="ghost"
+          data-back
+          className="justify-self-center lg:-ml-3.5 lg:justify-self-start"
+          onClick={leave}
+        >
+          Skip
+        </Button>
+      </div>
+    </WelcomeStage>
+  );
+}
+
+export function WelcomePage() {
+  const { state } = useSessionGate();
+  const own = state?.playbacks?.find((playback) =>
+    playback.outputs.some(
+      (output) =>
+        output.deviceId === deviceId() && (playback.running || output.error)
+    )
+  );
+  const leave = useLeave();
+  if (!state || !own) return <Joined />;
+  if (own.mode === "live" && livePlayback(state))
+    return <LivePage state={state} onBack={leave} />;
+  return <PlayingOn state={state} playback={own} />;
 }

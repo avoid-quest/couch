@@ -59,6 +59,58 @@ export const sourceHomes = [
 ] as const satisfies readonly ProviderId[];
 const searches: ProviderId[] = ["youtube", "bandcamp", "soundcloud"];
 
+function ChannelTile({
+  channel,
+  disabled,
+  play,
+  menu,
+  first,
+}: {
+  first: boolean;
+  channel: GuideRow;
+  disabled: boolean;
+  play: () => void;
+  menu: MenuAction[];
+}) {
+  const { on } = usePlayOn();
+  return (
+    <MediaTile
+      data-page-first={first || undefined}
+      shape="video"
+      title={channel.name}
+      meta={channelMeta(channel) || undefined}
+      thumbnail={useChannelLogo(channel)}
+      source={`iptv:${channel.id}`}
+      aria-label={on(`Play ${channel.name}`)}
+      disabled={disabled}
+      onClick={play}
+      menu={menu}
+    />
+  );
+}
+
+export function DidntLoadShelf({
+  title,
+  error,
+  onRetry,
+}: {
+  title: string;
+  error: unknown;
+  onRetry: () => unknown;
+}) {
+  return (
+    <section aria-label={title} className="grid min-w-0">
+      <ShelfHeading title={title} />
+      <DidntLoad
+        first
+        title={`${title} didn't load`}
+        error={error}
+        onRetry={onRetry}
+      />
+    </section>
+  );
+}
+
 export const LiveTvRow = memo(function LiveTvRow() {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
@@ -108,36 +160,6 @@ export const LiveTvRow = memo(function LiveTvRow() {
     </RowPlace>
   );
 });
-
-function ChannelTile({
-  channel,
-  disabled,
-  play,
-  menu,
-  first,
-}: {
-  first: boolean;
-  channel: GuideRow;
-  disabled: boolean;
-  play: () => void;
-  menu: MenuAction[];
-}) {
-  const { on } = usePlayOn();
-  return (
-    <MediaTile
-      data-page-first={first || undefined}
-      shape="video"
-      title={channel.name}
-      meta={channelMeta(channel) || undefined}
-      thumbnail={useChannelLogo(channel)}
-      source={`iptv:${channel.id}`}
-      aria-label={on(`Play ${channel.name}`)}
-      disabled={disabled}
-      onClick={play}
-      menu={menu}
-    />
-  );
-}
 
 export const isLiveNow = (item: ProviderItem) =>
   !!item.live && !pageSection(item);
@@ -259,45 +281,6 @@ function useFailingSources() {
   return (provider: ProviderId) => failing.split(" ").includes(provider);
 }
 
-export function SourcesLine() {
-  const { scopeSearch } = useShell();
-  const details = useDetailNavigation();
-  const failing = useFailingSources();
-  return (
-    <section aria-label="Sources" className="grid min-w-0">
-      <ShelfHeading title="Sources" />
-      <ul
-        data-nav-row
-        aria-label="Sources"
-        className="-mx-(--gutter) flex [scrollbar-width:none] gap-2 overflow-x-auto px-(--gutter) py-1 [&>li]:shrink-0"
-      >
-        {sourceHomes.map((provider, index) => (
-          <SourceChip
-            data-page-first={index === 0 || undefined}
-            key={provider}
-            title={providerNames[provider]}
-            failing={failing(provider)}
-            aria-label={`Open ${providerNames[provider]}`}
-            href={collectionLocation({ provider, url: "" })}
-            onClick={() =>
-              details.open(collectionLocation({ provider, url: "" }))
-            }
-          />
-        ))}
-        {searches.map((provider) => (
-          <SourceChip
-            key={provider}
-            title={providerNames[provider]}
-            failing={failing(provider)}
-            aria-label={`Search ${providerNames[provider]}`}
-            onClick={() => scopeSearch(providerNames[provider])}
-          />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function SourceChip({
   title,
   failing,
@@ -348,24 +331,41 @@ function SourceChip({
   );
 }
 
-export function DidntLoadShelf({
-  title,
-  error,
-  onRetry,
-}: {
-  title: string;
-  error: unknown;
-  onRetry: () => unknown;
-}) {
+export function SourcesLine() {
+  const { scopeSearch } = useShell();
+  const details = useDetailNavigation();
+  const failing = useFailingSources();
   return (
-    <section aria-label={title} className="grid min-w-0">
-      <ShelfHeading title={title} />
-      <DidntLoad
-        first
-        title={`${title} didn't load`}
-        error={error}
-        onRetry={onRetry}
-      />
+    <section aria-label="Sources" className="grid min-w-0">
+      <ShelfHeading title="Sources" />
+      <ul
+        data-nav-row
+        aria-label="Sources"
+        className="-mx-(--gutter) flex [scrollbar-width:none] gap-2 overflow-x-auto px-(--gutter) py-1 [&>li]:shrink-0"
+      >
+        {sourceHomes.map((provider, index) => (
+          <SourceChip
+            data-page-first={index === 0 || undefined}
+            key={provider}
+            title={providerNames[provider]}
+            failing={failing(provider)}
+            aria-label={`Open ${providerNames[provider]}`}
+            href={collectionLocation({ provider, url: "" })}
+            onClick={() =>
+              details.open(collectionLocation({ provider, url: "" }))
+            }
+          />
+        ))}
+        {searches.map((provider) => (
+          <SourceChip
+            key={provider}
+            title={providerNames[provider]}
+            failing={failing(provider)}
+            aria-label={`Search ${providerNames[provider]}`}
+            onClick={() => scopeSearch(providerNames[provider])}
+          />
+        ))}
+      </ul>
     </section>
   );
 }

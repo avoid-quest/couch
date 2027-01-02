@@ -23,33 +23,6 @@ import { Preview } from "./Preview";
 import { shareRows, shareTitle, switchActions, viewerLine } from "./share";
 import type { Sharing } from "./ShareControl";
 
-export function RunningShare({
-  shared,
-  onClose,
-}: {
-  shared: Sharing;
-  onClose: () => void;
-}) {
-  return (
-    <div className="grid gap-3">
-      {shared.sharing.source.intent === "live" ? (
-        <LivePanel shared={shared} />
-      ) : (
-        <SharedNow shared={shared} onClose={onClose} />
-      )}
-      <Button
-        variant="secondary"
-        className="w-full"
-        disabled={shared.isStopping}
-        onClick={shared.stop}
-      >
-        <Square aria-hidden="true" className="fill-current" />
-        {shared.isStopping ? "Stopping…" : "Stop sharing"}
-      </Button>
-    </div>
-  );
-}
-
 function useRoutes(isDirect: boolean) {
   const { liveSharing } = useSessionGate();
   const [routes, setRoutes] = useState<Record<string, LiveRoute>>({});
@@ -73,6 +46,38 @@ function useRoutes(isDirect: boolean) {
 
 const cantChange = (reason: unknown) =>
   failed("Couldn't change the picture", reason);
+
+function Receiver({
+  row,
+  line,
+  connected,
+  onSwitch,
+}: {
+  row: Row;
+  line?: string;
+  connected: boolean;
+  onSwitch: () => void;
+}) {
+  const id = useId();
+  const status = line || row.status;
+  return (
+    <label
+      htmlFor={id}
+      data-nav-row
+      className="text-body flex min-h-11 cursor-pointer items-center gap-3 px-1"
+    >
+      <DeviceName {...nameOf(row)} status={status} statusId={`${id}-status`} />
+      <Switch
+        id={id}
+        aria-label={`Play on ${rowName(row)}`}
+        aria-describedby={status ? `${id}-status` : undefined}
+        checked={row.plays.on}
+        disabled={!connected || !row.plays.enabled}
+        onCheckedChange={onSwitch}
+      />
+    </label>
+  );
+}
 
 function SharedNow({
   shared,
@@ -190,34 +195,29 @@ function SharedNow({
   );
 }
 
-function Receiver({
-  row,
-  line,
-  connected,
-  onSwitch,
+export function RunningShare({
+  shared,
+  onClose,
 }: {
-  row: Row;
-  line?: string;
-  connected: boolean;
-  onSwitch: () => void;
+  shared: Sharing;
+  onClose: () => void;
 }) {
-  const id = useId();
-  const status = line || row.status;
   return (
-    <label
-      htmlFor={id}
-      data-nav-row
-      className="text-body flex min-h-11 cursor-pointer items-center gap-3 px-1"
-    >
-      <DeviceName {...nameOf(row)} status={status} statusId={`${id}-status`} />
-      <Switch
-        id={id}
-        aria-label={`Play on ${rowName(row)}`}
-        aria-describedby={status ? `${id}-status` : undefined}
-        checked={row.plays.on}
-        disabled={!connected || !row.plays.enabled}
-        onCheckedChange={onSwitch}
-      />
-    </label>
+    <div className="grid gap-3">
+      {shared.sharing.source.intent === "live" ? (
+        <LivePanel shared={shared} />
+      ) : (
+        <SharedNow shared={shared} onClose={onClose} />
+      )}
+      <Button
+        variant="secondary"
+        className="w-full"
+        disabled={shared.isStopping}
+        onClick={shared.stop}
+      >
+        <Square aria-hidden="true" className="fill-current" />
+        {shared.isStopping ? "Stopping…" : "Stop sharing"}
+      </Button>
+    </div>
   );
 }

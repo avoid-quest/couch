@@ -46,15 +46,6 @@ export const homeQuery = (credentials: ApiCredentials) =>
       return withWaiting(await apiJson<Rows>(credentials, path, { signal }));
     },
   });
-
-export function useChangeHome(credentials: ApiCredentials) {
-  const client = useQueryClient();
-  const { origin, token } = credentials;
-  return useCallback(
-    (changes: HomeChange[]) => changeHome(client, { origin, token }, changes),
-    [client, origin, token]
-  );
-}
 function changeHome(
   client: QueryClient,
   credentials: ApiCredentials,
@@ -80,4 +71,13 @@ function changeHome(
     }
   };
   last = last.then(send);
+}
+
+export function useChangeHome(credentials: ApiCredentials) {
+  const client = useQueryClient();
+  const { origin, token } = credentials;
+  return useCallback(
+    (changes: HomeChange[]) => changeHome(client, { origin, token }, changes),
+    [client, origin, token]
+  );
 }

@@ -28,6 +28,52 @@ import { DeviceTextSize } from "./this-device/DeviceTextSize";
 import { ErrorReportingSetting } from "./this-device/ErrorReportingSetting";
 import { QuitAppSettings } from "./this-device/QuitAppSettings";
 
+function KeepAwake() {
+  const { screenWakeLock } = useSessionGate();
+  return (
+    <SwitchRow
+      label="Keep the screen awake while playing"
+      description={screenWakeLock.reason || undefined}
+      problem={
+        <Problem
+          error={screenWakeLock.error}
+          onRetry={screenWakeLock.retryable ? screenWakeLock.retry : undefined}
+        />
+      }
+      checked={screenWakeLock.enabled}
+      disabled={!screenWakeLock.supported}
+      onCheckedChange={screenWakeLock.save}
+    />
+  );
+}
+
+function Version() {
+  const { targets } = useUpdateCenter();
+  const app = targets.find((target) => target.local)?.state?.version;
+  return (
+    <SettingsRow label="Version">
+      <span className="text-body text-muted-foreground tabular-nums">
+        {app ?? version}
+      </span>
+    </SettingsRow>
+  );
+}
+
+function Logs() {
+  const showing = useMutation({ mutationFn: async () => couchApp?.showLogs() });
+  return (
+    <SettingsRow
+      label="Logs"
+      description="What Couch did in this run and the one before."
+      problem={<Problem what="Couldn't open the logs." error={showing.error} />}
+    >
+      <Button variant="secondary" onClick={() => showing.mutate()}>
+        Show logs
+      </Button>
+    </SettingsRow>
+  );
+}
+
 export function ThisDevicePage() {
   const { credentials } = useShell();
   const { nativeHost, localHost, tvPresentation, connected, details, state } =
@@ -86,51 +132,5 @@ export function ThisDevicePage() {
         </Advanced>
       )}
     </SettingsLayout>
-  );
-}
-
-function KeepAwake() {
-  const { screenWakeLock } = useSessionGate();
-  return (
-    <SwitchRow
-      label="Keep the screen awake while playing"
-      description={screenWakeLock.reason || undefined}
-      problem={
-        <Problem
-          error={screenWakeLock.error}
-          onRetry={screenWakeLock.retryable ? screenWakeLock.retry : undefined}
-        />
-      }
-      checked={screenWakeLock.enabled}
-      disabled={!screenWakeLock.supported}
-      onCheckedChange={screenWakeLock.save}
-    />
-  );
-}
-
-function Version() {
-  const { targets } = useUpdateCenter();
-  const app = targets.find((target) => target.local)?.state?.version;
-  return (
-    <SettingsRow label="Version">
-      <span className="text-body text-muted-foreground tabular-nums">
-        {app ?? version}
-      </span>
-    </SettingsRow>
-  );
-}
-
-function Logs() {
-  const showing = useMutation({ mutationFn: async () => couchApp?.showLogs() });
-  return (
-    <SettingsRow
-      label="Logs"
-      description="What Couch did in this run and the one before."
-      problem={<Problem what="Couldn't open the logs." error={showing.error} />}
-    >
-      <Button variant="secondary" onClick={() => showing.mutate()}>
-        Show logs
-      </Button>
-    </SettingsRow>
   );
 }

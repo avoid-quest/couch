@@ -18,6 +18,59 @@ import type { usePlaybackDevice } from "./PlaybackDevice";
 const againMs = 5_000;
 const scope = { id: "first-run" };
 
+function Small(props: {
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button variant="ghost" className="text-muted-foreground" {...props} />
+  );
+}
+
+function CouchName({
+  name,
+  onSave,
+}: {
+  name: string;
+  onSave: (name: string) => Promise<unknown>;
+}) {
+  const [draft, setDraft] = useStateFor(name, () => name);
+  const save = () => {
+    if (!draft.trim()) setDraft(name);
+    else if (draft.trim() !== name)
+      void onSave(draft).catch(() => setDraft(name));
+  };
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <Field orientation="horizontal" className="flex-wrap gap-3">
+        <FieldLabel
+          htmlFor="couch-name"
+          className="text-muted-foreground flex-none! text-sm font-normal"
+        >
+          This Couch is called
+        </FieldLabel>
+        <Input
+          id="couch-name"
+          autoFocus
+          data-page-first
+          className="w-60"
+          autoComplete="off"
+          maxLength={60}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={save}
+        />
+      </Field>
+    </form>
+  );
+}
+
 export function FirstRun({
   credentials,
   device,
@@ -178,58 +231,5 @@ export function FirstRun({
       )}
       {others}
     </Onboarding>
-  );
-}
-
-function Small(props: {
-  disabled: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Button variant="ghost" className="text-muted-foreground" {...props} />
-  );
-}
-
-function CouchName({
-  name,
-  onSave,
-}: {
-  name: string;
-  onSave: (name: string) => Promise<unknown>;
-}) {
-  const [draft, setDraft] = useStateFor(name, () => name);
-  const save = () => {
-    if (!draft.trim()) setDraft(name);
-    else if (draft.trim() !== name)
-      void onSave(draft).catch(() => setDraft(name));
-  };
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
-      <Field orientation="horizontal" className="flex-wrap gap-3">
-        <FieldLabel
-          htmlFor="couch-name"
-          className="text-muted-foreground flex-none! text-sm font-normal"
-        >
-          This Couch is called
-        </FieldLabel>
-        <Input
-          id="couch-name"
-          autoFocus
-          data-page-first
-          className="w-60"
-          autoComplete="off"
-          maxLength={60}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
-        />
-      </Field>
-    </form>
   );
 }

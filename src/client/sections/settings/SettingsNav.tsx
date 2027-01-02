@@ -40,6 +40,41 @@ const sections: { id: SettingsPage; icon?: LucideIcon }[] = [
   { id: "updates", icon: Download },
 ];
 
+function Found({
+  settings,
+  onShow,
+}: {
+  settings: Setting[];
+  onShow: (setting: Setting) => void;
+}) {
+  if (!settings.length)
+    return (
+      <output className="text-body text-muted-foreground block py-3">
+        No settings found
+      </output>
+    );
+  return (
+    <ul className="grid divide-y">
+      {settings.map((setting) => (
+        <li key={`${setting.page} ${setting.label}`}>
+          <button
+            type="button"
+            className="grid min-h-14 w-full cursor-pointer content-center gap-0.5 rounded-md py-2 text-left"
+            onClick={() => onShow(setting)}
+          >
+            <span className="text-body font-medium text-pretty">
+              {setting.label}
+            </span>
+            <span className="text-meta text-muted-foreground">
+              {pageLabel(setting.page)}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function SettingsNav({
   active,
   index = false,
@@ -163,41 +198,6 @@ export function SettingsNav({
         </p>
       )}
     </nav>
-  );
-}
-
-function Found({
-  settings,
-  onShow,
-}: {
-  settings: Setting[];
-  onShow: (setting: Setting) => void;
-}) {
-  if (!settings.length)
-    return (
-      <output className="text-body text-muted-foreground block py-3">
-        No settings found
-      </output>
-    );
-  return (
-    <ul className="grid divide-y">
-      {settings.map((setting) => (
-        <li key={`${setting.page} ${setting.label}`}>
-          <button
-            type="button"
-            className="grid min-h-14 w-full cursor-pointer content-center gap-0.5 rounded-md py-2 text-left"
-            onClick={() => onShow(setting)}
-          >
-            <span className="text-body font-medium text-pretty">
-              {setting.label}
-            </span>
-            <span className="text-meta text-muted-foreground">
-              {pageLabel(setting.page)}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }
 

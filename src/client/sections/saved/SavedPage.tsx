@@ -97,23 +97,97 @@ const empty: Partial<Record<SavedTab | "all", [title: string, help: string]>> =
     played: ["Nothing played yet", "What you watch and hear shows up here."],
   };
 
-export function SavedPage() {
-  const { list } = route.useSearch();
-  const navigate = route.useNavigate();
+function KeptRow({
+  kept,
+  pageFirst,
+  primary,
+  menu,
+  pick,
+}: {
+  kept: Kept;
+  pageFirst: boolean;
+  primary: NonNullable<Parameters<typeof MediaRow>[0]["primary"]>;
+  menu: MenuAction[];
+  pick?: { isPicked: boolean; toggle: () => void };
+}) {
+  const { title, meta, shape } = factsOf(kept);
+  const { kind, item } = kept;
+  const thumbnail =
+    kind === "radio" || kind === "list" ? undefined : item.thumbnail;
+  const images = kind === "radio" || kind === "list" ? undefined : item.images;
+  const Sign = pick?.isPicked ? CircleCheck : Circle;
   return (
-    <section data-page="Saved" className="min-w-0">
-      {list ? (
-        <LoadBoundary key={list} page title="This list didn't load">
-          <PlaylistPage
-            id={list}
-            onBack={() => void navigate({ search: { tab: "lists" } })}
-          />
-        </LoadBoundary>
-      ) : (
-        <SavedList />
-      )}
-    </section>
+    <MediaRow
+      className={cn(pick?.isPicked && "bg-secondary")}
+      data-saved-details={kind === "later" ? item.id : undefined}
+      data-history-details={kind === "played" ? item.mediaId : undefined}
+      pageFirst={pageFirst}
+      logo={kind === "radio"}
+      cover={{ shape, thumbnail, images }}
+      art={
+        <span className="relative">
+          {kind === "list" ? (
+            <span className="grid size-full place-items-center">
+              <ListMusic
+                aria-hidden="true"
+                className="text-muted-foreground size-6"
+              />
+            </span>
+          ) : (
+            <MediaArtwork
+              thumbnail={kind === "radio" ? item.logoUrl : thumbnail}
+              images={images}
+              title={title}
+              className="size-full"
+            />
+          )}
+          {pick && (
+            <span className="absolute inset-0 grid place-items-center bg-black/55 text-white">
+              <Sign aria-hidden="true" className="size-6" />
+            </span>
+          )}
+        </span>
+      }
+      related={
+        pick || kind === "radio" || kind === "list"
+          ? undefined
+          : { creator: item.creator, collection: item.collection }
+      }
+      source={
+        kind === "radio"
+          ? stationSources(item)
+          : kind === "list"
+            ? undefined
+            : item.url
+      }
+      title={title}
+      meta={meta}
+      primary={
+        pick
+          ? {
+              label: pick.isPicked ? "Unselect" : "Select",
+              onClick: pick.toggle,
+            }
+          : primary
+      }
+      menu={pick ? [] : menu}
+    />
   );
+}
+
+function More({ onNear }: { onNear: () => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  const near = useLatest(onNear);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when the end of the list comes near.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => entry?.isIntersecting && near.current(),
+      { rootMargin: "100% 0px" }
+    );
+    if (root.current) observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [near]);
+  return <div ref={root} />;
 }
 
 function SavedList() {
@@ -409,95 +483,21 @@ function SavedList() {
   );
 }
 
-function KeptRow({
-  kept,
-  pageFirst,
-  primary,
-  menu,
-  pick,
-}: {
-  kept: Kept;
-  pageFirst: boolean;
-  primary: NonNullable<Parameters<typeof MediaRow>[0]["primary"]>;
-  menu: MenuAction[];
-  pick?: { isPicked: boolean; toggle: () => void };
-}) {
-  const { title, meta, shape } = factsOf(kept);
-  const { kind, item } = kept;
-  const thumbnail =
-    kind === "radio" || kind === "list" ? undefined : item.thumbnail;
-  const images = kind === "radio" || kind === "list" ? undefined : item.images;
-  const Sign = pick?.isPicked ? CircleCheck : Circle;
+export function SavedPage() {
+  const { list } = route.useSearch();
+  const navigate = route.useNavigate();
   return (
-    <MediaRow
-      className={cn(pick?.isPicked && "bg-secondary")}
-      data-saved-details={kind === "later" ? item.id : undefined}
-      data-history-details={kind === "played" ? item.mediaId : undefined}
-      pageFirst={pageFirst}
-      logo={kind === "radio"}
-      cover={{ shape, thumbnail, images }}
-      art={
-        <span className="relative">
-          {kind === "list" ? (
-            <span className="grid size-full place-items-center">
-              <ListMusic
-                aria-hidden="true"
-                className="text-muted-foreground size-6"
-              />
-            </span>
-          ) : (
-            <MediaArtwork
-              thumbnail={kind === "radio" ? item.logoUrl : thumbnail}
-              images={images}
-              title={title}
-              className="size-full"
-            />
-          )}
-          {pick && (
-            <span className="absolute inset-0 grid place-items-center bg-black/55 text-white">
-              <Sign aria-hidden="true" className="size-6" />
-            </span>
-          )}
-        </span>
-      }
-      related={
-        pick || kind === "radio" || kind === "list"
-          ? undefined
-          : { creator: item.creator, collection: item.collection }
-      }
-      source={
-        kind === "radio"
-          ? stationSources(item)
-          : kind === "list"
-            ? undefined
-            : item.url
-      }
-      title={title}
-      meta={meta}
-      primary={
-        pick
-          ? {
-              label: pick.isPicked ? "Unselect" : "Select",
-              onClick: pick.toggle,
-            }
-          : primary
-      }
-      menu={pick ? [] : menu}
-    />
+    <section data-page="Saved" className="min-w-0">
+      {list ? (
+        <LoadBoundary key={list} page title="This list didn't load">
+          <PlaylistPage
+            id={list}
+            onBack={() => void navigate({ search: { tab: "lists" } })}
+          />
+        </LoadBoundary>
+      ) : (
+        <SavedList />
+      )}
+    </section>
   );
-}
-
-function More({ onNear }: { onNear: () => void }) {
-  const root = useRef<HTMLDivElement>(null);
-  const near = useLatest(onNear);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when the end of the list comes near.
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && near.current(),
-      { rootMargin: "100% 0px" }
-    );
-    if (root.current) observer.observe(root.current);
-    return () => observer.disconnect();
-  }, [near]);
-  return <div ref={root} />;
 }

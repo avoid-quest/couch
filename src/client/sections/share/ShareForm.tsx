@@ -53,6 +53,60 @@ import {
   type ShareKind,
 } from "./share";
 
+const isRefused = (reason: unknown) =>
+  reason instanceof Error && reason.message.includes("wasn't allowed");
+
+const nameElsewhere = ({ intent, kind, metadata }: LiveSource) => {
+  if (intent === "live" && metadata?.title) return metadata.title;
+  if (kind === "microphone") return "an audio input";
+  return kind === "system-audio" ? "its sound" : "a screen or window";
+};
+
+function InputChoice({
+  inputs,
+  hasDefault,
+  isListing,
+  value,
+  disabled,
+  onValueChange,
+}: {
+  inputs: AudioInput[] | null;
+  hasDefault: boolean;
+  isListing: boolean;
+  value: string;
+  disabled: boolean;
+  onValueChange: (value: string) => void;
+}) {
+  const named = (inputs ?? [])
+    .filter((input) => input.deviceId !== "default")
+    .map((input, index) => ({
+      value: input.deviceId,
+      label: input.label || `Audio input ${index + 1}`,
+    }));
+  const options = [
+    ...(hasDefault ? [{ value: "default", label: "System default" }] : []),
+    ...named,
+  ];
+  if (!options.length)
+    return isListing ? (
+      <p className="text-body text-muted-foreground flex items-center gap-2 px-1 py-3">
+        <Spinner aria-hidden="true" />
+        Finding inputs…
+      </p>
+    ) : null;
+  return (
+    <ChoiceGroup
+      label="Audio input"
+      orientation="vertical"
+      value={value}
+      disabled={disabled}
+      onValueChange={onValueChange}
+      options={options}
+      className="max-h-56 overflow-y-auto rounded-none"
+    />
+  );
+}
+
 export function ShareForm({
   kind,
   canShareSound,
@@ -550,59 +604,5 @@ export function ShareForm({
             : ""}
       </output>
     </form>
-  );
-}
-
-const isRefused = (reason: unknown) =>
-  reason instanceof Error && reason.message.includes("wasn't allowed");
-
-const nameElsewhere = ({ intent, kind, metadata }: LiveSource) => {
-  if (intent === "live" && metadata?.title) return metadata.title;
-  if (kind === "microphone") return "an audio input";
-  return kind === "system-audio" ? "its sound" : "a screen or window";
-};
-
-function InputChoice({
-  inputs,
-  hasDefault,
-  isListing,
-  value,
-  disabled,
-  onValueChange,
-}: {
-  inputs: AudioInput[] | null;
-  hasDefault: boolean;
-  isListing: boolean;
-  value: string;
-  disabled: boolean;
-  onValueChange: (value: string) => void;
-}) {
-  const named = (inputs ?? [])
-    .filter((input) => input.deviceId !== "default")
-    .map((input, index) => ({
-      value: input.deviceId,
-      label: input.label || `Audio input ${index + 1}`,
-    }));
-  const options = [
-    ...(hasDefault ? [{ value: "default", label: "System default" }] : []),
-    ...named,
-  ];
-  if (!options.length)
-    return isListing ? (
-      <p className="text-body text-muted-foreground flex items-center gap-2 px-1 py-3">
-        <Spinner aria-hidden="true" />
-        Finding inputs…
-      </p>
-    ) : null;
-  return (
-    <ChoiceGroup
-      label="Audio input"
-      orientation="vertical"
-      value={value}
-      disabled={disabled}
-      onValueChange={onValueChange}
-      options={options}
-      className="max-h-56 overflow-y-auto rounded-none"
-    />
   );
 }

@@ -21,98 +21,6 @@ import { pageLine, type MixerProps } from "./parts";
 
 type SaveGroup = Extract<Action, { type: "saveGroup" }>["group"];
 
-export function Groups({ state, connected, run }: MixerProps) {
-  const groups = state.groups ?? [];
-  const playing = (state.outputs ?? []).map((output) => output.deviceId);
-  const outputs = playing.map((id) => ({ deviceId: id }));
-  const current = groupAmong(state, playing);
-  const canSave = isNewGroup(state, playing);
-  const grown = current && [
-    ...current.outputs,
-    ...outputs.filter(
-      ({ deviceId: id }) => !current.outputs.some((own) => own.deviceId === id)
-    ),
-  ];
-  const [naming, setNaming] = useState<{ id: string; isNew?: boolean }>();
-  const list = useRef<HTMLElement>(null);
-  const named = useRef<string>(undefined);
-  const isSaved = useRef(false);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes to a group once Core has saved it and the page shows it.
-  useLayoutEffect(() => {
-    if (!named.current || naming) return;
-    const row =
-      list.current?.querySelector<HTMLElement>(
-        `[data-group="${named.current}"] button`
-      ) ?? list.current?.querySelector<HTMLElement>("[data-new-group]");
-    row?.focus();
-    if (row?.closest("[data-group]") || !isSaved.current)
-      named.current = undefined;
-  });
-  const field = (group: SaveGroup, name: string, action: string) => (
-    <NameField
-      name={name}
-      action={action}
-      disabled={!connected}
-      group={group}
-      onClose={(saved) => {
-        named.current = group.id;
-        isSaved.current = saved;
-        setNaming(undefined);
-      }}
-    />
-  );
-  if (!groups.length && !canSave) return null;
-  return (
-    <section ref={list} aria-label="Groups" className="mb-2 grid border-b pb-2">
-      {groups.map((group) => {
-        const isCurrent = group === current;
-        return (
-          <div key={group.id} data-group={group.id}>
-            {naming?.id === group.id ? (
-              field({ id: group.id }, group.name, "Rename")
-            ) : (
-              <GroupRow
-                group={group}
-                isCurrent={isCurrent}
-                state={state}
-                connected={connected}
-                run={run}
-                onRename={() => setNaming({ id: group.id })}
-                grown={isCurrent && canSave ? grown : undefined}
-              />
-            )}
-            {isCurrent && (
-              <div data-nav-row className="pr-1 pl-7">
-                <PlaybackVolume
-                  state={state}
-                  connected={connected}
-                  run={run}
-                  showValue={false}
-                />
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {canSave &&
-        (naming?.isNew ? (
-          field({ id: naming.id, outputs }, "", "Save")
-        ) : (
-          <Button
-            data-new-group
-            variant="ghost"
-            className={pageLine}
-            disabled={!connected}
-            onClick={() => setNaming({ id: crypto.randomUUID(), isNew: true })}
-          >
-            <Plus aria-hidden="true" className="text-muted-foreground size-5" />
-            Save these {playing.length} as a group
-          </Button>
-        ))}
-    </section>
-  );
-}
-
 function GroupRow({
   group,
   isCurrent,
@@ -248,5 +156,97 @@ function NameField({
       </div>
       <Problem error={error} />
     </form>
+  );
+}
+
+export function Groups({ state, connected, run }: MixerProps) {
+  const groups = state.groups ?? [];
+  const playing = (state.outputs ?? []).map((output) => output.deviceId);
+  const outputs = playing.map((id) => ({ deviceId: id }));
+  const current = groupAmong(state, playing);
+  const canSave = isNewGroup(state, playing);
+  const grown = current && [
+    ...current.outputs,
+    ...outputs.filter(
+      ({ deviceId: id }) => !current.outputs.some((own) => own.deviceId === id)
+    ),
+  ];
+  const [naming, setNaming] = useState<{ id: string; isNew?: boolean }>();
+  const list = useRef<HTMLElement>(null);
+  const named = useRef<string>(undefined);
+  const isSaved = useRef(false);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes to a group once Core has saved it and the page shows it.
+  useLayoutEffect(() => {
+    if (!named.current || naming) return;
+    const row =
+      list.current?.querySelector<HTMLElement>(
+        `[data-group="${named.current}"] button`
+      ) ?? list.current?.querySelector<HTMLElement>("[data-new-group]");
+    row?.focus();
+    if (row?.closest("[data-group]") || !isSaved.current)
+      named.current = undefined;
+  });
+  const field = (group: SaveGroup, name: string, action: string) => (
+    <NameField
+      name={name}
+      action={action}
+      disabled={!connected}
+      group={group}
+      onClose={(saved) => {
+        named.current = group.id;
+        isSaved.current = saved;
+        setNaming(undefined);
+      }}
+    />
+  );
+  if (!groups.length && !canSave) return null;
+  return (
+    <section ref={list} aria-label="Groups" className="mb-2 grid border-b pb-2">
+      {groups.map((group) => {
+        const isCurrent = group === current;
+        return (
+          <div key={group.id} data-group={group.id}>
+            {naming?.id === group.id ? (
+              field({ id: group.id }, group.name, "Rename")
+            ) : (
+              <GroupRow
+                group={group}
+                isCurrent={isCurrent}
+                state={state}
+                connected={connected}
+                run={run}
+                onRename={() => setNaming({ id: group.id })}
+                grown={isCurrent && canSave ? grown : undefined}
+              />
+            )}
+            {isCurrent && (
+              <div data-nav-row className="pr-1 pl-7">
+                <PlaybackVolume
+                  state={state}
+                  connected={connected}
+                  run={run}
+                  showValue={false}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {canSave &&
+        (naming?.isNew ? (
+          field({ id: naming.id, outputs }, "", "Save")
+        ) : (
+          <Button
+            data-new-group
+            variant="ghost"
+            className={pageLine}
+            disabled={!connected}
+            onClick={() => setNaming({ id: crypto.randomUUID(), isNew: true })}
+          >
+            <Plus aria-hidden="true" className="text-muted-foreground size-5" />
+            Save these {playing.length} as a group
+          </Button>
+        ))}
+    </section>
   );
 }

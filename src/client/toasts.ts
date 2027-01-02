@@ -27,6 +27,41 @@ let passing: Line | undefined;
 let waiting: Line[] = [];
 let tap: Line | undefined;
 export const currentLine = () => tap ?? passing ?? waiting.at(-1);
+
+const holds = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let left = 0;
+let startedAt = 0;
+const tell = () => {
+  for (const listener of listeners) listener();
+};
+let end: ReturnType<typeof setTimeout> | undefined;
+const pause = () => {
+  if (timer === undefined) return;
+  clearTimeout(timer);
+  timer = undefined;
+  left -= performance.now() - startedAt;
+};
+export function close() {
+  pause();
+  clearTimeout(end);
+  if (passing) passing = undefined;
+  else waiting = waiting.slice(0, -1);
+  tell();
+}
+const resume = () => {
+  startedAt = performance.now();
+  timer = setTimeout(close, left);
+};
+export function hold(
+  reason: "pointer" | "focus" | "background" | "tap",
+  on: boolean
+) {
+  if (on) holds.add(reason);
+  else holds.delete(reason);
+  if (holds.size) pause();
+  else if (passing && timer === undefined) resume();
+}
 const toBackground = () => hold("background", document.hidden);
 export const onLine = (listener: () => void) => {
   if (!listeners.size)
@@ -38,34 +73,6 @@ export const onLine = (listener: () => void) => {
       document.removeEventListener("visibilitychange", toBackground);
   };
 };
-const tell = () => {
-  for (const listener of listeners) listener();
-};
-
-const holds = new Set<string>();
-let timer: ReturnType<typeof setTimeout> | undefined;
-let end: ReturnType<typeof setTimeout> | undefined;
-let left = 0;
-let startedAt = 0;
-const resume = () => {
-  startedAt = performance.now();
-  timer = setTimeout(close, left);
-};
-const pause = () => {
-  if (timer === undefined) return;
-  clearTimeout(timer);
-  timer = undefined;
-  left -= performance.now() - startedAt;
-};
-export function hold(
-  reason: "pointer" | "focus" | "background" | "tap",
-  on: boolean
-) {
-  if (on) holds.add(reason);
-  else holds.delete(reason);
-  if (holds.size) pause();
-  else if (passing && timer === undefined) resume();
-}
 
 function show(line: Omit<Line, "id">, lasts = brief, until?: number) {
   pause();
@@ -74,13 +81,6 @@ function show(line: Omit<Line, "id">, lasts = brief, until?: number) {
   left = lasts;
   if (until !== undefined) end = setTimeout(close, until - Date.now());
   if (!holds.size) resume();
-  tell();
-}
-export function close() {
-  pause();
-  clearTimeout(end);
-  if (passing) passing = undefined;
-  else waiting = waiting.slice(0, -1);
   tell();
 }
 export function dismiss(kind: Kind) {
