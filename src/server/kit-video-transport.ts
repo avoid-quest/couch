@@ -4,6 +4,7 @@ import {
   type SourceError,
 } from "@avoid.quest/sources";
 import { Cause } from "effect";
+import { constVoid } from "effect/Function";
 
 import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
 import { ExtractionError, UnavailableError } from "./media-errors";
@@ -176,7 +177,7 @@ export async function fetchHlsMaster(
     );
   }
   if (!response.ok) {
-    await response.body?.cancel().catch(() => {});
+    await response.body?.cancel().catch(constVoid);
     if (response.status === 404 || response.status === 410)
       throw new UnavailableError(
         live

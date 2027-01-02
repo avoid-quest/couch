@@ -21,6 +21,6 @@ await Bun.write("build/build-info.json", buildInfo);
 await viteBuild();
 await buildCore(buildInfo);
 await buildApp();
-console.log(
-  `Built the frontend into dist, Core into ${coreBundle} and the app into build/main.mjs`
+process.stdout.write(
+  `Built the frontend into dist, Core into ${coreBundle} and the app into build/main.mjs\n`
 );

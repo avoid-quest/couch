@@ -103,7 +103,9 @@ export function watchCore() {
   watch("src", { recursive: true }, () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      void buildCore().catch((error: unknown) => console.error(error));
+      void buildCore().catch((error: unknown) =>
+        process.stderr.write(`${Bun.inspect(error)}\n`)
+      );
     }, 100);
   });
 }

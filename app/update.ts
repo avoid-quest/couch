@@ -25,7 +25,7 @@ import {
   findAppUpdate,
   swapAppOnExit,
 } from "./app-update";
-import { appDiagnostic, logAppError } from "./diagnostics";
+import { logAppError, printDiagnostic } from "./diagnostics";
 
 const every = 4 * 60 * 60 * 1000;
 const own: UpdateChannel = /-preview\.\d+$/.test(app.getVersion())
@@ -47,11 +47,9 @@ type Options = {
 export function startUpdates({ channelPath, tv, onState, playing }: Options) {
   const { autoUpdater } = updater;
   autoUpdater.logger = {
-    info: (message) => console.log(appDiagnostic("update", "info", message)),
-    warn: (message) =>
-      console.warn(appDiagnostic("update", "warning", message)),
-    error: (message) =>
-      console.error(appDiagnostic("update", "error", message)),
+    info: (message) => printDiagnostic("update", "info", message),
+    warn: (message) => printDiagnostic("update", "warning", message),
+    error: (message) => printDiagnostic("update", "error", message),
   };
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
@@ -251,7 +249,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       const message = messageOf(error);
       const failure = `Couldn't install the update: ${message}`;
       if (message === UPDATE_INTERRUPTS_PLAYBACK || isReported(error))
-        console.error(appDiagnostic("update", "error", failure));
+        printDiagnostic("update", "error", failure);
       else logAppError("update", failure);
     });
   }
@@ -331,7 +329,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     } catch (error) {
       const failure = `Update failed: ${messageOf(error)}`;
       if (noRelease(error) || isReported(error))
-        console.error(appDiagnostic("update", "error", failure));
+        printDiagnostic("update", "error", failure);
       else logAppError("update", failure);
       set({
         status: waiting ? "ready" : "error",

@@ -5,6 +5,7 @@ import {
   type RaiPlayRef,
 } from "@avoid.quest/sources/raiplay";
 import { Effect, Option } from "effect";
+import { constVoid } from "effect/Function";
 import { FetchHttpClient } from "effect/http";
 
 import {
@@ -104,7 +105,7 @@ export async function resolveRaiPlay(
         relinkerReached = true;
       return response;
     },
-    { preconnect: () => {} }
+    { preconnect: constVoid }
   );
 
   const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);

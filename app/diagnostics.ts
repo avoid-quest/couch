@@ -11,6 +11,16 @@ export function appDiagnostic(
   return `${new Date().toISOString()} ${component} ${level}: ${redact(message)}`;
 }
 
+const streams = { info: "log", warning: "warn", error: "error" } as const;
+
+export function printDiagnostic(
+  component: "main" | "renderer" | "update",
+  level: keyof typeof streams,
+  message: unknown
+) {
+  console[streams[level]](appDiagnostic(component, level, message));
+}
+
 let report:
   | ((component: "main" | "update", message: string) => void)
   | undefined;
@@ -22,6 +32,6 @@ export function logAppError(
   component: "main" | "renderer" | "update",
   message: unknown
 ) {
-  console.error(appDiagnostic(component, "error", message));
+  printDiagnostic(component, "error", message);
   if (component !== "renderer") report?.(component, scrub(message));
 }

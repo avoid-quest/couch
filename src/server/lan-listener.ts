@@ -1,7 +1,10 @@
 import { lookup } from "node:dns/promises";
 import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
 
+import { constVoid } from "effect/Function";
+
 import { messageOf } from "../shared/message-of";
+import { logWarning } from "./log";
 
 export type LanNetwork = { name: string; address: string; netmask: string };
 const ipv4 = (value: string) => {
@@ -236,8 +239,8 @@ export function createLanListener<
         try {
           active = await options.start(next, options.port);
         } catch (error) {
-          console.warn(
-            `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${messageOf(error)}`
+          logWarning(
+            `LAN listener ${next.address}:${options.port}: ${messageOf(error)}`
           );
           throw new Error(
             `Couch can't use port ${options.port}. Another app may be using it.`,
@@ -281,7 +284,7 @@ export function createLanListener<
           suggested
         );
     } catch (error) {
-      await stopAll().catch(() => {});
+      await stopAll().catch(constVoid);
       network = null;
       const message =
         error instanceof Error
@@ -291,13 +294,13 @@ export function createLanListener<
       throw error;
     }
   };
-  const refresh = () => (pending = pending.catch(() => {}).then(update));
+  const refresh = () => (pending = pending.catch(constVoid).then(update));
   let polling = false;
   const poll = () => {
     if (closed || polling) return;
     polling = true;
     void refresh()
-      .catch(() => {})
+      .catch(constVoid)
       .finally(() => {
         polling = false;
       });
@@ -329,38 +332,36 @@ export function createLanListener<
     },
     refresh,
     validateAlias: (value: string) =>
-      (pending = pending
-        .catch(() => {})
-        .then(async () => {
-          if (enabled && (!active || !network))
-            throw new Error("Couch isn't on the network.");
-          const selected = (enabled && network) || selectedNetwork();
-          const result = await lanUrls(
-            selected,
-            options.port,
-            [value],
-            options.resolve,
-            true
-          );
-          if (!result.urls.includes(secureOrigin(value, options.port)))
-            throw new Error(result.error ?? "That address isn't available.");
-          if (options.port !== 80 && !new URL(value).port && !port80) {
-            try {
-              const listener = await options.start(selected, 80);
-              if (enabled) port80 = listener;
-              else await listener.stop();
-            } catch {
-              throw new Error(
-                "Couch can't use port 80. Add Couch's port to the address."
-              );
-            }
+      (pending = pending.catch(constVoid).then(async () => {
+        if (enabled && (!active || !network))
+          throw new Error("Couch isn't on the network.");
+        const selected = (enabled && network) || selectedNetwork();
+        const result = await lanUrls(
+          selected,
+          options.port,
+          [value],
+          options.resolve,
+          true
+        );
+        if (!result.urls.includes(secureOrigin(value, options.port)))
+          throw new Error(result.error ?? "That address isn't available.");
+        if (options.port !== 80 && !new URL(value).port && !port80) {
+          try {
+            const listener = await options.start(selected, 80);
+            if (enabled) port80 = listener;
+            else await listener.stop();
+          } catch {
+            throw new Error(
+              "Couch can't use port 80. Add Couch's port to the address."
+            );
           }
-        })),
+        }
+      })),
     async setEnabled(value: boolean, after?: Promise<unknown>) {
       const change = ++changes;
       if (!value)
         return await (pending = pending
-          .catch(() => {})
+          .catch(constVoid)
           .then(() => after)
           .then(() => {
             if (enabledAt < change) enabled = false;
@@ -379,7 +380,7 @@ export function createLanListener<
       closed = true;
       clearInterval(timer);
       clearInterval(interfaceTimer);
-      await pending.catch(() => {});
+      await pending.catch(constVoid);
       await stopAll();
     },
   };

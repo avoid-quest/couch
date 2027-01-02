@@ -9,6 +9,7 @@ import {
 } from "../shared/providers";
 import { seriesPage } from "../shared/series";
 import { playsSince } from "./continue";
+import { logFailure } from "./log";
 import { pageItemId } from "./providers/http";
 import { isEpisode, publicPage } from "./series";
 import type { Store } from "./store";
@@ -72,7 +73,7 @@ export function createOftenPlayed(store: Store, now = Date.now) {
   return async (saved: ProviderItem[]) => {
     if (!known || Math.abs(now() - known.at) >= hour) {
       const items = read(saved).catch((error: unknown): ProviderItem[] => {
-        console.error("What the house often plays couldn't be read", error);
+        logFailure("What the house often plays couldn't be read", error);
         known = undefined;
         return [];
       });

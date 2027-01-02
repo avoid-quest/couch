@@ -1,7 +1,9 @@
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import type { ProviderItem } from "../shared/providers";
 import { seriesOf } from "../shared/series";
+import { logFailure } from "./log";
 import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
@@ -185,7 +187,7 @@ export function createNewest({
     }
   };
   return {
-    async handle(request: Request, authorize = () => {}): Promise<Response> {
+    async handle(request: Request, authorize = constVoid): Promise<Response> {
       authorize();
       if (request.method !== "GET")
         return new Response(null, { status: 405, headers: { Allow: "GET" } });
@@ -193,7 +195,7 @@ export function createNewest({
       if (shutdown.signal.aborted) return new Response(null, { status: 503 });
       const known = pages();
       reading ??= refreshAll(follows, known)
-        .catch((error: unknown) => console.error("New couldn't be read", error))
+        .catch((error: unknown) => logFailure("New couldn't be read", error))
         .finally(() => (reading = undefined));
       const newest = follows
         .flatMap(({ id, title, url }) => {

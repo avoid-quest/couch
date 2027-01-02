@@ -13,11 +13,11 @@ import type { PlaybackCommand, PlayerState } from "../shared/protocol";
 import { toneFilter, type Tone } from "../shared/tone";
 import { volumeFor } from "../shared/volume";
 import { helper } from "./helpers";
+import { logWarning } from "./log";
 
 let nextSocketId = 0;
 const mpvVolume = (volume: number) => volumeFor(3, volume);
-const logMpv = (detail: string) =>
-  console.warn(`${new Date().toISOString()} mpv: ${detail}`);
+const logMpv = (detail: string) => logWarning(`mpv: ${detail}`);
 
 export function createMpv(report: (state: PlayerState) => void) {
   let child: ChildProcess | null = null;

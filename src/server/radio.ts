@@ -13,6 +13,7 @@ import {
   type RadioBrowserMedia,
 } from "@avoid.quest/sources/radio-browser";
 import { Effect, Predicate } from "effect";
+import { constVoid } from "effect/Function";
 import { FetchHttpClient } from "effect/http";
 
 import {
@@ -177,7 +178,7 @@ export function createRadio({
   databasePath,
   fetch: given,
   servers: mirrors,
-  onChange = () => {},
+  onChange = constVoid,
 }: {
   databasePath: string;
   fetch?: typeof globalThis.fetch;
@@ -299,7 +300,7 @@ export function createRadio({
 
   function refreshPlaylist(
     asked: string,
-    authorize = () => {}
+    authorize = constVoid
   ): Promise<RadioPlaylist> {
     authorize();
     const playlist = requirePlaylist(asked);
@@ -676,7 +677,7 @@ export function createRadio({
         url: link,
         guideUrl: guideLink,
       }: { name: string; url: string; guideUrl?: unknown },
-      authorize = () => {}
+      authorize = constVoid
     ): Promise<RadioPlaylist> {
       authorize();
       assertOpen();

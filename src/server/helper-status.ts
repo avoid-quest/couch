@@ -5,6 +5,7 @@ import { Predicate } from "effect";
 
 import { messageOf } from "../shared/message-of";
 import type { Helper } from "./helpers";
+import { logFailure } from "./log";
 
 export type SelectedHelper = {
   origin: "system" | "managed" | "bundled";
@@ -117,7 +118,7 @@ export function updateStatus(
       await writeJson(join(directory, "status.json"), status);
     })
     .catch((error: unknown) =>
-      console.error(
+      logFailure(
         `Couch helpers: couldn't record the helpers' status: ${messageOf(error)}`
       )
     );

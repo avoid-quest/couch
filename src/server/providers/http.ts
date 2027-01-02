@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { parseRetryAfterMs } from "@avoid.quest/sources";
+import { constVoid } from "effect/Function";
 import { Parser } from "htmlparser2";
 
 import { isAnimeUnityHost } from "../../shared/animeunity";
@@ -157,7 +158,7 @@ export async function readProviderBytes(
   empty: Error = tooLarge
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (Number(response.headers.get("Content-Length")) > maximum) {
-    await response.body?.cancel().catch(() => {});
+    await response.body?.cancel().catch(constVoid);
     throw tooLarge;
   }
   const reader = response.body?.getReader();
@@ -165,7 +166,7 @@ export async function readProviderBytes(
   const chunks: Uint8Array[] = [];
   let size = 0;
   const abort = () => {
-    void reader.cancel().catch(() => {});
+    void reader.cancel().catch(constVoid);
   };
   signal.addEventListener("abort", abort, { once: true });
   try {
@@ -188,7 +189,7 @@ export async function readProviderBytes(
     return merged;
   } finally {
     signal.removeEventListener("abort", abort);
-    await reader.cancel().catch(() => {});
+    await reader.cancel().catch(constVoid);
     reader.releaseLock();
   }
 }

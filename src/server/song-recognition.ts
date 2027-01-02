@@ -30,6 +30,7 @@ import {
   type RecognizedSong,
 } from "@avoid.quest/media/recognize";
 import { Schema } from "effect";
+import { constVoid } from "effect/Function";
 
 import { StatusError } from "./messages";
 import { runtime } from "./runtime";
@@ -53,7 +54,7 @@ export async function recognizeSong(
   pcm: Buffer,
   signal: AbortSignal,
   request: (url: string, options: RequestInit) => Promise<Response> = fetch,
-  beforeRequest: () => void = () => {}
+  beforeRequest: () => void = constVoid
 ): Promise<RecognizedSong | null> {
   signal.throwIfAborted();
   if (pcm.length < 32_000 || pcm.length > 12 * 32_000 || pcm.length % 2)

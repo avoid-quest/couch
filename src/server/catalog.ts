@@ -1,6 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import type {
   PlaybackActor,
@@ -223,7 +224,7 @@ export function createCatalog({ radio, viewing }: Services) {
     async handle(
       request: Request,
       _trusted: boolean,
-      authorize = () => {},
+      authorize = constVoid,
       playedBy?: PlaybackActor
     ): Promise<Response> {
       const { pathname, searchParams } = new URL(request.url);

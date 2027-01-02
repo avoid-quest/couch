@@ -1,5 +1,6 @@
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { constVoid } from "effect/Function";
 
 import type { ForLaterReference } from "../shared/for-later";
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
@@ -182,7 +183,7 @@ export function createForLater({
     },
     async handle(
       request: Request,
-      authorize = () => {},
+      authorize = constVoid,
       playedBy?: PlaybackActor
     ): Promise<Response> {
       const path = new URL(request.url).pathname;

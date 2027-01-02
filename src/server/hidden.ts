@@ -1,5 +1,6 @@
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { constVoid } from "effect/Function";
 
 import type { HiddenRule } from "../shared/hidden";
 import { ControllerError, settingField, failure } from "./devices";
@@ -23,7 +24,7 @@ export function createHidden({
     "CREATE TABLE IF NOT EXISTS hidden (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('item', 'word')), value TEXT NOT NULL, label TEXT NOT NULL, createdAt INTEGER NOT NULL, UNIQUE (kind, value))"
   );
   return {
-    async handle(request: Request, authorize = () => {}): Promise<Response> {
+    async handle(request: Request, authorize = constVoid): Promise<Response> {
       const path = new URL(request.url).pathname;
       try {
         authorize();

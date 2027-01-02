@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
 
 import { SecureRandom } from "effect/crypto";
+import { constVoid } from "effect/Function";
 
 import type { ExternalSubtitle, PlayerState } from "../shared/protocol";
 import { ControllerError } from "./devices";
@@ -38,7 +39,7 @@ export function createSubtitles(
       if (player(file.playbackId)?.status === undefined) files.delete(path);
   };
   return {
-    async handle(request: Request, authorize = () => {}) {
+    async handle(request: Request, authorize = constVoid) {
       const json = (body: unknown, status = 200) =>
         Response.json(body, { status });
       if (request.method !== "POST")

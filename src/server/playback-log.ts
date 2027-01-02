@@ -1,4 +1,5 @@
 import { redact } from "../../packaging/tv/redact.js";
+import { logFailure, logLine } from "./log";
 import { mediaAddress } from "./media-diagnostics";
 import { reportPlaybackFailure } from "./sentry";
 
@@ -72,8 +73,8 @@ export function logPlaybackError(
       mediaAddress(source?.replace(/^web:/, "") ?? "").host,
       safePlaybackError(message)
     );
-  console.log(
-    `${new Date().toISOString()} player error ${id.slice(0, 8)} ${where} host=${hostOf(source)}: ${safePlaybackError(message)}`.replace(
+  logLine(
+    `player error ${id.slice(0, 8)} ${where} host=${hostOf(source)}: ${safePlaybackError(message)}`.replace(
       /[\p{Cc}\u2028\u2029]/gu,
       " "
     )
@@ -83,7 +84,7 @@ export function logPlaybackError(
 export function logCrash(where: string, error: unknown) {
   const stack = String((error instanceof Error && error.stack) || error);
   const lines = stack.replace(/\S*[\\/](?=[^\\/\s]+:\d+:\d+)/g, "").split("\n");
-  console.warn(
+  logFailure(
     `Couch: ${where} failed:`,
     lines
       .map((line) => redact(line))

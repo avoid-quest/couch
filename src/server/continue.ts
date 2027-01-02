@@ -1,8 +1,11 @@
 import { setImmediate } from "node:timers/promises";
 
+import { constVoid } from "effect/Function";
+
 import type { QueueEntry } from "../shared/protocol";
 import { mediaIdentity } from "../shared/providers";
 import { continueShown, type HistoryItem } from "../shared/viewing";
+import { logFailure } from "./log";
 import { playbackMediaId } from "./progress";
 import { ProviderError } from "./providers/http";
 import { publicPage, seriesOfEntry } from "./series";
@@ -25,7 +28,7 @@ export async function* playsSince(store: Store, time: number) {
 export function createContinue({
   store,
   nextEpisode,
-  onChange = () => {},
+  onChange = constVoid,
 }: {
   store: Store;
   nextEpisode?: (finished: QueueEntry) => Promise<QueueEntry | undefined>;
@@ -143,7 +146,7 @@ export function createContinue({
         const items = await withoutOld(held);
         if (items.length < limit && held.length === count) continue;
         filling ??= fill().catch((error: unknown) =>
-          console.error("Continue couldn't be filled", error)
+          logFailure("Continue couldn't be filled", error)
         );
         return items.slice(0, limit);
       }

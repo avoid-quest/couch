@@ -40,7 +40,7 @@ const mode = await readFile(`${data}/operating-mode.json`, "utf8").then(
   () => null
 );
 if (!child && mode === "remote") {
-  console.log(JSON.stringify({ mode, appPid: Number(pid) }));
+  process.stdout.write(`${JSON.stringify({ mode, appPid: Number(pid) })}\n`);
   process.exit(0);
 }
 if (!child) throw new Error("Couch Core has not started.");
@@ -101,10 +101,10 @@ try {
 } finally {
   finished.abort();
 }
-console.log(
-  JSON.stringify({
+process.stdout.write(
+  `${JSON.stringify({
     mode: mode ?? "local",
     appPid: Number(pid),
     corePid: Number(child),
-  })
+  })}\n`
 );

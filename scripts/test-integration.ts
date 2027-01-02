@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { $ } from "bun";
 
 if (!process.env.COUCH_TEST_FFMPEG && !Bun.which("ffmpeg")) {
-  console.error(
-    "Integration tests need FFmpeg: put it on PATH or set COUCH_TEST_FFMPEG."
+  process.stderr.write(
+    "Integration tests need FFmpeg: put it on PATH or set COUCH_TEST_FFMPEG.\n"
   );
   process.exit(1);
 }

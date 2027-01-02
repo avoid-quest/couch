@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import {
   normalizeDeviceName,
@@ -99,7 +100,7 @@ export async function settingFields(
 export function createDevices({
   store,
   onChange,
-  onRevoke = () => {},
+  onRevoke = constVoid,
   recoveryCode,
   pairingCode,
 }: {

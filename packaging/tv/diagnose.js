@@ -9,7 +9,9 @@ import { redact } from "./redact.js";
 const json = process.argv[2] === "--json";
 const [data, setup = "unknown"] = process.argv.slice(json ? 3 : 2);
 if (!data) {
-  console.error("Usage: diagnose.js [--json] <data dir> <setup state>");
+  process.stderr.write(
+    "Usage: diagnose.js [--json] <data dir> <setup state>\n"
+  );
   process.exit(2);
 }
 const root = process.env.COUCH_DIAGNOSE_ROOT ?? "";
