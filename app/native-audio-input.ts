@@ -1,8 +1,10 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
+import { Predicate } from "effect";
 import { utilityProcess } from "electron";
 
 import type {
@@ -14,6 +16,22 @@ import type {
 } from "../src/shared/capture";
 import type { ReaderReply, ReaderRequest } from "./native-input-process";
 
+const isInput = (input: unknown): input is NativeAudioInput =>
+  Predicate.isObject(input) &&
+  typeof input.uid === "string" &&
+  !!input.uid &&
+  input.uid.length <= 512 &&
+  typeof input.name === "string" &&
+  !!input.name &&
+  input.name.length <= 1024 &&
+  typeof input.channels === "number" &&
+  Number.isInteger(input.channels) &&
+  input.channels >= 2 &&
+  (input.nominalRate === 44100 || input.nominalRate === 48000) &&
+  typeof input.ownerHalBufferFrames === "number" &&
+  Number.isInteger(input.ownerHalBufferFrames) &&
+  input.ownerHalBufferFrames >= 1;
+
 export async function nativeAudioInputs(
   executable?: string
 ): Promise<NativeAudioInput[]> {
@@ -22,25 +40,11 @@ export async function nativeAudioInputs(
     timeout: 5000,
     maxBuffer: 65_536,
   });
-  const inputs = JSON.parse(stdout) as NativeAudioInput[];
+  const inputs: unknown = JSON.parse(stdout);
   if (
     !Array.isArray(inputs) ||
     inputs.length > 128 ||
-    inputs.some(
-      (input) =>
-        !input ||
-        typeof input.uid !== "string" ||
-        !input.uid ||
-        input.uid.length > 512 ||
-        typeof input.name !== "string" ||
-        !input.name ||
-        input.name.length > 1024 ||
-        !Number.isInteger(input.channels) ||
-        input.channels < 2 ||
-        ![44100, 48000].includes(input.nominalRate) ||
-        !Number.isInteger(input.ownerHalBufferFrames) ||
-        input.ownerHalBufferFrames < 1
-    ) ||
+    !inputs.every(isInput) ||
     new Set(inputs.map((input) => input.uid)).size !== inputs.length
   )
     throw new Error("The native input list was invalid.");
@@ -75,6 +79,7 @@ export function nativeAudioInput(
   let nextRequest = 0,
     exited = false,
     stopping = false;
+  // oxlint-disable-next-line promise/avoid-new -- It comes later, and something else waits for it.
   const exit = new Promise<void>((resolve) =>
     child.once("exit", () => {
       exited = true;
@@ -103,6 +108,7 @@ export function nativeAudioInput(
       | { type: "stop" }
       | { type: "command"; action: LiveAudioAction }
   ) =>
+    // oxlint-disable-next-line promise/avoid-new -- An error while it is set up has to refuse it as well.
     new Promise<AudioCaptureFormat | undefined>((resolve, reject) => {
       if (exited) return reject(new Error("The audio input stopped."));
       const id = nextRequest++;
@@ -131,8 +137,8 @@ export function nativeAudioInput(
       stopping = true;
       if (!exited)
         await Promise.race([
-          request({ type: "stop" }).catch(() => {}),
-          new Promise((resolve) => setTimeout(resolve, 5000)),
+          request({ type: "stop" }).catch(() => undefined),
+          sleep(5000),
         ]);
       child.kill();
       await exit;
