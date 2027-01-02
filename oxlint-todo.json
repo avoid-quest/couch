@@ -25,7 +25,6 @@
     "src/client/session/player-control.ts",
     "src/client/session/renderer.ts",
     "src/client/session/session-context.tsx",
-    "src/client/session/session.ts",
     "src/client/session/update-center.tsx",
     "src/client/session/what-failed.ts",
     "src/client/video-quality.ts",
