@@ -40,7 +40,6 @@
   "no-empty-function": [
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
-    "src/client/session/native-audio.ts",
     "src/client/session/parts.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
@@ -111,7 +110,6 @@
     "src/client/session/live-player.ts",
     "src/client/session/live-video.ts",
     "src/client/session/live.ts",
-    "src/client/session/native-audio.ts",
     "src/client/session/parts.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
@@ -175,7 +173,6 @@
   ],
   "unicorn/no-array-for-each": [
     "src/client/session/live.ts",
-    "src/client/session/native-audio.ts",
     "src/server/scheduled-capture.ts"
   ],
   "unicorn/no-array-reduce": [
