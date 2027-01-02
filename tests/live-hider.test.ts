@@ -6,6 +6,7 @@ import * as hiding from "../src/client/session/live-hider";
 import { createLiveSources } from "../src/client/session/live-sources";
 import { present, standIn, replaced } from "./values.fixture";
 
+// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- Its tests calculate seconds of sound, sample by sample, and a busy computer can need more than Bun's five seconds for that.
 setDefaultTimeout(20_000);
 
 const { createLiveHider } = hiding;
