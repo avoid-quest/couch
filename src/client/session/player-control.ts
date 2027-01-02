@@ -1,3 +1,4 @@
+import type { DeviceSummary } from "../../shared/protocol";
 import type { SessionGateValue } from "./session-context";
 
 export function readPlayerSearch(search: Record<string, unknown>): {
@@ -14,6 +15,23 @@ export function readPlayerSearch(search: Record<string, unknown>): {
   };
 }
 
+const isShared = ({ sharing }: DeviceSummary) =>
+  !!(sharing?.audio || sharing?.video);
+
+function statusOf(
+  target: DeviceSummary | undefined,
+  isConnected: boolean,
+  isSelected: boolean
+) {
+  if (!isConnected) return "Reconnecting to Couch…";
+  if (!target) return "This TV is gone.";
+  if (!target.online) return `${target.name} is offline.`;
+  if (!isShared(target)) return `${target.name} is private.`;
+  return isSelected
+    ? `Controlling ${target.name}`
+    : "Select this TV again in Remote.";
+}
+
 export function remotePlayerSession(
   session: SessionGateValue,
   targetDeviceId: string
@@ -27,19 +45,9 @@ export function remotePlayerSession(
     state.controlling === targetDeviceId &&
     (!state.playback ||
       !!state.outputs?.some((output) => output.deviceId === targetDeviceId));
-  const shared = !!(target?.sharing?.audio || target?.sharing?.video);
-  const ready = session.connected && matches && !!target?.online && shared;
-  const status = !session.connected
-    ? "Reconnecting to Couch…"
-    : !target
-      ? "This TV is gone."
-      : !target.online
-        ? `${target.name} is offline.`
-        : !shared
-          ? `${target.name} is private.`
-          : !matches
-            ? "Select this TV again in Remote."
-            : `Controlling ${target.name}`;
+  const ready =
+    session.connected && matches && !!target?.online && isShared(target);
+  const status = statusOf(target, session.connected, matches);
   const run: SessionGateValue["run"] = (action) =>
     ready ? session.run(action, targetDeviceId) : Promise.resolve(false);
   return {

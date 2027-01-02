@@ -63,6 +63,22 @@ export function gamepadReader(
     ok = null;
     repeats.clear();
   };
+  const steer = (
+    direction: Direction,
+    isHeld: boolean,
+    isPressed: boolean,
+    now: number
+  ) => {
+    const next = repeats.get(direction);
+    if (!isHeld) repeats.delete(direction);
+    else if (isPressed) {
+      navigate(direction);
+      repeats.set(direction, now + repeatDelay);
+    } else if (next !== undefined && now >= next) {
+      navigate(direction);
+      repeats.set(direction, now + repeatInterval);
+    }
+  };
   const read = (pads: readonly (Gamepad | null)[], now: number) => {
     const held = heldControls(pads);
     const before = previous;
@@ -91,16 +107,8 @@ export function gamepadReader(
       ok = null;
     }
     for (const direction of ["up", "down", "left", "right"] as const) {
-      const next = repeats.get(direction);
-      if (!held.has(direction) || spent.has(direction))
-        repeats.delete(direction);
-      else if (pressed(direction)) {
-        navigate(direction);
-        repeats.set(direction, now + repeatDelay);
-      } else if (next !== undefined && now >= next) {
-        navigate(direction);
-        repeats.set(direction, now + repeatInterval);
-      }
+      const isHeld = held.has(direction) && !spent.has(direction);
+      steer(direction, isHeld, pressed(direction), now);
     }
   };
   const key = (name: string, at: number) => {
