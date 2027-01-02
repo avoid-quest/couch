@@ -468,7 +468,7 @@ void test("a share goes on while FFmpeg downloads, and Opus listeners hear it fr
       await sleep(7000);
       return process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
     },
-    (error) => errors.push(error)
+    (failure) => errors.push(failure)
   );
   source.subscribe(
     (event) => {

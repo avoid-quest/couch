@@ -14,6 +14,21 @@ const summarize = (gaps: number[]) => ({
   over60HzFloor: gaps.filter((gap) => gap > 1000 / 60 + 1).length,
 });
 
+const silently = async (audioUrl?: string) => {
+  if (!audioUrl) return;
+  const audio = new Audio(audioUrl);
+  audio.loop = true;
+  audio.volume = 0;
+  await audio.play();
+  return audio;
+};
+const keptPlaying = ({
+  currentTime,
+  paused,
+  readyState,
+}: Pick<HTMLAudioElement, "currentTime" | "paused" | "readyState">) =>
+  !paused && readyState >= 3 && currentTime > 0;
+
 export async function runPlayerPerformance({
   rounds = 40,
   clockMs = 250,
@@ -25,12 +40,7 @@ export async function runPlayerPerformance({
   audioUrl?: string;
   navigation?: "player" | "shell";
 } = {}) {
-  const audio = audioUrl ? new Audio(audioUrl) : undefined;
-  if (audio) {
-    audio.loop = true;
-    audio.volume = 0;
-    await audio.play();
-  }
+  const audio = await silently(audioUrl);
   const audit = await mountUiAudit();
   const fixtureFetch = window.fetch;
   window.fetch = (input, init) =>
@@ -208,17 +218,12 @@ export async function runPlayerPerformance({
     );
     const steady = summarize(warm);
     const budget120 = 1000 / 120;
-    const decoding = audio
-      ? {
-          currentTime: audio.currentTime,
-          paused: audio.paused,
-          readyState: audio.readyState,
-        }
-      : undefined;
-    if (
-      decoding &&
-      (decoding.paused || decoding.readyState < 3 || !decoding.currentTime)
-    )
+    const decoding = audio && {
+      currentTime: audio.currentTime,
+      paused: audio.paused,
+      readyState: audio.readyState,
+    };
+    if (decoding && !keptPlaying(decoding))
       errors.push("Audio did not keep playing");
     return {
       environment: {
@@ -310,12 +315,7 @@ export async function prepareSeekPerformance(audioUrl?: string) {
   const renders: Record<string, number[]> = {};
   const errors: string[] = [],
     longTasks: number[] = [];
-  const audio = audioUrl ? new Audio(audioUrl) : undefined;
-  if (audio) {
-    audio.loop = true;
-    audio.volume = 0;
-    await audio.play();
-  }
+  const audio = await silently(audioUrl);
   const audit = await mountUiAudit((_id, _kind, duration) => {
     (renders[phase] ??= []).push(duration);
   });

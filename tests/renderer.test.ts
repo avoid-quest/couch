@@ -6,6 +6,7 @@ import * as kit from "@avoid.quest/media/player";
 import { AudioScheduler } from "@sendspin/sendspin-js";
 import { Effect } from "effect";
 
+import { setSoundClock } from "../src/client/session/sound-clock";
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
@@ -100,6 +101,7 @@ const says = (changes: Partial<Heard>) => {
 };
 
 let shared: { position: number; speed: number } | null = null;
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- The renderer makes its player once, as the page loads; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
 void mock.module("@avoid.quest/media/player", () => ({
   ...kit,
   createPlayer: (given: typeof options) => {
@@ -107,9 +109,7 @@ void mock.module("@avoid.quest/media/player", () => ({
     return Effect.succeed(player);
   },
 }));
-void mock.module("../src/client/session/sound-clock", () => ({
-  soundClock: () => shared,
-}));
+setSoundClock(() => shared);
 const stored = new Map([["couch.device-name", "Receiver"]]);
 Object.assign(globalThis, {
   localStorage: storageIn(stored),

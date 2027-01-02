@@ -92,6 +92,193 @@ const history = {
   playable: true,
   queueEntryId: entry.id,
 };
+const itemsOf = (url: URL) => {
+  const items = [
+    media,
+    {
+      ...media,
+      id: "second",
+      title: "Anderson .Paak & The Free Nationals: Tiny Desk Concert",
+      url: "https://www.youtube.com/watch?v=ferZnZ0_rSM",
+      thumbnail: "https://i.ytimg.com/vi/ferZnZ0_rSM/hqdefault.jpg",
+      collection: { ...collection, index: 1 },
+    },
+  ];
+  const provider = present(url.pathname.split("/")[3]);
+  const target = url.searchParams.get("url") ?? "";
+  const single = target.includes("watch") || target.includes("track");
+  const title = target.includes("@")
+    ? "NPR Music"
+    : target
+      ? "Tiny Desk concerts"
+      : undefined;
+  return {
+    items: items.map((item) => ({
+      ...item,
+      provider,
+      kind: provider === "twitch" ? "media" : item.kind,
+      live: provider === "twitch",
+      url: provider === "twitch" ? "https://www.twitch.tv/nprmusic" : item.url,
+    })),
+    ...(target
+      ? {
+          item: {
+            ...media,
+            provider,
+            url: target,
+            kind: single ? "media" : "collection",
+            title: single ? media.title : title,
+          },
+          title: single ? media.title : title,
+          thumbnail,
+          description: media.description,
+        }
+      : {}),
+  };
+};
+const answers: Record<string, () => object> = {
+  "/api/providers/favorites": () => ({
+    favorites: [
+      { ...media, kind: "channel", url: creator.url, title: creator.title },
+    ],
+    places: {},
+  }),
+  "/api/updates/targets": () => [],
+  "/api/updates/helpers": () => ({
+    status: "idle",
+    checkedAt: null,
+    items: [],
+  }),
+  "/api/devices": () => ({
+    devices: [
+      {
+        id: deviceId(),
+        name: "Studio browser",
+        role: "administrator",
+        createdAt: Date.now(),
+        lastSeenAt: Date.now(),
+      },
+      {
+        id: "audit-tv",
+        name: "Living room TV",
+        role: "controller",
+        createdAt: Date.now(),
+        lastSeenAt: Date.now(),
+      },
+    ],
+  }),
+  "/api/for-later": () => ({ items: [saved], places: {} }),
+  "/api/progress/history": () => ({ items: [history] }),
+  "/api/playlists": () => ({
+    places: {},
+    playlists: [
+      {
+        id: "audit-list",
+        name: "Sunday listening",
+        entryCount: 2,
+        duration: 1800,
+        updatedAt: Date.now(),
+      },
+    ],
+  }),
+  "/api/radio/avoid": () => ({
+    playlist: {
+      id: avoidRadioPlaylistId,
+      name: "avoid radio",
+      stationCount: 1,
+      error: null,
+    },
+    stations: [station],
+  }),
+  "/api/radio/programmes": () => ({
+    programmes: {
+      [station.id]: {
+        programmes: [
+          {
+            id: "morning",
+            title: "Early Bird",
+            start: Date.now() - 1800000,
+            end: Date.now() + 1800000,
+            artworkUrl: thumbnail,
+            description: "Music for the beginning of the day.",
+            categories: ["Jazz", "Experimental"],
+          },
+          {
+            id: "afternoon",
+            title: "Afternoon selections",
+            start: Date.now() + 1800000,
+            end: Date.now() + 5400000,
+            categories: ["Ambient"],
+            description: "Selections from the community studio.",
+          },
+        ],
+        live: {
+          stationId: station.id,
+          provider: "radio",
+          title: "Early Bird",
+          artist: "Alex",
+          genre: "Jazz",
+          sampledAt: Date.now() - 1000,
+          expiresAt: Date.now() + 60000,
+        },
+      },
+    },
+  }),
+  "/api/identified-songs": () => ({ items: [] }),
+  "/api/radio/favorites": () => ({ favorites: [station], places: {} }),
+  "/api/radio/stations": () => ({ stations: [station] }),
+  "/api/radio/playlists": () => ({ playlists: [] }),
+  "/api/radio/sources": () => ({ sources: [] }),
+  "/api/iptv/sources": () => ({
+    sources: [
+      {
+        id: "guide",
+        name: "Public television",
+        channelCount: 1,
+        url: "https://example.com/live.m3u",
+        updatedAt: Date.now(),
+      },
+    ],
+  }),
+  "/api/iptv/guide": () => ({
+    channels: [
+      {
+        id: "channel",
+        name: "Arts live",
+        group: "Culture",
+        url: "https://example.com/live.m3u8",
+        now: {
+          title: "Live performance",
+          start: Date.now() - 600000,
+          stop: Date.now() + 1800000,
+        },
+      },
+    ],
+    total: 1,
+    groups: ["Culture"],
+  }),
+};
+const answersBelow: [RegExp, (url: URL) => object][] = [
+  [/\/providers\/[^/]+\/items$/u, itemsOf],
+  [/\/(?:pairing|claim)-code$/u, () => ({ code: "123456" })],
+  [/^\/api\/progress\//u, () => ({ item: history })],
+  [
+    /^\/api\/playlists\//u,
+    () => ({
+      playlist: {
+        id: "audit-list",
+        name: "Sunday listening",
+        entries: [entry, { ...entry, id: "next", title: "The next concert" }],
+      },
+    }),
+  ],
+  [/^\/api\/radio\/stations\//u, () => ({ station })],
+];
+const answerOf = (url: URL) =>
+  (
+    answers[url.pathname] ??
+    answersBelow.find(([path]) => path.test(url.pathname))?.[1]
+  )?.(url);
 export async function mountUiAudit(
   onRender: ProfilerOnRenderCallback = () => {}
 ) {
@@ -112,195 +299,13 @@ export async function mountUiAudit(
       path = url.pathname;
     if (!path.startsWith("/api/")) return originalFetch(input, init);
     if (init?.method && init.method !== "GET") return Response.json({});
-    const items = [
-      media,
-      {
-        ...media,
-        id: "second",
-        title: "Anderson .Paak & The Free Nationals: Tiny Desk Concert",
-        url: "https://www.youtube.com/watch?v=ferZnZ0_rSM",
-        thumbnail: "https://i.ytimg.com/vi/ferZnZ0_rSM/hqdefault.jpg",
-        collection: { ...collection, index: 1 },
-      },
-    ];
-    let body: unknown;
-    if (/\/providers\/[^/]+\/items$/u.test(path)) {
-      const provider = present(path.split("/")[3]);
-      const target = url.searchParams.get("url") ?? "";
-      const single = target.includes("watch") || target.includes("track");
-      const title = target.includes("@")
-        ? "NPR Music"
-        : target
-          ? "Tiny Desk concerts"
-          : undefined;
-      body = {
-        items: items.map((item) => ({
-          ...item,
-          provider,
-          kind: provider === "twitch" ? "media" : item.kind,
-          live: provider === "twitch",
-          url:
-            provider === "twitch" ? "https://www.twitch.tv/nprmusic" : item.url,
-        })),
-        ...(target
-          ? {
-              item: {
-                ...media,
-                provider,
-                url: target,
-                kind: single ? "media" : "collection",
-                title: single ? media.title : title,
-              },
-              title: single ? media.title : title,
-              thumbnail,
-              description: media.description,
-            }
-          : {}),
-      };
-    } else if (path === "/api/providers/favorites")
-      body = {
-        favorites: [
-          { ...media, kind: "channel", url: creator.url, title: creator.title },
-        ],
-        places: {},
-      };
-    else if (path === "/api/updates/targets") body = [];
-    else if (path === "/api/updates/helpers")
-      body = { status: "idle", checkedAt: null, items: [] };
-    else if (path === "/api/devices")
-      body = {
-        devices: [
-          {
-            id: deviceId(),
-            name: "Studio browser",
-            role: "administrator",
-            createdAt: Date.now(),
-            lastSeenAt: Date.now(),
-          },
-          {
-            id: "audit-tv",
-            name: "Living room TV",
-            role: "controller",
-            createdAt: Date.now(),
-            lastSeenAt: Date.now(),
-          },
-        ],
-      };
-    else if (path.endsWith("/pairing-code") || path.endsWith("/claim-code"))
-      body = { code: "123456" };
-    else if (path === "/api/for-later") body = { items: [saved], places: {} };
-    else if (path === "/api/progress/history") body = { items: [history] };
-    else if (path.startsWith("/api/progress/")) body = { item: history };
-    else if (path === "/api/playlists")
-      body = {
-        places: {},
-        playlists: [
-          {
-            id: "audit-list",
-            name: "Sunday listening",
-            entryCount: 2,
-            duration: 1800,
-            updatedAt: Date.now(),
-          },
-        ],
-      };
-    else if (path.startsWith("/api/playlists/"))
-      body = {
-        playlist: {
-          id: "audit-list",
-          name: "Sunday listening",
-          entries: [entry, { ...entry, id: "next", title: "The next concert" }],
-        },
-      };
-    else if (path === "/api/radio/avoid")
-      body = {
-        playlist: {
-          id: avoidRadioPlaylistId,
-          name: "avoid radio",
-          stationCount: 1,
-          error: null,
-        },
-        stations: [station],
-      };
-    else if (path === "/api/radio/programmes")
-      body = {
-        programmes: {
-          [station.id]: {
-            programmes: [
-              {
-                id: "morning",
-                title: "Early Bird",
-                start: Date.now() - 1800000,
-                end: Date.now() + 1800000,
-                artworkUrl: thumbnail,
-                description: "Music for the beginning of the day.",
-                categories: ["Jazz", "Experimental"],
-              },
-              {
-                id: "afternoon",
-                title: "Afternoon selections",
-                start: Date.now() + 1800000,
-                end: Date.now() + 5400000,
-                categories: ["Ambient"],
-                description: "Selections from the community studio.",
-              },
-            ],
-            live: {
-              stationId: station.id,
-              provider: "radio",
-              title: "Early Bird",
-              artist: "Alex",
-              genre: "Jazz",
-              sampledAt: Date.now() - 1000,
-              expiresAt: Date.now() + 60000,
-            },
-          },
-        },
-      };
-    else if (path === "/api/identified-songs") body = { items: [] };
-    else if (path === "/api/radio/favorites")
-      body = { favorites: [station], places: {} };
-    else if (path.startsWith("/api/radio/stations/")) body = { station };
-    else if (path === "/api/radio/stations") body = { stations: [station] };
-    else if (path === "/api/radio/playlists") body = { playlists: [] };
-    else if (path === "/api/radio/sources") body = { sources: [] };
-    else if (path === "/api/iptv/sources")
-      body = {
-        sources: [
-          {
-            id: "guide",
-            name: "Public television",
-            channelCount: 1,
-            url: "https://example.com/live.m3u",
-            updatedAt: Date.now(),
-          },
-        ],
-      };
-    else if (path === "/api/iptv/guide")
-      body = {
-        channels: [
-          {
-            id: "channel",
-            name: "Arts live",
-            group: "Culture",
-            url: "https://example.com/live.m3u8",
-            now: {
-              title: "Live performance",
-              start: Date.now() - 600000,
-              stop: Date.now() + 1800000,
-            },
-          },
-        ],
-        total: 1,
-        groups: ["Culture"],
-      };
-    else if (path.endsWith("/logo")) return new Response(null, { status: 404 });
-    else
-      return Response.json(
-        { error: "Not available in this fixture." },
-        { status: 503 }
-      );
-    return Response.json(body);
+    const answer = answerOf(url);
+    if (answer) return Response.json(answer);
+    if (path.endsWith("/logo")) return new Response(null, { status: 404 });
+    return Response.json(
+      { error: "Not available in this fixture." },
+      { status: 503 }
+    );
   };
   const baseState = standIn<ClientSessionState>({
     installationName: "Living room",

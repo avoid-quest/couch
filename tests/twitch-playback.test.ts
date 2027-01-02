@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
-import { urlOf, present, jsonIn, fetching } from "./values.fixture";
+import { urlOf, present, jsonIn, fetching, sentIn } from "./values.fixture";
 
 const TWITCH_MASTER = [
   "#EXTM3U",
@@ -19,6 +19,11 @@ const TWITCH_MASTER = [
   '#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS="mp4a.40.2",VIDEO="audio_only"',
   "https://video-weaver.mil02.hls.ttvnw.net/v1/playlist/audio_only.m3u8",
 ].join("\n");
+
+const token = (signature: string) => ({
+  value: JSON.stringify({ expires: 1797414595 }),
+  signature,
+});
 
 describe("Twitch playback and inspect", () => {
   const storyboard =
@@ -59,137 +64,77 @@ describe("Twitch playback and inspect", () => {
       },
     ],
   } = {}) {
+    const ifThere = <Found>(found: Found) => (exists ? found : null);
+    const ifLive = <Found>(found: Found) => (live ? found : null);
+    const channel = { login: "pgl", displayName: "PGL" };
+    const broadcast = { id: "999", title: "Grand Final" };
+    const video = {
+      id: "123456",
+      title: "Match Replay",
+      lengthSeconds: 3600,
+    };
+    const clip = {
+      id: "c1",
+      slug: "GreatPlaySlug",
+      title: "Clutch 1v4",
+      durationSeconds: 30,
+    };
+    const answers = {
+      streamPlaybackAccessToken: {
+        user: ifThere({ ...channel, stream: ifLive(broadcast) }),
+        streamPlaybackAccessToken: ifLive(token("sig123")),
+      },
+      "users(logins:": {
+        users: [
+          ifThere({
+            ...channel,
+            profileImageURL: "https://static-cdn.jtvnw.net/avatar.png",
+            stream: ifLive({
+              ...broadcast,
+              viewersCount: 12000,
+              previewImageURL: "https://static-cdn.jtvnw.net/live.jpg",
+              game: { name: "Counter-Strike", slug: "cs" },
+            }),
+          }),
+        ].filter(Boolean),
+      },
+      videoPlaybackAccessToken: {
+        video: ifThere({ ...video, seekPreviewsURL }),
+        videoPlaybackAccessToken: ifThere(token("vodsig")),
+      },
+      "query Video(": {
+        video: ifThere({
+          ...video,
+          previewThumbnailURL: "https://static-cdn.jtvnw.net/vod.jpg",
+          owner: channel,
+        }),
+      },
+      "query ClipMedia(": {
+        clip: ifThere({
+          ...clip,
+          videoQualities: clipQualities,
+          playbackAccessToken: token("clipsig"),
+        }),
+      },
+      "query Clip(": {
+        clip: ifThere({
+          ...clip,
+          thumbnailURL: "https://static-cdn.jtvnw.net/clip.jpg",
+          broadcaster: channel,
+        }),
+      },
+    };
     const fetchImpl = fetching((url, init) =>
       Promise.try(() => {
         const headers = new Headers(init?.headers);
-        const body =
-          init?.body instanceof Uint8Array
-            ? new TextDecoder().decode(init.body)
-            : typeof init?.body === "string"
-              ? init.body
-              : undefined;
         expect(init?.credentials).toBe("omit");
 
         if (url === "https://gql.twitch.tv/gql") {
-          const payload = jsonIn<{
-            query: string;
-          }>(body ?? "{}");
-          if (payload.query.includes("streamPlaybackAccessToken")) {
-            return Response.json({
-              data: {
-                user: exists
-                  ? {
-                      login: "pgl",
-                      displayName: "PGL",
-                      stream: live ? { id: "999", title: "Grand Final" } : null,
-                    }
-                  : null,
-                streamPlaybackAccessToken: live
-                  ? {
-                      value: JSON.stringify({ expires: 1797414595 }),
-                      signature: "sig123",
-                    }
-                  : null,
-              },
-            });
-          }
-          if (payload.query.includes("users(logins:")) {
-            return Response.json({
-              data: {
-                users: exists
-                  ? [
-                      {
-                        login: "pgl",
-                        displayName: "PGL",
-                        profileImageURL:
-                          "https://static-cdn.jtvnw.net/avatar.png",
-                        stream: live
-                          ? {
-                              id: "999",
-                              title: "Grand Final",
-                              viewersCount: 12000,
-                              previewImageURL:
-                                "https://static-cdn.jtvnw.net/live.jpg",
-                              game: { name: "Counter-Strike", slug: "cs" },
-                            }
-                          : null,
-                      },
-                    ]
-                  : [],
-              },
-            });
-          }
-          if (payload.query.includes("videoPlaybackAccessToken")) {
-            return Response.json({
-              data: {
-                video: exists
-                  ? {
-                      id: "123456",
-                      title: "Match Replay",
-                      lengthSeconds: 3600,
-                      seekPreviewsURL,
-                    }
-                  : null,
-                videoPlaybackAccessToken: exists
-                  ? {
-                      value: JSON.stringify({ expires: 1797414595 }),
-                      signature: "vodsig",
-                    }
-                  : null,
-              },
-            });
-          }
-          if (payload.query.includes("query Video(")) {
-            return Response.json({
-              data: {
-                video: exists
-                  ? {
-                      id: "123456",
-                      title: "Match Replay",
-                      lengthSeconds: 3600,
-                      previewThumbnailURL:
-                        "https://static-cdn.jtvnw.net/vod.jpg",
-                      owner: { login: "pgl", displayName: "PGL" },
-                    }
-                  : null,
-              },
-            });
-          }
-          if (payload.query.includes("query ClipMedia(")) {
-            return Response.json({
-              data: {
-                clip: exists
-                  ? {
-                      id: "c1",
-                      slug: "GreatPlaySlug",
-                      title: "Clutch 1v4",
-                      durationSeconds: 30,
-                      videoQualities: clipQualities,
-                      playbackAccessToken: {
-                        value: JSON.stringify({ expires: 1797414595 }),
-                        signature: "clipsig",
-                      },
-                    }
-                  : null,
-              },
-            });
-          }
-          if (payload.query.includes("query Clip(")) {
-            return Response.json({
-              data: {
-                clip: exists
-                  ? {
-                      id: "c1",
-                      slug: "GreatPlaySlug",
-                      title: "Clutch 1v4",
-                      durationSeconds: 30,
-                      thumbnailURL: "https://static-cdn.jtvnw.net/clip.jpg",
-                      broadcaster: { login: "pgl", displayName: "PGL" },
-                    }
-                  : null,
-              },
-            });
-          }
+          const { query } = jsonIn<{ query: string }>(sentIn(init));
+          const answer = Object.entries(answers).find(([asked]) =>
+            query.includes(asked)
+          );
+          if (answer) return Response.json({ data: answer[1] });
         }
         if (url.startsWith("https://usher.ttvnw.net/")) {
           expect(headers.get("client-id")).toBeNull();

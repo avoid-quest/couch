@@ -6,6 +6,7 @@ const heard: unknown[][] = [];
 const toasts: string[] = [];
 let isOffline = false,
   isComputer = false;
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- The page loads the synced sound once, and this is about when; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
 void mock.module("../src/client/session/sendspin", () => {
   if (isOffline) throw new Error("offline");
   return {
@@ -15,6 +16,7 @@ void mock.module("../src/client/session/sendspin", () => {
 });
 let waiting = 0;
 let whileItLoads: (() => void) | undefined;
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- The page loads Live's player once, and this is about when; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
 void mock.module("../src/client/session/live-player", () => {
   whileItLoads?.();
   return { getReady: () => (waiting ||= 1), endReady: () => (waiting = 0) };
@@ -22,6 +24,7 @@ void mock.module("../src/client/session/live-player", () => {
 const page = { hidden: false, addEventListener() {} };
 Object.assign(globalThis, { document: page });
 let players = 0;
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- The page loads the player once, and this is about when; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
 void mock.module("../src/client/session/renderer", () => {
   players++;
   if (isOffline) throw new Error("offline");

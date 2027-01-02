@@ -1,10 +1,6 @@
 {
   "avoid/no-mock-soup-in-tests": [
     "tests/live-player.test.ts",
-    "tests/parts.test.ts",
-    "tests/player-controls.test.tsx",
-    "tests/renderer.test.ts",
-    "tests/sendspin-route.test.ts",
     "tests/ts-repack.test.ts"
   ],
   "avoid/no-unreasoned-state-sync": [
@@ -125,13 +121,7 @@
     "src/server/youtube-playback.ts",
     "src/shared/playback-policy.ts",
     "src/shared/providers.ts",
-    "src/shared/radio.ts",
-    "tests/live-hider.test.ts",
-    "tests/player-performance.browser.ts",
-    "tests/sendspin-ahead.integration.ts",
-    "tests/twitch-playback.test.ts",
-    "tests/ui-audit.browser.tsx",
-    "tests/video-performance.browser.ts"
+    "src/shared/radio.ts"
   ],
   "eqeqeq": [
     "src/client/session/live-player.ts",
@@ -171,8 +161,7 @@
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/live-stun.ts",
-    "src/server/scheduled-audio.ts",
-    "tests/audio-isolation.integration.ts"
+    "src/server/scheduled-audio.ts"
   ],
   "no-empty-function": [
     "app/main.ts",
@@ -256,8 +245,7 @@
     "src/client/session/live-feed.ts"
   ],
   "prefer-const": [
-    "src/server/hub.ts",
-    "tests/playback-presentation.integration.ts"
+    "src/server/hub.ts"
   ],
   "prefer-named-capture-group": [
     "app/main.ts",
@@ -326,8 +314,7 @@
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/sound-pulse.ts",
-    "tests/capture-continuity.integration.ts"
+    "src/server/sound-pulse.ts"
   ],
   "react/exhaustive-effect-dependencies": [
     "src/client/session/playback-clock.ts"
@@ -571,8 +558,7 @@
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-deprecated": [
-    "src/server/scheduled-audio.ts",
-    "tests/live-input.fixture.ts"
+    "src/server/scheduled-audio.ts"
   ],
   "typescript/no-floating-promises": [
     "app/live-audio.ts",

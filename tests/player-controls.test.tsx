@@ -27,6 +27,7 @@ import { present, standIn } from "./values.fixture";
 
 let upNext: ComponentProps<typeof SortableList> | undefined;
 const sortable = await import("@avoid.quest/ui/sortable");
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- Dragging needs a layout, which this page doesn't have; kit tests its list by itself.
 void mock.module("@avoid.quest/ui/sortable", () => ({
   ...sortable,
   SortableList: (props: typeof upNext) => {

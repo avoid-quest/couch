@@ -854,6 +854,8 @@ function playSources(
       };
     },
   });
+  const isBehind = (next?: { at: number }) =>
+    !!next && next.at <= context.now * 48_000;
   const stats = noStats();
   const wakes: number[] = [];
   let late = 0,
@@ -948,12 +950,7 @@ function playSources(
       const waiting = sources.length;
       sources.push(chunk);
       expect(sources.length).toBe(waiting + 1);
-      if (
-        seenAgain >= 0 &&
-        chunks[index + 1] &&
-        present(chunks[index + 1]).at <= context.now * 48_000
-      )
-        continue;
+      if (seenAgain >= 0 && isBehind(chunks[index + 1])) continue;
       sources.planIfDue();
       const from = context.now * 48_000,
         to = from + graphMs(index) * ms;

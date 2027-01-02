@@ -63,6 +63,12 @@ const until = async (ready: () => boolean) => {
   }
 };
 
+const playingVideo = () =>
+  [...document.querySelectorAll<HTMLVideoElement>(".player-video video")].find(
+    ({ currentTime, paused, readyState }) =>
+      readyState >= 3 && currentTime > 0 && !paused
+  );
+
 type ReceiverBridge = {
   source: LiveSource;
   send: (message: LiveSignalMessage) => void;
@@ -92,6 +98,44 @@ const parametersOf = (sender: RTCRtpSender) => {
       channels,
     })),
   };
+};
+const videoSenders = (peer: RTCPeerConnection) =>
+  peer.getSenders().filter(({ track }) => track?.kind === "video");
+const preferCodec = (peer: RTCPeerConnection, codec: string) => {
+  const { codecs } = present(RTCRtpSender.getCapabilities("video"));
+  const preferred = codecs.filter(
+    (item) => item.mimeType.toLowerCase() === `video/${codec}`
+  );
+  for (const transceiver of peer.getTransceivers()) {
+    if (transceiver.sender.track?.kind !== "video") continue;
+    if (!preferred.length) throw new Error(`Unsupported codec: ${codec}`);
+    transceiver.setCodecPreferences([
+      ...preferred,
+      ...codecs.filter((item) => !preferred.includes(item)),
+    ]);
+  }
+};
+const limitVideo = async (
+  peers: RTCPeerConnection[],
+  limit: Pick<RTCRtpEncodingParameters, "maxBitrate" | "maxFramerate">
+) => {
+  for (const sender of peers.flatMap(videoSenders)) {
+    const sending = sender.getParameters();
+    sending.encodings = sending.encodings.map((encoding) => ({
+      ...encoding,
+      ...limit,
+    }));
+    await sender.setParameters(sending);
+  }
+};
+const holdBack = (
+  peers: RTCPeerConnection[],
+  kind: "audio" | "video",
+  ms: number | null
+) => {
+  for (const receiver of peers.flatMap((peer) => peer.getReceivers()))
+    if (receiver.track.kind === kind && "jitterBufferTarget" in receiver)
+      receiver.jitterBufferTarget = ms;
 };
 export async function prepareVideo(
   mode: "playback" | "controls" | "live",
@@ -142,38 +186,10 @@ export async function prepareVideo(
     ): Promise<RTCSessionDescriptionInit | void> {
       if (typeof options === "function")
         throw new Error("Couch asks for an offer with a promise.");
-      if (codec)
-        for (const transceiver of this.getTransceivers())
-          if (transceiver.sender.track?.kind === "video") {
-            const codecs = present(
-              RTCRtpSender.getCapabilities("video")
-            ).codecs;
-            const preferred = codecs.filter(
-              (item) => item.mimeType.toLowerCase() === `video/${codec}`
-            );
-            if (!preferred.length)
-              throw new Error(`Unsupported codec: ${codec}`);
-            transceiver.setCodecPreferences([
-              ...preferred,
-              ...codecs.filter((item) => !preferred.includes(item)),
-            ]);
-          }
+      if (codec) preferCodec(this, codec);
       if (bitrate && bitrateAtOffer)
-        for (const sender of this.getSenders())
-          if (sender.track?.kind === "video") {
-            const value = sender.getParameters();
-            for (const encoding of value.encodings)
-              encoding.maxBitrate = bitrate;
-            await sender.setParameters(value);
-          }
-      if (encoderFps)
-        for (const sender of this.getSenders())
-          if (sender.track?.kind === "video") {
-            const value = sender.getParameters();
-            for (const encoding of value.encodings)
-              encoding.maxFramerate = encoderFps;
-            await sender.setParameters(value);
-          }
+        await limitVideo([this], { maxBitrate: bitrate });
+      if (encoderFps) await limitVideo([this], { maxFramerate: encoderFps });
       return super.createOffer(options);
     }
   };
@@ -239,173 +255,157 @@ export async function prepareVideo(
     window.RTCPeerConnection = NativePeer;
     frameGlobals.MediaStreamTrackGenerator = NativeGenerator;
   };
-  let video: HTMLVideoElement;
-  const started = performance.now();
-  try {
-    await audit.go("/now", { player: "playing", video: true });
-    if (mode === "live") {
-      const options = {
-        iceServers: [],
-        command: () => Promise.resolve(),
-        upload: () => {
-          throw new Error("Unexpected buffered fallback");
-        },
-        failed: (error: Error) => errors.push(error.message),
-        published: () => {},
-      };
-      if (!external)
-        publisher = createLiveSession({
-          ...options,
-          send: (message) => {
-            if (message.type === "liveSignal")
-              queueMicrotask(() =>
-                message.peerId === "benchmark-two"
-                  ? present(secondary).receive(message)
-                  : present(receiver).receive(message)
-              );
-            else errors.push(JSON.stringify(message));
-          },
-        });
-      receiver = createLiveSession({
+  const tune = async () => {
+    if (bitrate && !bitrateAtOffer)
+      await limitVideo(peers, { maxBitrate: bitrate });
+    if (jitter) holdBack(peers, "video", jitter === -1 ? null : jitter);
+    if (audioJitter) holdBack(peers, "audio", audioJitter);
+  };
+  const showLive = async () => {
+    const options = {
+      iceServers: [],
+      command: () => Promise.resolve(),
+      upload: () => {
+        throw new Error("Unexpected buffered fallback");
+      },
+      failed: (error: Error) => errors.push(error.message),
+      published: () => {},
+    };
+    if (!external)
+      publisher = createLiveSession({
         ...options,
         send: (message) => {
           if (message.type === "liveSignal")
             queueMicrotask(() =>
-              external
-                ? external.send(message)
-                : present(publisher).receive(message)
+              message.peerId === "benchmark-two"
+                ? present(secondary).receive(message)
+                : present(receiver).receive(message)
             );
           else errors.push(JSON.stringify(message));
         },
       });
-      const source =
-        external?.source ??
-        (await present(publisher).start({
-          kind: "screen",
-          includeAudio: sound,
-          videoQuality: quality,
-          videoFrameRate: frameRate,
-        }));
-      if (hint && publisher)
-        present(
-          present(publisher.sharing()).stream.getVideoTracks()[0]
-        ).contentHint = hint;
-      receiver.play({
-        type: "load",
-        playbackId: "p",
-        source: "",
-        liveSourceId: source.id,
-        livePeerId: external ? "benchmark-two" : "benchmark",
-        liveOutput: { picture: true, sound, volume: sound ? 1 : 0 },
+    receiver = createLiveSession({
+      ...options,
+      send: (message) => {
+        if (message.type === "liveSignal")
+          queueMicrotask(() =>
+            external
+              ? external.send(message)
+              : present(publisher).receive(message)
+          );
+        else errors.push(JSON.stringify(message));
+      },
+    });
+    const source =
+      external?.source ??
+      (await present(publisher).start({
+        kind: "screen",
+        includeAudio: sound,
+        videoQuality: quality,
+        videoFrameRate: frameRate,
+      }));
+    if (hint && publisher)
+      present(
+        present(publisher.sharing()).stream.getVideoTracks()[0]
+      ).contentHint = hint;
+    receiver.play({
+      type: "load",
+      playbackId: "p",
+      source: "",
+      liveSourceId: source.id,
+      livePeerId: external ? "benchmark-two" : "benchmark",
+      liveOutput: { picture: true, sound, volume: sound ? 1 : 0 },
+    });
+    if (receivers === 2 && !external) {
+      secondaryFrame = document.createElement("iframe");
+      secondaryFrame.style.cssText =
+        "position:fixed;right:0;bottom:0;width:480px;height:270px;z-index:9999";
+      secondaryFrame.src = location.href;
+      const loaded = Promise.withResolvers<void>();
+      secondaryFrame.addEventListener("load", () => loaded.resolve());
+      document.body.append(secondaryFrame);
+      await loaded.promise;
+      const other = present(secondaryFrame.contentWindow);
+      const preparing = present(other.prepareVideoReceiver)({
+        source,
+        send: (message) => present(publisher).receive(message),
       });
-      if (receivers === 2 && !external) {
-        secondaryFrame = document.createElement("iframe");
-        secondaryFrame.style.cssText =
-          "position:fixed;right:0;bottom:0;width:480px;height:270px;z-index:9999";
-        secondaryFrame.src = location.href;
-        const loaded = Promise.withResolvers<void>();
-        secondaryFrame.addEventListener("load", () => loaded.resolve());
-        document.body.append(secondaryFrame);
-        await loaded.promise;
-        const other = present(secondaryFrame.contentWindow);
-        const preparing = present(other.prepareVideoReceiver)({
-          source,
-          send: (message) => present(publisher).receive(message),
-        });
-        await until(() => !!other.receiveVideo);
-        secondary = {
-          receive: (message) => present(other.receiveVideo)(message),
-          begin: () => Promise.resolve(),
-          finish: () => Promise.resolve(),
-          close() {},
-        };
-        present(publisher).receive({
-          type: "livePeers",
-          sourceId: source.id,
-          upload: false,
-          peers: ["benchmark", "benchmark-two"].map((peerId) => ({
-            peerId,
-            deviceId: peerId,
+      await until(() => !!other.receiveVideo);
+      secondary = {
+        receive: (message) => present(other.receiveVideo)(message),
+        begin: () => Promise.resolve(),
+        finish: () => Promise.resolve(),
+        close() {},
+      };
+      present(publisher).receive({
+        type: "livePeers",
+        sourceId: source.id,
+        upload: false,
+        peers: ["benchmark", "benchmark-two"].map((peerId) => ({
+          peerId,
+          deviceId: peerId,
+          picture: true,
+          sound,
+        })),
+      });
+      secondary = await preparing;
+    } else if (!external)
+      present(publisher).receive({
+        type: "livePeers",
+        sourceId: source.id,
+        upload: false,
+        peers: [
+          {
+            peerId: "benchmark",
+            deviceId: "benchmark-receiver",
             picture: true,
             sound,
-          })),
-        });
-        secondary = await preparing;
-      } else if (!external)
-        present(publisher).receive({
-          type: "livePeers",
-          sourceId: source.id,
-          upload: false,
-          peers: [
-            {
-              peerId: "benchmark",
-              deviceId: "benchmark-receiver",
-              picture: true,
-              sound,
-            },
-          ],
-        });
-      if (external)
-        window.receiveVideo = (message) => present(receiver).receive(message);
-    } else
+          },
+        ],
+      });
+    if (external)
+      window.receiveVideo = (message) => present(receiver).receive(message);
+  };
+  const probeFrames = (stream: MediaStream) => {
+    const Processor = window.MediaStreamTrackProcessor;
+    if (!Processor) throw new Error("Frame processor unavailable");
+    processorTrack = present(stream.getVideoTracks()[0]).clone();
+    processorReader = new Processor({
+      track: processorTrack,
+      maxBufferSize: 3,
+    }).readable.getReader();
+    void (async () => {
+      while (true) {
+        const { value, done } = await present(processorReader).read();
+        if (done) break;
+        if (processorFrames.length < 4096)
+          processorFrames.push({
+            now: performance.now(),
+            timestamp: value.timestamp,
+            metadata: value.metadata?.(),
+          });
+        value.close();
+      }
+    })().catch((reason: unknown) => errors.push(String(reason)));
+  };
+  let video: HTMLVideoElement;
+  const started = performance.now();
+  try {
+    await audit.go("/now", { player: "playing", video: true });
+    if (mode === "live") await showLive();
+    else
       play({
         type: "load",
         playbackId: "p",
         source: new URL(media, location.origin).href,
       });
-    const mounted = document.querySelector<HTMLVideoElement>(
-      ".player-video video"
-    );
-    if (!mounted) throw new Error("Production player did not mount its video");
-    video = mounted;
+    await until(() => !!playingVideo());
+    video = present(playingVideo());
     video.muted = !sound;
     video.loop = true;
-    await until(
-      () => video.readyState >= 3 && video.currentTime > 0 && !video.paused
-    );
-    if (bitrate && !bitrateAtOffer)
-      for (const peer of peers)
-        for (const sender of peer.getSenders())
-          if (sender.track?.kind === "video") {
-            const sending = sender.getParameters();
-            sending.encodings = sending.encodings.map((encoding) => ({
-              ...encoding,
-              maxBitrate: bitrate,
-            }));
-            await sender.setParameters(sending);
-          }
-    if (jitter)
-      for (const peer of peers)
-        for (const viewer of peer.getReceivers())
-          if (viewer.track.kind === "video" && "jitterBufferTarget" in viewer)
-            viewer.jitterBufferTarget = jitter === -1 ? null : jitter;
-    if (audioJitter)
-      for (const peer of peers)
-        for (const viewer of peer.getReceivers())
-          if (viewer.track.kind === "audio" && "jitterBufferTarget" in viewer)
-            viewer.jitterBufferTarget = audioJitter;
-    if (window.probeFrames && video.srcObject instanceof MediaStream) {
-      const Processor = window.MediaStreamTrackProcessor;
-      if (!Processor) throw new Error("Frame processor unavailable");
-      processorTrack = present(video.srcObject.getVideoTracks()[0]).clone();
-      processorReader = new Processor({
-        track: processorTrack,
-        maxBufferSize: 3,
-      }).readable.getReader();
-      void (async () => {
-        while (true) {
-          const { value, done } = await present(processorReader).read();
-          if (done) break;
-          if (processorFrames.length < 4096)
-            processorFrames.push({
-              now: performance.now(),
-              timestamp: value.timestamp,
-              metadata: value.metadata?.(),
-            });
-          value.close();
-        }
-      })().catch((reason: unknown) => errors.push(String(reason)));
-    }
+    await tune();
+    if (window.probeFrames && video.srcObject instanceof MediaStream)
+      probeFrames(video.srcObject);
     let audioContext: AudioContext | undefined,
       analyser: AnalyserNode | undefined;
     if (sound && video.srcObject instanceof MediaStream) {

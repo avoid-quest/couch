@@ -431,6 +431,13 @@ for (const { codec, capacity, lead, interval } of cases)
     }
   );
 
+const typeOf = (path: string) => {
+  if (path.endsWith(".m3u8")) return "application/vnd.apple.mpegurl";
+  return path.endsWith(".ts") ? "video/mp2t" : "audio/wav";
+};
+const startOf = (range = "") =>
+  Number(/^bytes=(?<from>\d+)-/u.exec(range)?.groups?.from ?? 0);
+
 for (const source of [
   "buffered WAV",
   "mixed buffered WAV",
@@ -513,22 +520,10 @@ for (const source of [
           } else reject();
           return;
         }
-        response.setHeader(
-          "Content-Type",
-          path.endsWith(".m3u8")
-            ? "application/vnd.apple.mpegurl"
-            : hls
-              ? "video/mp2t"
-              : "audio/wav"
-        );
+        response.setHeader("Content-Type", typeOf(path));
         response.setHeader("Accept-Ranges", "bytes");
         response.setHeader("ETag", JSON.stringify(path));
-        const from = unrecoverable
-          ? 0
-          : Number(
-              /^bytes=(?<from>\d+)-/u.exec(request.headers.range ?? "")?.groups
-                ?.from ?? 0
-            );
+        const from = unrecoverable ? 0 : startOf(request.headers.range);
         response.setHeader("Content-Length", media.length - from);
         if (request.headers.range && !unrecoverable) {
           response.statusCode = 206;

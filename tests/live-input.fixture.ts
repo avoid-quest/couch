@@ -506,7 +506,7 @@ setInterval(() => {}, 1000);
                 { codec, channels: 2, sample_rate: 48_000, bit_depth: 16 },
               ],
               buffer_capacity: 512 * 1024,
-              supported_commands: [PlayerCommand.SET_STATIC_DELAY],
+              supported_commands: [PlayerCommand.SET_OUTPUT_DELAY],
             },
           }
         );
@@ -515,14 +515,7 @@ setInterval(() => {}, 1000);
         speaker.addAudioChunkListener(() => {
           chunks[index] = present(chunks[index]) + 1;
         });
-        speaker.addServerCommandListener((command) => {
-          if (command.player?.command !== PlayerCommand.SET_STATIC_DELAY)
-            return;
-          const delay = present(command.player.static_delay_ms);
-          delays.push(delay);
-          speaker.setStaticDelayMs(delay);
-          void speaker.sendPlayerState({ static_delay_ms: delay });
-        });
+        speaker.addOutputDelayListener((delay) => delays.push(delay));
         await speaker.connect(
           `${hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
           { timeoutMs: 15_000 }
