@@ -1,3 +1,6 @@
+import { constVoid } from "effect/Function";
+
+import { present } from "../shared/present";
 import type { AudioSelection } from "../shared/protocol";
 import { boundedBytes, GuideError } from "./iptv-feeds";
 import { publicFetch, stripCrossOriginHeaders } from "./public-network";
@@ -39,9 +42,8 @@ export async function playlistText(
   response: Response,
   signal: AbortSignal
 ): Promise<string> {
-  const bytes = Buffer.from(
-    (await boundedBytes(response, playlistLimit, signal)).buffer
-  );
+  const { buffer } = await boundedBytes(response, playlistLimit, signal);
+  const bytes = Buffer.from(buffer);
   await playlistTurn();
   let lines = 0;
   for (let start = 0; start < bytes.length; lines++) {
@@ -71,6 +73,7 @@ export const coreRelay = (url: string) => {
   );
 };
 
+// oxlint-disable-next-line complexity -- one read: each step depends on what the one before it answered
 async function playlist(
   url: string,
   headers: Record<string, string>,
@@ -83,7 +86,7 @@ async function playlist(
     const key = JSON.stringify([
       url,
       publicNetwork,
-      Object.entries(headers).sort(),
+      Object.entries(headers).toSorted(([a], [b]) => (a < b ? -1 : 1)),
     ]);
     let read = reads.get(key);
     if (!read) {
@@ -99,17 +102,17 @@ async function playlist(
     }
     return read;
   }
-  signal = AbortSignal.any([
+  const reading = AbortSignal.any([
     signal,
     AbortSignal.timeout(coreRelay(url) ? 30_000 : 5000),
   ]);
-  signal.throwIfAborted();
+  reading.throwIfAborted();
   const response = await (
     source
       ? source(url, headers, publicNetwork)
-      : (publicNetwork ? publicFetch : fetch)(url, { headers, signal })
+      : (publicNetwork ? publicFetch : fetch)(url, { headers, signal: reading })
   ).catch(() => {
-    signal.throwIfAborted();
+    reading.throwIfAborted();
     return null;
   });
   const type =
@@ -124,7 +127,7 @@ async function playlist(
       (!/^(?:application\/octet-stream|text\/plain)?$/i.test(type) ||
         Number(response.headers.get("content-length")) > playlistLimit))
   ) {
-    await response?.body?.cancel().catch(() => {});
+    await response?.body?.cancel().catch(constVoid);
     return null;
   }
   let prefix = "";
@@ -144,11 +147,11 @@ async function playlist(
         controller.enqueue(chunk);
       },
     }),
-    { signal }
+    { signal: reading }
   );
   const text = await playlistText(
     new Response(body, { headers: response.headers }),
-    signal
+    reading
   );
   if (!/^#EXTM3U\r?\n/u.test(text)) return null;
   return {
@@ -172,19 +175,6 @@ const reference = (uri: string, base: string) => {
   return url.href;
 };
 
-export async function audioInput(
-  url: string,
-  headers: Record<string, string>,
-  signal: AbortSignal,
-  publicNetwork = false,
-  smallestFallback = true,
-  reads?: ManifestReads,
-  selection?: AudioSelectionContext
-): Promise<AudioInput> {
-  const master = await playlist(url, headers, signal, publicNetwork, reads);
-  return selectAudio(url, master, smallestFallback, selection);
-}
-
 function pictureStart(lines: string[]) {
   const target = Number(
     /^#EXT-X-TARGETDURATION:(?<seconds>\d+)$/u.exec(
@@ -207,7 +197,7 @@ function pictureStart(lines: string[]) {
     covered < latency && count < durations.length - 1;
     count++
   )
-    covered += durations.at(-1 - count)!;
+    covered += present(durations.at(-1 - count), "The length of a part");
   return count || undefined;
 }
 
@@ -221,61 +211,56 @@ export async function pictureStartOf(
   return media ? pictureStart(media.lines) : undefined;
 }
 
-function selectAudio(
+type Variant = { info: string; uri: string };
+const variantsIn = (lines: string[]): Variant[] =>
+  lines.flatMap((info, index) => {
+    const uri = lines[index + 1];
+    return info.startsWith("#EXT-X-STREAM-INF:") && uri && !uri.startsWith("#")
+      ? [{ info, uri }]
+      : [];
+  });
+const matchesLanguage = (line: string, wanted = "") =>
+  !!wanted &&
+  (attribute(line, "LANGUAGE") ?? "")
+    .toLowerCase()
+    .startsWith(wanted.toLowerCase().slice(0, 2));
+const inGroup = (audioLines: string[], group: string) =>
+  audioLines.filter((line) => attribute(line, "GROUP-ID") === group);
+
+function withoutVariants(
   url: string,
-  master: Playlist | null,
-  smallestFallback: boolean,
+  media: Playlist | null,
+  audioStream: number,
   selection?: AudioSelectionContext
 ): AudioInput {
-  const selectedIndex =
-    selection?.audioSelection?.index ?? selection?.audioTrack;
-  const audioStream =
-    Number.isInteger(selectedIndex) && selectedIndex! >= 0 ? selectedIndex : 0;
-  if (!master?.lines.some((line) => line.startsWith("#EXT-X-STREAM-INF:")))
-    return {
-      source: url,
-      hls: !!master,
-      ...(master ? { pictureStart: pictureStart(master.lines) } : {}),
-      ...(selection
-        ? {
-            audioStream: master ? 0 : audioStream,
-            audioSelection: selection.audioSelection,
-          }
-        : {}),
-    };
-  const { lines } = master;
-  const variants = lines.flatMap((line, index) =>
-    line.startsWith("#EXT-X-STREAM-INF:") &&
-    lines[index + 1] &&
-    !lines[index + 1]!.startsWith("#")
-      ? [{ info: line, uri: lines[index + 1]! }]
-      : []
-  );
-  const audioLines = lines.filter(
-    (line) =>
-      line.startsWith("#EXT-X-MEDIA:") && attribute(line, "TYPE") === "AUDIO"
-  );
-  const groups = [
-    ...new Set(
-      variants
-        .map((variant) => attribute(variant.info, "AUDIO"))
-        .filter((id): id is string => !!id)
-    ),
-  ];
-  const renditions = audioLines.filter(
-    (line) =>
-      (!groups.length || groups.includes(attribute(line, "GROUP-ID") ?? "")) &&
-      attribute(line, "URI")
-  );
-  const available = audioLines.filter(
-    (line) =>
-      !groups.length || groups.includes(attribute(line, "GROUP-ID") ?? "")
-  );
-  const matchesLanguage = (line: string, wanted = "") =>
-    !!wanted &&
-    (attribute(line, "LANGUAGE") ?? "")
-      .toLowerCase()
-      .startsWith(wanted.toLowerCase().slice(0, 2));
+  return {
+    source: url,
+    hls: !!media,
+    ...(media ? { pictureStart: pictureStart(media.lines) } : {}),
+    ...(selection
+      ? {
+          audioStream: media ? 0 : audioStream,
+          audioSelection: selection.audioSelection,
+        }
+      : {}),
+  };
+}
+
+const askedIndex = (selection?: AudioSelectionContext) =>
+  selection?.audioSelection?.index ?? selection?.audioTrack;
+function askedStream(selection?: AudioSelectionContext) {
+  const index = askedIndex(selection);
+  return index !== undefined && Number.isInteger(index) && index >= 0
+    ? index
+    : 0;
+}
+
+function chosenAudio(
+  available: string[],
+  groups: string[],
+  selection?: AudioSelectionContext
+) {
+  const selectedIndex = askedIndex(selection);
   const selected = selection?.audioSelection;
   const identity =
     selected &&
@@ -312,85 +297,136 @@ function selectAudio(
         language: attribute(audio, "LANGUAGE") ?? "",
       }
     : selected;
+  return { audio, audioSelection, choices, group };
+}
+
+function soundOnly(
+  master: Playlist,
+  variants: Variant[],
+  audioLines: string[],
+  groups: string[],
+  renditions: string[]
+): AudioManifest | undefined {
+  if (
+    !groups.length ||
+    /#EXT-X-(?:DEFINE|CONTENT-STEERING):|\{\$/u.test(master.lines.join("\n"))
+  )
+    return undefined;
+  const streams: string[] = [];
+  for (const group of groups) {
+    const choices = inGroup(audioLines, group);
+    for (const choice of choices)
+      reference(
+        present(attribute(choice, "URI"), "The address of a sound"),
+        master.url
+      );
+    const variant = present(
+      variants.find((one) => attribute(one.info, "AUDIO") === group),
+      "The stream of a sound"
+    );
+    const bandwidth = attribute(variant.info, "BANDWIDTH");
+    if (!bandwidth || !/^\d+$/u.test(bandwidth)) return undefined;
+    const codecs = attribute(variant.info, "CODECS")
+      ?.split(",")
+      .filter(audioCodec)
+      .join(",");
+    const main = present(
+      choices.find((line) => attribute(line, "DEFAULT") === "YES") ??
+        choices[0],
+      "A sound of this group"
+    );
+    streams.push(
+      `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth}${codecs ? `,CODECS="${codecs}"` : ""},AUDIO="${group}"`,
+      present(attribute(main, "URI"), "The address of a sound")
+    );
+  }
+  const globals = master.lines.filter((line) =>
+    /^#EXT-X-(?:VERSION:|INDEPENDENT-SEGMENTS$|SESSION-KEY:)/u.test(line)
+  );
+  return {
+    url: master.url,
+    text: ["#EXTM3U", ...globals, ...renditions, ...streams, ""].join("\n"),
+  };
+}
+
+const bandwidthOf = ({ info }: Variant) =>
+  Number(attribute(info, "BANDWIDTH") ?? Infinity);
+const smallestOf = (variants: Variant[]) =>
+  variants.toSorted((a, b) => bandwidthOf(a) - bandwidthOf(b))[0];
+const onlySound = (variants: Variant[]) =>
+  variants.find(({ info }) => {
+    const codecs = attribute(info, "CODECS")?.split(",");
+    return codecs?.length && codecs.every(audioCodec);
+  });
+
+function inBandStream(
+  choices: string[],
+  audio: string | undefined,
+  audioStream: number
+) {
+  const inBand = choices.filter((line) => !attribute(line, "URI"));
+  return audio ? Math.max(0, inBand.indexOf(audio)) : audioStream;
+}
+
+function selectAudio(
+  url: string,
+  master: Playlist | null,
+  smallestFallback: boolean,
+  selection?: AudioSelectionContext
+): AudioInput {
+  const audioStream = askedStream(selection);
+  if (!master?.lines.some((line) => line.startsWith("#EXT-X-STREAM-INF:")))
+    return withoutVariants(url, master, audioStream, selection);
+  const variants = variantsIn(master.lines);
+  const audioLines = master.lines.filter(
+    (line) =>
+      line.startsWith("#EXT-X-MEDIA:") && attribute(line, "TYPE") === "AUDIO"
+  );
+  const groups = [
+    ...new Set(variants.flatMap(({ info }) => attribute(info, "AUDIO") || [])),
+  ];
+  const available = audioLines.filter(
+    (line) =>
+      !groups.length || groups.includes(attribute(line, "GROUP-ID") ?? "")
+  );
+  const renditions = available.filter((line) => attribute(line, "URI"));
+  const { audio, audioSelection, choices, group } = chosenAudio(
+    available,
+    groups,
+    selection
+  );
+  const whole = {
+    source: url,
+    hls: true,
+    ...(selection ? { audioSelection } : {}),
+  };
   if (
     !smallestFallback &&
     renditions.length &&
     groups.some((audioGroup) => {
-      const inGroup = audioLines.filter(
-        (line) => attribute(line, "GROUP-ID") === audioGroup
-      );
-      return !inGroup.length || inGroup.some((line) => !attribute(line, "URI"));
+      const sounds = inGroup(audioLines, audioGroup);
+      return !sounds.length || sounds.some((line) => !attribute(line, "URI"));
     })
   )
-    return { source: url, hls: true, ...(selection ? { audioSelection } : {}) };
+    return whole;
   if (!smallestFallback && renditions.length > 1) {
-    if (
-      !groups.length ||
-      /#EXT-X-(?:DEFINE|CONTENT-STEERING):|\{\$/u.test(lines.join("\n"))
-    )
-      return {
-        source: url,
-        hls: true,
-        ...(selection ? { audioSelection } : {}),
-      };
-    const streams: string[] = [];
-    for (const audioGroup of groups) {
-      const inGroup = audioLines.filter(
-        (line) => attribute(line, "GROUP-ID") === audioGroup
-      );
-      for (const choice of inGroup)
-        reference(attribute(choice, "URI")!, master.url);
-      const variant = variants.find(
-        (one) => attribute(one.info, "AUDIO") === audioGroup
-      )!;
-      const bandwidth = attribute(variant.info, "BANDWIDTH");
-      if (!bandwidth || !/^\d+$/u.test(bandwidth))
-        return {
-          source: url,
-          hls: true,
-          ...(selection ? { audioSelection } : {}),
-        };
-      const codecs = attribute(variant.info, "CODECS")
-        ?.split(",")
-        .filter(audioCodec)
-        .join(",");
-      const main =
-        inGroup.find((line) => attribute(line, "DEFAULT") === "YES") ??
-        inGroup[0]!;
-      streams.push(
-        `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth}${codecs ? `,CODECS="${codecs}"` : ""},AUDIO="${audioGroup}"`,
-        attribute(main, "URI")!
-      );
-    }
-    const globals = lines.filter((line) =>
-      /^#EXT-X-(?:VERSION:|INDEPENDENT-SEGMENTS$|SESSION-KEY:)/u.test(line)
+    const audioManifest = soundOnly(
+      master,
+      variants,
+      audioLines,
+      groups,
+      renditions
     );
-    return {
-      source: url,
-      hls: true,
-      ...(selection ? { audioSelection } : {}),
-      audioManifest: {
-        url: master.url,
-        text: ["#EXTM3U", ...globals, ...renditions, ...streams, ""].join("\n"),
-      },
-    };
+    return audioManifest ? { ...whole, audioManifest } : whole;
   }
-  const usableVariants = variants.filter(
+  const usable = variants.filter(
     (variant) => !group || attribute(variant.info, "AUDIO") === group
   );
-  const only = usableVariants.find((variant) => {
-    const codecs = attribute(variant.info, "CODECS")?.split(",");
-    return codecs?.length && codecs.every(audioCodec);
-  });
-  const bandwidth = (info: string) =>
-    Number(attribute(info, "BANDWIDTH") ?? Infinity);
-  const smallest = smallestFallback
-    ? usableVariants.sort((a, b) => bandwidth(a.info) - bandwidth(b.info))[0]
-        ?.uri
-    : undefined;
   const rendition = audio && attribute(audio, "URI");
-  const uri = rendition || only?.uri || smallest;
-  const inBand = choices.filter((line) => !attribute(line, "URI"));
+  const uri =
+    rendition ||
+    onlySound(usable)?.uri ||
+    (smallestFallback ? smallestOf(usable)?.uri : undefined);
   return {
     source: uri ? reference(uri, master.url) : url,
     hls: true,
@@ -398,13 +434,24 @@ function selectAudio(
       ? {
           audioStream: rendition
             ? 0
-            : audio
-              ? Math.max(0, inBand.indexOf(audio))
-              : audioStream,
+            : inBandStream(choices, audio, audioStream),
           audioSelection,
         }
       : {}),
   };
+}
+
+export async function audioInput(
+  url: string,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+  publicNetwork = false,
+  smallestFallback = true,
+  reads?: ManifestReads,
+  selection?: AudioSelectionContext
+): Promise<AudioInput> {
+  const master = await playlist(url, headers, signal, publicNetwork, reads);
+  return selectAudio(url, master, smallestFallback, selection);
 }
 
 type ClassificationContext = Pick<
@@ -448,15 +495,17 @@ async function liveHls(
     : await read(url);
   const master = media;
   const variant =
-    media && (context.audioManifest || context.audioSelection)
-      ? selectAudio(media.url, media, true, context).source
-      : media?.lines.find(
-          (_line, index) =>
+    master && (context.audioManifest || context.audioSelection)
+      ? selectAudio(master.url, master, true, context).source
+      : master?.lines.find(
+          (_line, index, lines) =>
             index > 0 &&
-            media!.lines[index - 1]!.startsWith("#EXT-X-STREAM-INF:")
+            present(lines[index - 1], "The line before").startsWith(
+              "#EXT-X-STREAM-INF:"
+            )
         );
-  if (variant && variant !== media!.url)
-    media = await read(reference(variant, media!.url));
+  if (master && variant && variant !== master.url)
+    media = await read(reference(variant, master.url));
   if (master && media) inspected?.(master, media);
   return (
     !!media?.lines.some((line) => line.startsWith("#EXTINF:")) &&
