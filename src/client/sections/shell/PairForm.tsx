@@ -97,7 +97,7 @@ export function PairForm({
         event.preventDefault();
         pair();
       }}
-      className="pair-form grid max-w-md gap-6"
+      className="grid max-w-md gap-6"
     >
       <Field>
         <FieldLabel htmlFor="pairing-code">Pairing code</FieldLabel>

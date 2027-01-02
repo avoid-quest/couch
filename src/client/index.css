@@ -317,8 +317,8 @@ body.tv-presentation {
     flex: none;
   }
 }
-.group\/input-group.glass {
-  background-color: var(--glass);
+search .group\/input-group {
+  @apply glass rounded-lg;
 }
 :is(
   [data-slot="input"],
@@ -1009,20 +1009,21 @@ html.electron,
   height: calc(100dvh / var(--interface-scale));
   min-height: 0;
 }
-.electron :is(.app-shell > main, .tv-browser, .app-page) {
+.electron
+  :is(.app-shell > main, .tv-browser, [data-scroll-restoration-id="app-page"]) {
   min-height: 0;
 }
-.electron .app-page-scroll {
+.electron [data-page-scroll] {
   margin-top: calc(-1 * var(--top-bar, 0px));
 }
-.electron .app-page {
+.electron [data-scroll-restoration-id="app-page"] {
   overflow-y: auto;
   overscroll-behavior-y: none;
   padding-top: var(--top-bar, 0px);
   scroll-padding-top: calc(var(--top-bar, 0px) + 1rem);
   scroll-padding-bottom: 1rem;
 }
-.electron .app-page-scroll > [data-slot="scroll-area-scrollbar"] {
+.electron [data-page-scroll] > [data-slot="scroll-area-scrollbar"] {
   zoom: calc(1 / var(--interface-scale));
   top: calc(var(--top-bar, 0px) * var(--interface-scale)) !important;
   height: auto;
@@ -1030,17 +1031,17 @@ html.electron,
   padding: 0 2px;
   app-region: no-drag;
 }
-.electron .app-page-scroll [data-slot="scroll-area-thumb"] {
+.electron [data-page-scroll] [data-slot="scroll-area-thumb"] {
   background: var(--app-scrollbar-thumb);
 }
-.electron .app-page-scroll [data-slot="scroll-area-thumb"]:hover {
+.electron [data-page-scroll] [data-slot="scroll-area-thumb"]:hover {
   background: var(--app-scrollbar-thumb-hover);
 }
-.electron .app-page:has(.player-page) {
+.electron [data-scroll-restoration-id="app-page"]:has(.player-page) {
   overflow: hidden !important;
 }
 .electron
-  .app-page-scroll:has(.player-page)
+  [data-page-scroll]:has(.player-page)
   > [data-slot="scroll-area-scrollbar"] {
   display: none;
 }
@@ -1443,6 +1444,7 @@ html:has([data-slot="popover-content"]) [data-next-up] {
 }
 [data-slot="now-playing-bar"] {
   --seek-bar-height: 0.125rem;
+  padding-inline: var(--gutter);
 }
 @media (width < 40rem) {
   [data-slot="now-playing-bar"] {
@@ -1484,6 +1486,7 @@ html:has([data-slot="popover-content"]) [data-next-up] {
   }
 }
 .notice-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
   background: linear-gradient(rgb(0 0 0 / 80%), transparent);
 }
 

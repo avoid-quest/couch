@@ -165,11 +165,12 @@ function ConnectionStatus() {
 
 function AppPage({ children }: PropsWithChildren) {
   const { nativeHost, tvPresentation } = useSessionGate();
-  const className = "app-page flex min-w-0 flex-1 flex-col";
+  const className = "flex min-w-0 flex-1 flex-col";
   const found = { "data-scroll-restoration-id": "app-page" };
   return nativeHost && !tvPresentation && !/Mac/u.test(navigator.platform) ? (
     <ScrollArea
-      className="app-page-scroll flex min-h-0 min-w-0 flex-1 flex-col"
+      data-page-scroll
+      className="min-h-0 min-w-0 flex-1"
       viewportClassName={className}
       viewportProps={found}
     >
@@ -404,13 +405,7 @@ function ShellChrome({ children }: PropsWithChildren) {
     );
 
   return (
-    <div
-      className={cn(
-        "app-shell flex flex-col",
-        tvPresentation && "tv-shell",
-        !paired && "drag-region"
-      )}
-    >
+    <div className={cn("app-shell flex flex-col", !paired && "drag-region")}>
       <main id="main" className="flex flex-1 flex-col">
         {tvPresentation && (
           <TvScreens

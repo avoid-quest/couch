@@ -369,7 +369,7 @@ function SearchEverywhere({
         }}
       >
         <div className="relative min-w-0 flex-1">
-          <InputGroup className="glass pr-0">
+          <InputGroup>
             <InputGroupAddon className="min-w-0 shrink pl-3.5 has-[[data-search-token]]:pl-1.5">
               {busy ? (
                 <Spinner aria-hidden="true" className="size-5" />
@@ -380,7 +380,7 @@ function SearchEverywhere({
               )}
               <div
                 data-search-tokens
-                className="flex min-w-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto empty:hidden"
+                className="flex min-w-0 scrollbar-none items-center gap-2 overflow-x-auto empty:hidden"
               >
                 {labels.map((label) => (
                   <SearchToken
@@ -465,7 +465,7 @@ function SearchEverywhere({
             {isEmpty && (
               <InputGroupAddon
                 align="inline-end"
-                className="touch:hidden tv:hidden hidden pr-3 group-has-[input:focus]/input-group:invisible pointer-fine:flex"
+                className="touch:hidden tv:hidden hidden group-has-[input:focus]/input-group:invisible pointer-fine:flex"
               >
                 <Kbd aria-hidden="true">/</Kbd>
               </InputGroupAddon>

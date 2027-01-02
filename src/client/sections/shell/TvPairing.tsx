@@ -119,7 +119,7 @@ export function TvPairing({
           )
         )}
         {code && (
-          <p className="text-muted-foreground max-w-[34rem]">
+          <p className="text-muted-foreground max-w-136">
             Scan with a phone paired with {name}, or open{" "}
             <span className="text-foreground">{base.origin}/pair/tv</span> and
             enter the code.
@@ -145,7 +145,7 @@ export function TvPairing({
             marginSize={2}
             level="M"
             title={`Pair with code ${code}`}
-            className="size-[14rem]"
+            className="size-56"
           />
         </div>
       )}

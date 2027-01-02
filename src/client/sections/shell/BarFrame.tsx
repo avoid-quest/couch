@@ -38,7 +38,6 @@ export function BarFrame({
     <NowPlayingBar
       {...props}
       data-now-playing
-      className="px-(--gutter)"
       title={title}
       notice={notice}
       render={
@@ -57,4 +56,4 @@ export function BarFrame({
 }
 
 export const barPicture =
-  "rounded-sm [--cover-h:3rem] [--cover-w:4.75rem] @xl/now-playing-bar:[--cover-h:3.5rem] @xl/now-playing-bar:[--cover-w:6.25rem]";
+  "cover-h-12 cover-w-19 rounded-sm @xl/now-playing-bar:cover-h-14 @xl/now-playing-bar:cover-w-25";

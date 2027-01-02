@@ -233,7 +233,7 @@ export function PlayingNowButton() {
         <CoverFrame
           shape="video"
           thumbnail={playback?.thumbnail}
-          className="rounded-sm [--cover-h:1.75rem] [--cover-w:2.75rem]"
+          className="cover-h-7 cover-w-11 rounded-sm"
         >
           <MediaArtwork
             thumbnail={playback?.thumbnail}
@@ -252,7 +252,7 @@ export function PlayingNowButton() {
       <PopoverContent
         align="end"
         aria-label="Playing now"
-        className="max-h-(--available-height) w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto px-5 py-2.5"
+        className="max-h-(--available-height) w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto px-5"
       >
         <PlayingNow titled={false} />
       </PopoverContent>

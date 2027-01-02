@@ -93,7 +93,6 @@
   "shadcn/no-arbitrary-values": [
     "src/client/sections/shell/HeaderSearch.tsx",
     "src/client/sections/shell/KeyboardShortcutsDialog.tsx",
-    "src/client/sections/shell/NoticeLine.tsx",
     "src/client/sections/shell/Onboarding.tsx",
     "src/client/sections/shell/PaletteResults.tsx",
     "src/client/sections/shell/PlayingNow.tsx",
@@ -104,17 +103,11 @@
     "src/client/sections/updates/ReleaseNotes.tsx",
     "src/client/sections/updates/UpdateReview.tsx"
   ],
-  "shadcn/no-raw-colors": [
-    "src/client/sections/shell/SearchFieldParts.tsx"
-  ],
   "shadcn/no-restyle": [
-    "src/client/sections/shell/AppShell.tsx",
-    "src/client/sections/shell/BarFrame.tsx",
     "src/client/sections/shell/CouchSwitch.tsx",
     "src/client/sections/shell/FirstRun.tsx",
     "src/client/sections/shell/HeaderSearch.tsx",
     "src/client/sections/shell/HereSearch.tsx",
-    "src/client/sections/shell/NoticeLine.tsx",
     "src/client/sections/shell/PlayingNow.tsx",
     "src/client/sections/shell/PlayingOn.tsx",
     "src/client/sections/shell/SearchFieldParts.tsx",
@@ -125,9 +118,7 @@
   ],
   "shadcn/no-unknown-classes": [
     "src/client/components/MediaRow.tsx",
-    "src/client/sections/now/QueuePanel.tsx",
-    "src/client/sections/shell/AppShell.tsx",
-    "src/client/sections/shell/PairForm.tsx"
+    "src/client/sections/now/QueuePanel.tsx"
   ],
   "symbol-description": [
     "src/server/hub.ts"
