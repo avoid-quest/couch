@@ -12,15 +12,17 @@ jobs:
           set +e
           sudo apt-get update -qq; sudo apt-get install -y -qq bluez dbus > /dev/null 2>&1
           (sudo apt-get install -y -qq linux-modules-extra-$(uname -r) > /dev/null 2>&1; sudo modprobe hci_vhci; ls -l /dev/vhci)
-          apt-cache policy bluez-tests bluez-test-tools | head -8; sudo apt-get install -y -qq bluez-tests bluez-test-tools > /dev/null 2>&1; command -v btvirt; dpkg -L bluez-tests bluez-test-tools 2>/dev/null | grep -iE "btvirt|emulator" | head
-          mkdir old && cd old && curl -sSfO http://archive.ubuntu.com/ubuntu/pool/main/b/bluez/$(curl -sS http://archive.ubuntu.com/ubuntu/pool/main/b/bluez/ | grep -oE 'bluez_5\.64-0ubuntu1[0-9.]*_amd64\.deb' | sort -V | tail -1); dpkg -x bluez_5.64*.deb . ; cd ..
+          mkdir old; for h in archive.ubuntu.com security.ubuntu.com; do curl -sSfL -o old/b.deb http://$h/ubuntu/pool/main/b/bluez/bluez_5.64-0ubuntu1.6_amd64.deb && break; done; dpkg -x old/b.deb old; ls old/usr/bin | head
+          sudo apt-get install -y -qq build-essential pkg-config libglib2.0-dev libdbus-1-dev libudev-dev libical-dev libreadline-dev libell-dev > /dev/null 2>&1
+          curl -sSfL https://mirrors.edge.kernel.org/pub/linux/bluetooth/bluez-5.72.tar.xz | tar xJ
+          (cd bluez-5.72 && ./configure --enable-testing --disable-cups --disable-obex --disable-manpages --disable-systemd --disable-mesh --disable-midi > /tmp/conf 2>&1; tail -2 /tmp/conf; make -j4 emulator/btvirt > /tmp/mk 2>&1; tail -2 /tmp/mk)
           OLD=$PWD/old/usr/bin/bluetoothctl; $OLD --version
           pgrep bluetoothd > /dev/null || { sudo nohup /usr/libexec/bluetooth/bluetoothd -n > /tmp/bd 2>&1 & sleep 2; }
           say() { echo "=== [$1] $(basename $(dirname $(dirname $2 | sed 's#/bin##'))) $3"; LC_ALL=C timeout 4 $2 $3 < /dev/null > /tmp/o 2> /tmp/e; echo "exit $?"; sed 's/^/out| /' /tmp/o | cat -v | head -9; sed 's/^/err| /' /tmp/e | cat -v | head -3; }
           echo "##### 5.64, bluetoothd runs, no adapter"
           for a in "devices Trusted" "devices Paired" "devices Connected" "devices" "paired-devices" "info 00:11:22:33:44:55" "show"; do say "no adapter" $OLD "$a"; done
-          B=$(command -v btvirt || dpkg -L bluez-tests bluez-test-tools 2>/dev/null | grep btvirt | head -1)
-          if [ -e /dev/vhci ] && [ -n "$B" ]; then
+          B=$PWD/bluez-5.72/emulator/btvirt; ls -l $B
+          if [ -e /dev/vhci ] && [ -x "$B" ]; then
             sudo nohup $B -L -l2 > /tmp/bv 2>&1 & sleep 3
             bluetoothctl list; A=($(bluetoothctl list | awk '{print $2}'))
             for x in "${A[@]}"; do printf 'select %s\npower on\ndiscoverable on\npairable on\n' $x | timeout 5 bluetoothctl > /dev/null; done
