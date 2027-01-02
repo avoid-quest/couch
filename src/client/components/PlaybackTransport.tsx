@@ -406,7 +406,7 @@ export function PlaybackVolume({
     <fieldset
       data-volume
       aria-label={isLive && !targetDeviceId ? "Your volume" : "Volume"}
-      className={cn("flex min-w-0 min-w-auto items-center gap-2", className)}
+      className={cn("flex min-w-0 items-center gap-2", className)}
     >
       <VolumeControl
         key={target ?? state.playback}

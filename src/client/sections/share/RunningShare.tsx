@@ -168,7 +168,7 @@ function SharedNow({
         {wasRelayed && (
           <p className="text-meta text-muted-foreground px-1 py-1">
             {sharing.relay ? (
-              "A device playing through Couch couldn&apos;t connect directly, even through the relay."
+              "A device playing through Couch couldn't connect directly, even through the relay."
             ) : (
               <>
                 A device playing through Couch couldn&apos;t connect directly. A
