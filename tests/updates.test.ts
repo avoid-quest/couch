@@ -21,7 +21,7 @@ import { NsisUpdater } from "electron-updater/out/NsisUpdater";
 import { swapScript, type Fetch } from "../app/app-update";
 import { createUpdates, type Options } from "../app/updater";
 import { isAppManifest } from "../src/shared/updates";
-import { present, standIn, statusOf } from "./values.fixture";
+import { present, replaced, standIn, statusOf } from "./values.fixture";
 
 const platform = present(Object.getOwnPropertyDescriptor(process, "platform"));
 const resourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
@@ -359,6 +359,7 @@ test("Couch stays open when the program that replaces app.asar can't start, and 
 });
 
 test("a pending app.asar installs when Couch quits, without starting it again", async () => {
+  using _shell = replaced(process.env, "ELECTRON_RUN_AS_NODE", "0");
   appRelease({});
   const updates = start();
   available = "0.3.1";
