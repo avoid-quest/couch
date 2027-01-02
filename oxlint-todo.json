@@ -112,7 +112,6 @@
     "src/server/source-preparation.ts",
     "src/server/startup.ts",
     "src/server/streamingcommunity.ts",
-    "src/server/updates-settings.ts",
     "src/server/validation.ts",
     "src/server/video-delivery.ts",
     "src/server/web-media.ts",
