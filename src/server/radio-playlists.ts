@@ -6,7 +6,9 @@ import {
   guideFetch,
   guideLimits,
   guideUrl,
+  needsSettings,
   parseChannelPlaylist,
+  playlistLines,
 } from "./iptv-feeds";
 
 const maxStations = 5_000;
@@ -44,16 +46,8 @@ function resolveUrl(value: string, base: string): string {
   return url;
 }
 
-function parseStations(text: string, sourceId: string, url: string) {
-  const lines = text
-    .replace(/^\uFEFF/u, "")
-    .replace(/\r\n?/gu, "\n")
-    .split("\n")
-    .map((line) => line.trim());
-  if (!/^#EXTM3U(?:\s|$)/u.test(lines[0] ?? ""))
-    throw new Error(
-      "This isn't a list of stations. Enter the link of an M3U list."
-    );
+function resolvedLines(given: string[], url: string) {
+  const lines = [...given];
   let count = 0;
   let needsUrl = false;
   for (const [index, line] of lines.entries()) {
@@ -62,12 +56,7 @@ function parseStations(text: string, sourceId: string, url: string) {
       throw new Error(
         "This is one station, not a list. Paste its link into Search to play it."
       );
-    if (
-      /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/iu.test(line) ||
-      /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/iu.test(
-        line
-      )
-    )
+    if (needsSettings(line))
       throw new Error(
         "Some stations in this list need settings Couch doesn't have yet."
       );
@@ -86,60 +75,74 @@ function parseStations(text: string, sourceId: string, url: string) {
     }
   }
   if (needsUrl) throw new Error("Some stations in this list have no link.");
-  const { entries: channels, tvgUrl } = parseChannelPlaylist(lines);
-  if (channels.length !== count)
+  return { lines, count };
+}
+
+const isLabel = (text: string) =>
+  text.length <= 200 && !/[\u0000-\u001f\u007f]/u.test(text);
+
+function logoOf(link: string | undefined, url: string) {
+  if (!link) return {};
+  try {
+    return { logoUrl: resolveUrl(link, url) };
+  } catch {
+    return {};
+  }
+}
+
+function stationOf(
+  {
+    title,
+    url: link,
+    attributes = {},
+  }: ReturnType<typeof parseChannelPlaylist>["entries"][number],
+  sourceId: string,
+  url: string
+): RadioStation {
+  const name = (title || attributes["tvg-name"] || "").trim();
+  if (!name || !isLabel(name))
+    throw new Error("Some station names in this list are missing or too long.");
+  const streamUrl = resolveUrl(link, url);
+  const tvgId = attributes["tvg-id"];
+  const groupTitle = attributes["group-title"]?.trim();
+  if (![tvgId ?? "", groupTitle ?? ""].every(isLabel))
+    throw new Error(
+      "Playlist station IDs and group names must be at most 200 characters."
+    );
+  const identity = tvgId?.trim() ? `tvg:${tvgId.trim()}` : `url:${streamUrl}`;
+  return {
+    id: radioId(`${sourceId}\0${identity}`),
+    sourceId,
+    name,
+    url: streamUrl,
+    homepage: null,
+    countryCode: "",
+    codec: "",
+    bitrate: 0,
+    ...(tvgId ? { tvgId } : {}),
+    ...(groupTitle ? { groupTitle } : {}),
+    ...logoOf(attributes["tvg-logo"], url),
+  };
+}
+
+function parseStations(text: string, sourceId: string, url: string) {
+  const given = playlistLines(text);
+  if (!/^#EXTM3U(?:\s|$)/u.test(given[0] ?? ""))
+    throw new Error(
+      "This isn't a list of stations. Enter the link of an M3U list."
+    );
+  const { lines, count } = resolvedLines(given, url);
+  const { entries, tvgUrl } = parseChannelPlaylist(lines);
+  if (entries.length !== count)
     throw new Error(
       "Couch can't read the names of some stations in this list."
     );
   const stations = new Map<string, RadioStation>();
-  for (const channel of channels) {
-    if (["false", "0"].includes(channel.attributes?.radio?.toLowerCase() ?? ""))
+  for (const entry of entries) {
+    if (["false", "0"].includes(entry.attributes?.radio?.toLowerCase() ?? ""))
       continue;
-    const name = (
-      channel.title ||
-      channel.attributes?.["tvg-name"] ||
-      ""
-    ).trim();
-    if (!name || name.length > 200 || /[\u0000-\u001f\u007f]/u.test(name))
-      throw new Error(
-        "Some station names in this list are missing or too long."
-      );
-    const streamUrl = resolveUrl(channel.url ?? "", url);
-    const tvgId = channel.attributes?.["tvg-id"];
-    const groupTitle = channel.attributes?.["group-title"]?.trim();
-    if (
-      [tvgId, groupTitle].some(
-        (value) =>
-          value && (value.length > 200 || /[\u0000-\u001f\u007f]/u.test(value))
-      )
-    )
-      throw new Error(
-        "Playlist station IDs and group names must be at most 200 characters."
-      );
-    const identityTvgId = tvgId?.trim();
-    const id = radioId(
-      `${sourceId}\0${identityTvgId ? `tvg:${identityTvgId}` : `url:${streamUrl}`}`
-    );
-    if (stations.has(id)) continue;
-    let logoUrl: string | undefined;
-    if (channel.attributes?.["tvg-logo"]) {
-      try {
-        logoUrl = resolveUrl(channel.attributes?.["tvg-logo"], url);
-      } catch {}
-    }
-    stations.set(id, {
-      id,
-      sourceId,
-      name,
-      url: streamUrl,
-      homepage: null,
-      countryCode: "",
-      codec: "",
-      bitrate: 0,
-      ...(tvgId ? { tvgId } : {}),
-      ...(groupTitle ? { groupTitle } : {}),
-      ...(logoUrl ? { logoUrl } : {}),
-    });
+    const station = stationOf(entry, sourceId, url);
+    if (!stations.has(station.id)) stations.set(station.id, station);
   }
   return { stations: [...stations.values()], advertised: tvgUrl };
 }
