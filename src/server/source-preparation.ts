@@ -313,11 +313,11 @@ function selectAudio(
   if (
     !smallestFallback &&
     renditions.length &&
-    groups.some((group) => {
-      const choices = audioLines.filter(
-        (line) => attribute(line, "GROUP-ID") === group
+    groups.some((audioGroup) => {
+      const inGroup = audioLines.filter(
+        (line) => attribute(line, "GROUP-ID") === audioGroup
       );
-      return !choices.length || choices.some((line) => !attribute(line, "URI"));
+      return !inGroup.length || inGroup.some((line) => !attribute(line, "URI"));
     })
   )
     return { source: url, hls: true, ...(selection ? { audioSelection } : {}) };
@@ -332,14 +332,14 @@ function selectAudio(
         ...(selection ? { audioSelection } : {}),
       };
     const streams: string[] = [];
-    for (const group of groups) {
-      const choices = audioLines.filter(
-        (line) => attribute(line, "GROUP-ID") === group
+    for (const audioGroup of groups) {
+      const inGroup = audioLines.filter(
+        (line) => attribute(line, "GROUP-ID") === audioGroup
       );
-      for (const choice of choices)
+      for (const choice of inGroup)
         reference(attribute(choice, "URI")!, master.url);
       const variant = variants.find(
-        (variant) => attribute(variant.info, "AUDIO") === group
+        (one) => attribute(one.info, "AUDIO") === audioGroup
       )!;
       const bandwidth = attribute(variant.info, "BANDWIDTH");
       if (!bandwidth || !/^\d+$/.test(bandwidth))
@@ -353,10 +353,10 @@ function selectAudio(
         .filter(audioCodec)
         .join(",");
       const main =
-        choices.find((line) => attribute(line, "DEFAULT") === "YES") ??
-        choices[0]!;
+        inGroup.find((line) => attribute(line, "DEFAULT") === "YES") ??
+        inGroup[0]!;
       streams.push(
-        `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth}${codecs ? `,CODECS="${codecs}"` : ""},AUDIO="${group}"`,
+        `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth}${codecs ? `,CODECS="${codecs}"` : ""},AUDIO="${audioGroup}"`,
         attribute(main, "URI")!
       );
     }

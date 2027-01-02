@@ -8,7 +8,7 @@ import { constVoid } from "effect/Function";
 import type { DeviceIdentity } from "../shared/devices";
 import type { PlaybackActor } from "../shared/protocol";
 import { json } from "./devices";
-import { useHelper as leaseHelper } from "./helpers";
+import { takeHelper as leaseHelper } from "./helpers";
 import { hlsPreview } from "./hls-preview";
 import { createGuideChannels, type EnqueueChannel } from "./iptv-channels";
 import { GuideError, guideFetch, liveHlsPlaylist } from "./iptv-feeds";

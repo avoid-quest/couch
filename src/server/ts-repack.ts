@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { useHelper } from "./helpers";
+import { takeHelper } from "./helpers";
 import { serve, type Listener } from "./http";
 
 type Repack = {
@@ -74,7 +74,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
   };
 
   const run = async (repack: Repack, source: string) => {
-    const ffmpeg = await useHelper("ffmpeg");
+    const ffmpeg = await takeHelper("ffmpeg");
     const directory = await mkdtemp(join(tmpdir(), "couch-ts-repack-")).catch(
       (error: unknown) => {
         ffmpeg.release();

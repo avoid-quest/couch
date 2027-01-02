@@ -407,7 +407,7 @@ export async function createHub(options: HubOptions) {
         return [];
       }
     });
-    const addresses = Object.values(networkInterfaces()).flatMap((entries) =>
+    const ownAddresses = Object.values(networkInterfaces()).flatMap((entries) =>
       (entries ?? [])
         .filter((entry) => !entry.address.includes("%"))
         .map((entry) => entry.address)
@@ -417,7 +417,7 @@ export async function createHub(options: HubOptions) {
         "localhost",
         name,
         ...(name.includes(".") ? [] : [`${name}.local`]),
-        ...addresses,
+        ...ownAddresses,
         ...aliases,
         ...suggestedNames,
       ]),
@@ -493,9 +493,9 @@ export async function createHub(options: HubOptions) {
       options.streamingCommunityFetch
     );
   const startupOrigin = healStreamingCommunity();
-  void startupOrigin.catch((error: unknown) => {
-    if (error !== shutdown.signal.reason)
-      console.error("Couch: StreamingCommunity address check failed.", error);
+  void startupOrigin.catch((reason: unknown) => {
+    if (reason !== shutdown.signal.reason)
+      console.error("Couch: StreamingCommunity address check failed.", reason);
   });
   const streamingCommunityOrigin = async (url: string) =>
     providerForUrl(url) === "streamingcommunity"
@@ -843,8 +843,8 @@ export async function createHub(options: HubOptions) {
     },
   });
   const liveKey = randomBytes(32);
-  const liveRendition = (picture: boolean, sound: boolean): LiveRendition =>
-    picture ? (sound ? "av" : "video") : "audio";
+  const liveRendition = (picture: boolean, hasSound: boolean): LiveRendition =>
+    picture ? (hasSound ? "av" : "video") : "audio";
   const liveSignature = (
     sourceId: string,
     playbackId: string,
@@ -1155,8 +1155,7 @@ export async function createHub(options: HubOptions) {
   };
   const requireReplacement = (deviceId: string, actor: string) => {
     const member = memberOf(deviceId),
-      output =
-        member && mixOf(member).find((output) => output.deviceId === deviceId);
+      output = member && mixOf(member).find((one) => one.deviceId === deviceId);
     if (output) requireOutput(output, actor);
   };
   const requireControl = (id: string, actor: string) => {
@@ -1579,15 +1578,15 @@ export async function createHub(options: HubOptions) {
         });
         showNext(playback, load);
       } else if (playback.renderer && mpvPlayback !== playback) {
-        const { picture, sound } = playback.outputs[0]!;
+        const { picture, sound: hasSound } = playback.outputs[0]!;
         send(
           playback.renderer,
           playerCommand({
             type: "next",
             load: {
               ...load,
-              output: { picture, sound },
-              ...(sound ? {} : { audioSource: undefined }),
+              output: { picture, sound: hasSound },
+              ...(hasSound ? {} : { audioSource: undefined }),
             },
           })
         );
@@ -2053,7 +2052,7 @@ export async function createHub(options: HubOptions) {
       playback.screens.set(tab, screen);
       const isCurrent = () => {
         const output = playback.outputs.find(
-          (output) => output.deviceId === deviceOf(tab)
+          (one) => one.deviceId === deviceOf(tab)
         );
         return (
           playback.screens.get(tab) === screen &&
@@ -2092,11 +2091,11 @@ export async function createHub(options: HubOptions) {
           send(tab, playerCommand({ type: "volume", volume: 0 }));
           if (previous?.error) broadcast();
         },
-        (error) => {
+        (reason) => {
           if (!isCurrent()) return superseded();
           screen.error =
             safePlaybackError(
-              error instanceof Error ? error.message : ""
+              reason instanceof Error ? reason.message : ""
             ).trim() || "The picture didn't load.";
           send(tab, playerCommand({ type: "stop" }));
           logPlaybackError(
@@ -2104,7 +2103,7 @@ export async function createHub(options: HubOptions) {
             `on ${nameOf(deviceOf(tab))}`,
             entry.source,
             screen.error,
-            !(error instanceof UnavailableError) && !reported.has(error)
+            !(reason instanceof UnavailableError) && !reported.has(reason)
           );
           broadcast();
         }
@@ -2155,14 +2154,14 @@ export async function createHub(options: HubOptions) {
           output,
           tab,
           signal
-        ).media.then((media) =>
-          repackaged(playback, loaded.playbackId, media, signal)
+        ).media.then((found) =>
+          repackaged(playback, loaded.playbackId, found, signal)
         ));
     if (
       playback.session.pictureQualities(loaded.playbackId, media.videoQualities)
     )
       broadcast();
-    const selected = entry.liveSourceId
+    const picked = entry.liveSourceId
       ? media
       : await prepareSource(
           { ...media, headers },
@@ -2182,7 +2181,7 @@ export async function createHub(options: HubOptions) {
         }
       : await passThrough.prepare(
           loaded.playbackId,
-          selected,
+          picked,
           headers,
           deviceTarget(tab, loaded.playbackId),
           signal,
@@ -2224,9 +2223,7 @@ export async function createHub(options: HubOptions) {
     tab: Socket<SocketData>,
     playbackId: string,
     audioCors = webAudio(playback),
-    output = playback.outputs.find(
-      (output) => output.deviceId === deviceOf(tab)
-    ) ?? {
+    output = playback.outputs.find((one) => one.deviceId === deviceOf(tab)) ?? {
       picture: true,
       sound: true,
     }
@@ -2246,7 +2243,7 @@ export async function createHub(options: HubOptions) {
       media: resolveEntry(entry, playbackId, signal, tab, playback, output),
     };
     const { headers = {}, ...media } = await resolved.media;
-    const selected = await prepareSource(
+    const picked = await prepareSource(
       { ...media, headers },
       output,
       signal,
@@ -2255,7 +2252,7 @@ export async function createHub(options: HubOptions) {
     );
     const prepared = await passThrough.prepare(
       playbackId,
-      selected,
+      picked,
       headers,
       deviceTarget(tab, playbackId),
       signal,
@@ -2373,21 +2370,21 @@ export async function createHub(options: HubOptions) {
     return true;
   };
   const observeSynced = (playback: Playback) => {
-    const { heard, seen } = playback;
-    if (!heard || playback.carrying) return;
-    const picture = seen?.playbackId === heard.playbackId ? seen : undefined;
+    const { heard: told, seen } = playback;
+    if (!told || playback.carrying) return;
+    const picture = seen?.playbackId === told.playbackId ? seen : undefined;
     const waiting =
-      playback.choosing && heard.status === "paused"
+      playback.choosing && told.status === "paused"
         ? { error: stateOf(playback).player.error }
         : {};
     playback.session.observe({
-      ...heard,
+      ...told,
       ...(picture
         ? {
             tracks: [
               ...(picture.tracks?.filter((track) => track.kind !== "audio") ??
                 []),
-              ...(heard.tracks ?? []),
+              ...(told.tracks ?? []),
             ],
             subtitleDelay: picture.subtitleDelay,
           }
@@ -2413,9 +2410,9 @@ export async function createHub(options: HubOptions) {
         ? playback.loaded
         : undefined;
     const failed = !!bufferFailed(playback);
-    const relaying =
+    const isRelaying =
       !!source && !!load && !failed && relays(playback, sourceId);
-    if (relaying && !liveStreams.available(sourceId))
+    if (isRelaying && !liveStreams.available(sourceId))
       void buffer(source)
         .then(() => {
           if (stateOf(playback).player.playbackId === load.playbackId)
@@ -2425,7 +2422,7 @@ export async function createHub(options: HubOptions) {
     const receivers = playback.outputs.flatMap((output) => {
       const socket = newest(output.deviceId),
         picture = output.picture && !!source?.video,
-        sound = output.sound && !!source?.audio,
+        hasSound = output.sound && !!source?.audio,
         relayed = live.relayed(sourceId, output.deviceId);
       const relay = relayed
         ? liveStreams.available(sourceId) && load
@@ -2433,18 +2430,18 @@ export async function createHub(options: HubOptions) {
               sourceId,
               load.playbackId,
               output.deviceId,
-              liveRendition(picture, sound),
+              liveRendition(picture, hasSound),
               socket?.data.origin
             )
           : null
         : undefined;
-      return socket && (picture || sound) && !(relayed && failed)
+      return socket && (picture || hasSound) && !(relayed && failed)
         ? [
             {
               socket,
               deviceId: output.deviceId,
               picture,
-              sound,
+              sound: hasSound,
               volume: rendered(playback, output),
               relay,
             },
@@ -2546,7 +2543,7 @@ export async function createHub(options: HubOptions) {
   };
   const playsInGroup = (playback: Playback, output: Output | undefined) => {
     const { player } = stateOf(playback),
-      { heard, loaded, screens } = playback,
+      { heard: told, loaded, screens } = playback,
       tab = output && newest(output.deviceId);
     return (
       !!tab &&
@@ -2555,8 +2552,8 @@ export async function createHub(options: HubOptions) {
       !fxActive(playback.fx) &&
       !(output.picture && loaded?.mpegts) &&
       player.status === "playing" &&
-      heard?.playbackId === player.playbackId &&
-      heard.status === "playing" &&
+      told?.playbackId === player.playbackId &&
+      told.status === "playing" &&
       (output.sound
         ? sendspin.started(output.deviceId)
         : !!screens.get(tab)?.started)
@@ -2589,12 +2586,10 @@ export async function createHub(options: HubOptions) {
     if (!entry || state.player.playbackId !== playbackId)
       throw new Error("This isn't playing anymore.");
     const output = {
-        picture: playback.outputs.some((output) => output.picture),
-        sound: playback.outputs.some((output) => output.sound),
+        picture: playback.outputs.some((one) => one.picture),
+        sound: playback.outputs.some((one) => one.sound),
       },
-      tab = newest(
-        playback.outputs.find((output) => output.picture)?.deviceId ?? ""
-      );
+      tab = newest(playback.outputs.find((one) => one.picture)?.deviceId ?? "");
     const resolved =
       cachedResolution(playback, playbackId, output) ??
       sharedResolution(playback, entry, playbackId, output, tab, signal);
@@ -2604,13 +2599,13 @@ export async function createHub(options: HubOptions) {
       await resolved.media,
       signal
     );
-    const live =
+    const isLive =
       media.metadata?.endless ??
       (playback.media?.playbackId === playbackId && !!playback.media.live);
-    const sound =
-      (output.sound || (live && !media.radio && !media.mpegts)) &&
+    const hasSound =
+      (output.sound || (isLive && !media.radio && !media.mpegts)) &&
       media.hasAudio !== false;
-    const selected = sound
+    const picked = hasSound
       ? await createSourcePreparation(
           signal,
           passThrough.reader(playbackId)
@@ -2620,17 +2615,17 @@ export async function createHub(options: HubOptions) {
           sourceSelection(playback)
         )
       : media;
-    if (sound && resolved.output)
+    if (hasSound && resolved.output)
       resolved.output = { ...resolved.output, sound: true };
     const relay =
-      sound &&
+      hasSound &&
       (media.publicNetwork ||
-        !!selected.audioManifest ||
-        (!entry.liveSourceId && selected.hls));
+        !!picked.audioManifest ||
+        (!entry.liveSourceId && picked.hls));
     const core = relay
       ? await passThrough.prepare(
           playbackId,
-          { ...selected, mpv: false },
+          { ...picked, mpv: false },
           headers,
           {
             origin: await passThrough.coreOrigin(),
@@ -2640,7 +2635,7 @@ export async function createHub(options: HubOptions) {
           signal,
           true
         )
-      : selected;
+      : picked;
     return {
       resolved,
       media: {
@@ -2649,7 +2644,7 @@ export async function createHub(options: HubOptions) {
         audioSource: core.audioSource,
         headers: relay ? {} : headers,
         publicNetwork: media.publicNetwork,
-        live,
+        live: isLive,
         mpegts: media.mpegts,
         audioOnly: media.audioOnly,
         hasAudio: media.hasAudio,
@@ -2664,12 +2659,12 @@ export async function createHub(options: HubOptions) {
     playbackId: string,
     signal: AbortSignal
   ) => {
-    const sound = { picture: false, sound: true };
+    const soundOnly = { picture: false, sound: true };
     const { headers = {}, ...media } = await (entry.endless
-      ? resolveEntry(entry, playbackId, signal, null, playback, sound)
+      ? resolveEntry(entry, playbackId, signal, null, playback, soundOnly)
       : (
-          cachedResolution(playback, playbackId, sound) ??
-          sharedResolution(playback, entry, playbackId, sound, null, signal)
+          cachedResolution(playback, playbackId, soundOnly) ??
+          sharedResolution(playback, entry, playbackId, soundOnly, null, signal)
         ).media);
     await lookupPublic(
       new URL(media.source).hostname.replace(/^\[|\]$/g, "")
@@ -2682,13 +2677,13 @@ export async function createHub(options: HubOptions) {
         : error;
     });
     const selection = sourceSelection(playback);
-    const selected = await createSourcePreparation(
+    const picked = await createSourcePreparation(
       signal,
       passThrough.reader(playbackId)
-    ).select({ ...media, headers }, sound, selection);
+    ).select({ ...media, headers }, soundOnly, selection);
     const { source, audioSource = source } = await passThrough.prepare(
       playbackId,
-      { ...selected, publicNetwork: true, mpv: false },
+      { ...picked, publicNetwork: true, mpv: false },
       headers,
       {
         origin: await passThrough.coreOrigin(),
@@ -2787,7 +2782,7 @@ export async function createHub(options: HubOptions) {
               )
                 playback.session.reload();
             },
-            (error: unknown) => {
+            (reason: unknown) => {
               if (
                 playback.synced === group &&
                 stateOf(playback).player.playbackId === player.playbackId
@@ -2797,8 +2792,8 @@ export async function createHub(options: HubOptions) {
                   status: "error",
                   buffering: false,
                   error:
-                    error instanceof Error
-                      ? error.message
+                    reason instanceof Error
+                      ? reason.message
                       : "This isn't shared anymore.",
                 });
             }
@@ -2807,7 +2802,7 @@ export async function createHub(options: HubOptions) {
           const group = playback.synced,
             loaded = playback.loaded,
             generation = playback.generation;
-          const preparing: NonNullable<Playback["groupPreparation"]> = {
+          const preparation: NonNullable<Playback["groupPreparation"]> = {
             group,
             generation,
             loaded,
@@ -2816,14 +2811,14 @@ export async function createHub(options: HubOptions) {
                 ? { ...playback.groupPreparation.transport }
                 : {},
           };
-          playback.groupPreparation = preparing;
+          playback.groupPreparation = preparation;
           const isCurrent = () =>
             playback.synced === group &&
             stateOf(playback).player.playbackId === player.playbackId &&
             grouped(playback) &&
             playback.loaded === loaded &&
             playback.generation === generation &&
-            playback.groupPreparation === preparing;
+            playback.groupPreparation === preparation;
           void groupMedia(playback, player.playbackId!)
             .then(({ media, resolved }) => {
               if (!isCurrent()) return;
@@ -2860,20 +2855,20 @@ export async function createHub(options: HubOptions) {
                       ...(current.speed ? { speed: current.speed } : {}),
                     },
                   },
-                  preparing.transport
+                  preparation.transport
                 )
               );
               syncMembers(playback);
               playback.groupPreparation = undefined;
             })
-            .catch((error: unknown) => {
+            .catch((reason: unknown) => {
               if (isCurrent()) {
                 playback.groupPreparation = undefined;
                 relieve(playback);
                 unavailable(
                   playback,
-                  error instanceof Error
-                    ? error.message
+                  reason instanceof Error
+                    ? reason.message
                     : "The sound didn't start. Try again."
                 );
               }
@@ -2893,17 +2888,17 @@ export async function createHub(options: HubOptions) {
       };
       const [output] = playback.outputs;
       const tab = output && newest(output.deviceId);
-      const goesOn = !!tab && !source && canGoOn(playback, tab);
+      const tabGoesOn = !!tab && !source && canGoOn(playback, tab);
       const staysInGroup =
-        !goesOn && keepsGroup && playsInGroup(playback, output);
-      if (goesOn || staysInGroup) playback.groupPreparation = undefined;
+        !tabGoesOn && keepsGroup && playsInGroup(playback, output);
+      if (tabGoesOn || staysInGroup) playback.groupPreparation = undefined;
       if (staysInGroup) {
         syncMembers(playback);
         show(playback);
         return;
       }
       relieve(playback);
-      if (goesOn) retire(playback, playback.synced, tab);
+      if (tabGoesOn) retire(playback, playback.synced, tab);
       else playback.synced.close();
       playback.synced = undefined;
       const { playbackId } = stateOf(playback).player;
@@ -2916,7 +2911,7 @@ export async function createHub(options: HubOptions) {
       show(playback);
       if (tab && !source) {
         playback.renderer = tab;
-        if (goesOn) {
+        if (tabGoesOn) {
           deliver(playback, {
             type: "follow",
             playbackId: playbackId!,
@@ -2935,8 +2930,8 @@ export async function createHub(options: HubOptions) {
         )
           void directMedia(playback, tab, playbackId).then(
             ({ prepared, resolved, media }) => {
-              const output = playback.outputs.find(
-                (output) => output.deviceId === deviceOf(tab)
+              const shown = playback.outputs.find(
+                (one) => one.deviceId === deviceOf(tab)
               );
               if (
                 !playback.synced &&
@@ -2944,17 +2939,17 @@ export async function createHub(options: HubOptions) {
                 newest(deviceOf(tab)) === tab &&
                 playback.generation === generation &&
                 stateOf(playback).player.playbackId === playbackId &&
-                output &&
-                allows(output, output.local ? output.deviceId : "")
+                shown &&
+                allows(shown, shown.local ? shown.deviceId : "")
               ) {
                 playback.resolved = resolved;
                 playback.media = media;
-                if (!goesOn) playback.session.reload(prepared, false, held);
+                if (!tabGoesOn) playback.session.reload(prepared, false, held);
               }
             },
-            (error: unknown) => {
+            (reason: unknown) => {
               if (
-                !goesOn &&
+                !tabGoesOn &&
                 !playback.synced &&
                 playback.renderer === tab &&
                 playback.generation === generation &&
@@ -2962,8 +2957,8 @@ export async function createHub(options: HubOptions) {
               )
                 unavailable(
                   playback,
-                  error instanceof Error
-                    ? error.message
+                  reason instanceof Error
+                    ? reason.message
                     : "The sound didn't start. Try again."
                 );
             }
@@ -2973,21 +2968,17 @@ export async function createHub(options: HubOptions) {
     if (source && !grouped(playback)) {
       const failed = bufferFailed(playback);
       const output = playback.outputs.find(
-        (output) =>
-          ((output.picture && source.video) ||
-            (output.sound && source.audio)) &&
-          newest(output.deviceId) &&
-          !(failed && live.relayed(source.id, output.deviceId))
+        (one) =>
+          ((one.picture && source.video) || (one.sound && source.audio)) &&
+          newest(one.deviceId) &&
+          !(failed && live.relayed(source.id, one.deviceId))
       );
       playback.renderer = output ? (newest(output.deviceId) ?? null) : null;
       if (playback.renderer && active(stateOf(playback).player.status))
         playback.session.reload();
       else {
         live.closePlayback(playback.id);
-        if (
-          failed &&
-          playback.outputs.some((output) => newest(output.deviceId))
-        )
+        if (failed && playback.outputs.some((one) => newest(one.deviceId)))
           unavailable(playback, failed);
       }
     }
@@ -3058,7 +3049,7 @@ export async function createHub(options: HubOptions) {
         signal,
         passThrough.reader(playbackId)
       );
-      const selected = entry?.liveSourceId
+      const picked = entry?.liveSourceId
         ? media
         : await preparation.select(
             { ...media, headers },
@@ -3068,10 +3059,10 @@ export async function createHub(options: HubOptions) {
       let preview: ReturnType<typeof hlsPreview>;
       if (!isLiveMedia && entry && /^https?:/.test(entry.source))
         isLiveMedia = await preparation
-          .live(selected.source, selected, (master, media) => {
+          .live(picked.source, picked, (master, playlist) => {
             preview = hlsPreview(master.url, master.lines.join("\n"), {
-              url: media.url,
-              text: media.lines.join("\n"),
+              url: playlist.url,
+              text: playlist.lines.join("\n"),
             });
           })
           .catch(() => false);
@@ -3080,11 +3071,11 @@ export async function createHub(options: HubOptions) {
         ? media
         : await passThrough.prepare(
             playbackId,
-            selected,
+            picked,
             headers,
             tab?.data.origin
               ? deviceTarget(tab, playbackId)
-              : selected.publicNetwork
+              : picked.publicNetwork
                 ? {
                     origin: await passThrough.coreOrigin(),
                     userAgent: "Couch",
@@ -3096,7 +3087,7 @@ export async function createHub(options: HubOptions) {
           );
       const groupSound =
         grouped(playback) &&
-        (playback.outputs.some((output) => output.sound) ||
+        (playback.outputs.some((one) => one.sound) ||
           (isLiveMedia && !media.radio && !media.mpegts)) &&
         media.hasAudio !== false;
       const coreSelected =
@@ -3144,10 +3135,10 @@ export async function createHub(options: HubOptions) {
           return null;
         throw new Error("The devices changed meanwhile. Try again.");
       }
-      for (const output of playback.joining
+      for (const wanted of playback.joining
         ? [playback.joining]
         : playback.outputs)
-        requireOutput(output, output.local ? output.deviceId : "");
+        requireOutput(wanted, wanted.local ? wanted.deviceId : "");
       pending.media = {
         playbackId,
         source: core.source,
@@ -3278,7 +3269,7 @@ export async function createHub(options: HubOptions) {
                 );
                 const output = (
                   playback.joining ? [playback.joining] : mixOf(playback)
-                ).find((output) => output.deviceId === hostId());
+                ).find((one) => one.deviceId === hostId());
                 return output ? prepareOutput(output, source) : "";
               },
             }
@@ -3369,15 +3360,15 @@ export async function createHub(options: HubOptions) {
     return playback;
   };
   const namedOutputs = (on: PlayOutput[], actorId: string) =>
-    on.map(({ deviceId, picture, sound }): Output => {
+    on.map(({ deviceId, picture, sound: hasSound }): Output => {
       requireControl(deviceId, actorId);
       if (on.length > 1 && !newest(deviceId))
         throw new Error(`${nameOf(deviceId)} is offline.`);
       const allowed = outputFor(deviceId, actorId),
         output = {
           ...allowed,
-          picture: picture ?? (sound === false || allowed.picture),
-          sound: sound ?? (picture === false || allowed.sound),
+          picture: picture ?? (hasSound === false || allowed.picture),
+          sound: hasSound ?? (picture === false || allowed.sound),
         };
       requireOutput(output, actorId);
       requireReplacement(deviceId, actorId);
@@ -3398,7 +3389,10 @@ export async function createHub(options: HubOptions) {
   const splitOf = (on: PlayOutput[]) =>
     new Set(
       on
-        .filter(({ picture, sound }) => picture === false || sound === false)
+        .filter(
+          ({ picture, sound: hasSound }) =>
+            picture === false || hasSound === false
+        )
         .map((output) => output.deviceId)
     );
   const completed = (playback: Playback, deviceId: string, actorId: string) => {
@@ -3504,10 +3498,7 @@ export async function createHub(options: HubOptions) {
       isShared(playback) && isHeard(playback) && intentOf(playback) !== "live";
     const playback =
       (inView?.outputs.length && goesOn(inView) ? inView : undefined) ??
-      houseHears(
-        actorId,
-        (playback) => goesOn(playback) && takesQueue(playback)
-      ) ??
+      houseHears(actorId, (one) => goesOn(one) && takesQueue(one)) ??
       (inView && isHeard(inView) ? inView : undefined) ??
       houseHears(actorId, takesQueue) ??
       own(actor, undefined, queuesOn(actorId));
@@ -3522,11 +3513,11 @@ export async function createHub(options: HubOptions) {
     requirePlayback(playback, actorId);
     if (!playback.outputs.length) {
       const on = actor && playOn.get(actor),
-        named = on && namedOutputs(on, actorId),
-        deviceId = named?.[0]?.deviceId ?? playsOn(actorId).deviceId,
+        asked = on && namedOutputs(on, actorId),
+        deviceId = asked?.[0]?.deviceId ?? playsOn(actorId).deviceId,
         mix = on ? undefined : servedBy(deviceId),
         outputs =
-          named ??
+          asked ??
           (mix
             ? completed(mix, deviceId, actorId)
             : [outputFor(deviceId, actorId)]);
@@ -3616,13 +3607,13 @@ export async function createHub(options: HubOptions) {
         { type: "pause", playbackId, paused: false },
         permitted
       );
-    const moving = (playback.moving = Symbol());
+    const thisMove = (playback.moving = Symbol());
     const generation = playback.generation,
       source = live.source(sourceOf(playback) ?? "");
     const current = () => {
       permitted();
       if (
-        playback.moving !== moving ||
+        playback.moving !== thisMove ||
         playback.generation !== generation ||
         source !== live.source(sourceOf(playback) ?? "") ||
         !sockets.has(tab) ||
@@ -3639,8 +3630,8 @@ export async function createHub(options: HubOptions) {
         playback.renderer = tab;
       }, current);
     } finally {
-      if (playback.moving === moving) {
-        if (playback.pending?.moving === moving) playback.pending = undefined;
+      if (playback.moving === thisMove) {
+        if (playback.pending?.moving === thisMove) playback.pending = undefined;
         playback.next = undefined;
         playback.joining = undefined;
         playback.moving = undefined;
@@ -3856,17 +3847,19 @@ export async function createHub(options: HubOptions) {
       );
       if (joining.length && mpvPlayback === playback)
         throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
-      const next = on.flatMap(({ deviceId, picture, sound }): Output[] => {
-        const joins = joining.find((output) => output.deviceId === deviceId);
-        if (joins) return [joins];
-        const current = currentOf(deviceId)!;
-        const output = {
-          ...current,
-          picture: picture ?? current.picture,
-          sound: sound ?? current.sound,
-        };
-        return output.picture || output.sound ? [output] : [];
-      });
+      const next = on.flatMap(
+        ({ deviceId, picture, sound: hasSound }): Output[] => {
+          const joins = joining.find((output) => output.deviceId === deviceId);
+          if (joins) return [joins];
+          const current = currentOf(deviceId)!;
+          const output = {
+            ...current,
+            picture: picture ?? current.picture,
+            sound: hasSound ?? current.sound,
+          };
+          return output.picture || output.sound ? [output] : [];
+        }
+      );
       if (!next.length) throw new Error("Choose a device that plays it.");
       for (const { deviceId } of joining) {
         if (!newest(deviceId))
@@ -4036,13 +4029,13 @@ export async function createHub(options: HubOptions) {
     playback?: Playback
   ) => {
     const at = deviceIds.map((id) => playsAt(playback, id)),
-      own = deviceIds.map((id) => soundOf(id).volume),
+      ownLevels = deviceIds.map((id) => soundOf(id).volume),
       silenced = deviceIds.map((id) => playback?.silenced?.get(id) ?? 0);
     const levels =
-        [at, own, silenced].find((levels) => Math.max(0, ...levels)) ?? at,
+        [at, ownLevels, silenced].find((row) => Math.max(0, ...row)) ?? at,
       loudest = Math.max(0, ...levels);
-    const volumes = levels.map((level) =>
-      loudest ? Math.round((level * volume) / loudest) : volume
+    const volumes = levels.map((one) =>
+      loudest ? Math.round((one * volume) / loudest) : volume
     );
     if (movedBy) return moveTo(deviceIds, volumes, movedBy, playback && levels);
     for (const [index, id] of deviceIds.entries())
@@ -4350,7 +4343,7 @@ export async function createHub(options: HubOptions) {
     const outputViews = new Map(
       all().map((playback) => [playback, outputsOf(playback)])
     );
-    const shared = {
+    const forEveryone = {
       ...common,
       playbacks: all().map((playback): PlaybackSummary => {
         const state = stateOf(playback);
@@ -4428,13 +4421,13 @@ export async function createHub(options: HubOptions) {
       groups: store.groups(),
       liveSources: live.sources(),
     };
-    const views = new Map<string, string>();
+    const playbackViews = new Map<string, string>();
     const couchViews = new Map<string, string>();
     const outputMessages = new Map<Playback | undefined, string>();
     const edits = new Map<string, { message: string; text: string }>();
     const edited = (part: SessionPart, before: string, message: string) => {
-      const known = edits.get(before);
-      if (known?.message === message) return known.text;
+      const made = edits.get(before);
+      if (made?.message === message) return made.text;
       const edit = JSON.stringify({
         type: "edit",
         part,
@@ -4478,27 +4471,28 @@ export async function createHub(options: HubOptions) {
         .map((id) => (ownShares.has(id) ? `${id}+` : id))
         .join(",");
       if (!couchViews.has(couchView)) {
-        const summaries = shared.playbacks.map((summary): PlaybackSummary =>
-          privateIds.has(summary.id)
-            ? {
-                ...summary,
-                title: undefined,
-                series: undefined,
-                thumbnail: undefined,
-                mediaId: undefined,
-                playing: undefined,
-                liveSourceId: ownShares.has(summary.id)
-                  ? summary.liveSourceId
-                  : undefined,
-                private: true,
-              }
-            : summary
+        const summaries = forEveryone.playbacks.map(
+          (summary): PlaybackSummary =>
+            privateIds.has(summary.id)
+              ? {
+                  ...summary,
+                  title: undefined,
+                  series: undefined,
+                  thumbnail: undefined,
+                  mediaId: undefined,
+                  playing: undefined,
+                  liveSourceId: ownShares.has(summary.id)
+                    ? summary.liveSourceId
+                    : undefined,
+                  private: true,
+                }
+              : summary
         );
         couchViews.set(
           couchView,
           JSON.stringify({
             type: "couch",
-            couch: { ...shared, playbacks: summaries },
+            couch: { ...forEveryone, playbacks: summaries },
           } satisfies ServerMessage)
         );
       }
@@ -4518,12 +4512,12 @@ export async function createHub(options: HubOptions) {
         playsOnView = playsOn(actor),
         view = `${playback?.id}:${device}:${volume}:${JSON.stringify([actions, playsOnView])}`;
       const state = playback ? stateOf(playback) : idle();
-      if (!views.has(view)) {
+      if (!playbackViews.has(view)) {
         const { queue: _queue, outputs: _outputs, ...session } = state;
         const clock = playback?.session.clock,
           anchored =
             clock?.playbackId === state.player.playbackId ? clock : undefined;
-        views.set(
+        playbackViews.set(
           view,
           JSON.stringify({
             type: "playback",
@@ -4562,7 +4556,7 @@ export async function createHub(options: HubOptions) {
       for (const [part, message] of [
         ["couch", couchViews.get(couchView)!],
         ["queue", queue],
-        ["playback", views.get(view)!],
+        ["playback", playbackViews.get(view)!],
         ["outputs", outputMessages.get(playback)!],
       ] as const)
         if (sent[part] !== message) {
@@ -4572,7 +4566,7 @@ export async function createHub(options: HubOptions) {
         }
       const listen =
           hearing.has(deviceOf(socket)) && newest(deviceOf(socket)) === socket,
-        watch = all().some((playback) => playback.screens.has(socket));
+        watch = all().some((one) => one.screens.has(socket));
       const serving = servedBy(deviceOf(socket));
       const liveSettings =
         intentOf(serving) === "live"
@@ -4675,12 +4669,12 @@ export async function createHub(options: HubOptions) {
     all().some((playback) => playback.session.busy(mediaId));
   const viewing: Viewing = {
     get state() {
-      const views = all().map(stateOf);
+      const states = all().map(stateOf);
       return {
         activeProfile: common.activeProfile,
-        queue: views.flatMap((view) => view.queue),
+        queue: states.flatMap((view) => view.queue),
         currentEntryId:
-          views.find((view) => view.currentEntryId)?.currentEntryId ?? null,
+          states.find((view) => view.currentEntryId)?.currentEntryId ?? null,
       };
     },
     createProfile(name) {
@@ -4711,10 +4705,10 @@ export async function createHub(options: HubOptions) {
           "Stop playback before removing a watching profile. Pausing keeps the current profile.",
           409
         );
-      const active = common.activeProfile.id === id;
+      const wasActive = common.activeProfile.id === id;
       const profile = store.removeProfile(id, expectedName);
       for (const playback of all()) playback.session.forgetProfile(id);
-      if (active) setViewing(profile, true);
+      if (wasActive) setViewing(profile, true);
       invalidate("progress");
       return profile;
     },
@@ -4777,18 +4771,18 @@ export async function createHub(options: HubOptions) {
   };
   let mpvFailure = "";
   const mpv = createMpv((player) => {
-    const failure =
+    const problem =
       mpvPlayback && player.status === "error"
         ? `${player.playbackId} ${player.error}`
         : "";
-    if (mpvPlayback && failure && failure !== mpvFailure)
+    if (mpvPlayback && problem && problem !== mpvFailure)
       logPlaybackError(
         mpvPlayback.id,
         "mpv",
         mpvPlayback.media?.source,
         player.error ?? ""
       );
-    mpvFailure = failure;
+    mpvFailure = problem;
     mpvPlayback?.session.observe(player);
   });
   const passThrough = createPassThrough(
@@ -4820,7 +4814,7 @@ export async function createHub(options: HubOptions) {
     { id, quality }: QueueEntry,
     tab: Socket<SocketData> | null | undefined,
     playback: Playback,
-    { picture, sound }: { picture: boolean; sound: boolean }
+    { picture, sound: hasSound }: { picture: boolean; sound: boolean }
   ) => {
     const { speed, subtitleLanguage } =
         stateOf(playback).preferences?.profile ?? {},
@@ -4832,7 +4826,7 @@ export async function createHub(options: HubOptions) {
       subtitleLanguage,
       speed,
       picture,
-      sound,
+      hasSound,
     ]);
   };
   const nextOf = (playback: Playback, entry = playback.session.upNext) => {
@@ -4944,7 +4938,7 @@ export async function createHub(options: HubOptions) {
         signal,
         playback.joining
           ? playback.joining.deviceId === hostId()
-          : playback.outputs.some((output) => output.deviceId === hostId())
+          : playback.outputs.some((one) => one.deviceId === hostId())
       );
       playback.hostMpv ??= new Set();
       for (const id of playback.hostMpv)
@@ -5346,7 +5340,7 @@ export async function createHub(options: HubOptions) {
         const raised = soundRaised(common.systemAudio, value),
           playback = servedBy(hostId());
         common.systemAudio = value;
-        for (const playback of all()) playback.session.updateSystemAudio(value);
+        for (const each of all()) each.session.updateSystemAudio(value);
         invalidate("sound");
         if (
           raised &&
@@ -5436,9 +5430,10 @@ export async function createHub(options: HubOptions) {
 
   const playbackActor = (
     deviceId: string | null,
-    named?: string | null
+    tabName?: string | null
   ): PlaybackActor | undefined => {
-    const tab = named && /^[\w-]{1,64}$/.test(named) ? { tab: named } : {};
+    const tab =
+      tabName && /^[\w-]{1,64}$/.test(tabName) ? { tab: tabName } : {};
     if (deviceId === null)
       return {
         deviceId: store.hostDevice()?.id ?? "host",
@@ -5566,12 +5561,12 @@ export async function createHub(options: HubOptions) {
     }
     return (async () => {
       if (!authorized()) return;
-      let pending = prepare();
-      if (pending instanceof Promise && playedBy && playOn.has(playedBy)) {
-        pending = await pending;
+      let coming = prepare();
+      if (coming instanceof Promise && playedBy && playOn.has(playedBy)) {
+        coming = await coming;
         if (!authorized()) return;
       }
-      if (pending instanceof Promise) pending.catch(() => {});
+      if (coming instanceof Promise) coming.catch(() => {});
       const shown =
           action.type === "enqueueProvider" ? action.playbackId : undefined,
         playback = shown
@@ -5589,7 +5584,7 @@ export async function createHub(options: HubOptions) {
         actor
       );
       const intent = action.playNow ? session.reservePlay() : undefined;
-      const prepared = pending instanceof Promise ? await pending : pending;
+      const prepared = coming instanceof Promise ? await coming : coming;
       if (!prepared || !authorized()) return;
       for (const entry of "entry" in prepared
         ? [prepared.entry]
@@ -5670,13 +5665,13 @@ export async function createHub(options: HubOptions) {
               ? resolution.media
               : undefined;
           void (async () => {
-            const metadata = await resolving?.then(
+            const details = await resolving?.then(
               (media) => media.metadata,
               () => undefined
             );
             controller.signal.throwIfAborted();
             return (
-              metadata ??
+              details ??
               inspectWebMedia(
                 inspectUrl,
                 controller.signal,
@@ -5684,13 +5679,13 @@ export async function createHub(options: HubOptions) {
               )
             );
           })()
-            .then((metadata) => {
+            .then((details) => {
               if (!closed && !controller.signal.aborted) {
                 authorize();
                 holding(entry.id)?.session.enrichEntry(
                   entry.id,
                   entry.source,
-                  metadata
+                  details
                 );
               }
             })
@@ -5796,8 +5791,8 @@ export async function createHub(options: HubOptions) {
           },
           403
         );
-      const respond: Respond = (body, status = 200) =>
-        cors(request, json(body, status));
+      const respond: Respond = (body, code = 200) =>
+        cors(request, json(body, code));
       if (!store.remoteControlEnabled())
         return respond({ error: REMOTES_OFF(store.installationName()) }, 503);
       if (
@@ -6052,8 +6047,11 @@ export async function createHub(options: HubOptions) {
           const enabled = await settingField(request, "enabled");
           if (typeof enabled !== "boolean")
             throw new ControllerError("Choose whether to receive AirPlay.");
-          const { status, error } = airplay.state();
-          if (enabled && (status === "unsupported" || status === "unavailable"))
+          const { status: airplayStatus, error } = airplay.state();
+          if (
+            enabled &&
+            (airplayStatus === "unsupported" || airplayStatus === "unavailable")
+          )
             throw new ControllerError(error!, 409);
           stillAdministrator();
           store.saveAirPlayEnabled(enabled);
@@ -6204,8 +6202,8 @@ export async function createHub(options: HubOptions) {
               false,
               new Promise<void>((resolve) => afterResponse(request, resolve))
             )
-            .catch((error: unknown) =>
-              console.error("Couch: couldn't stop the LAN listener.", error)
+            .catch((reason: unknown) =>
+              console.error("Couch: couldn't stop the LAN listener.", reason)
             );
         if (!enabled) {
           for (const device of store.devices())
@@ -6579,8 +6577,8 @@ export async function createHub(options: HubOptions) {
           if (url.pathname === "/api/artwork")
             return cors(
               request,
-              await artworkResponse(request, authorize, (saved) =>
-                currentPicture(saved, healStreamingCommunity)
+              await artworkResponse(request, authorize, (address) =>
+                currentPicture(address, healStreamingCommunity)
               )
             );
           if (url.pathname === "/api/subtitles")
@@ -6727,12 +6725,12 @@ export async function createHub(options: HubOptions) {
             : !!playback?.outputs.some((output) => {
                 if (output.deviceId !== principal) return false;
                 const picture = output.picture && !!source?.video,
-                  sound = output.sound && !!source?.audio;
+                  hasSound = output.sound && !!source?.audio;
                 return playback.synced
                   ? picture && rendition === "video"
                   : live.relayed(sourceId, principal) &&
-                      (picture || sound) &&
-                      rendition === liveRendition(picture, sound);
+                      (picture || hasSound) &&
+                      rendition === liveRendition(picture, hasSound);
               });
         if (
           extra.length ||
@@ -7035,15 +7033,15 @@ export async function createHub(options: HubOptions) {
             playback.heard?.status === "error" &&
             player.playbackId === playback.heard.playbackId &&
             player.error === playback.heard.error?.slice(0, 300);
-          const failure =
+          const problem =
             player.status === "error"
               ? `${player.playbackId} ${player.error}`
               : "";
           if (
             playback &&
-            failure &&
+            problem &&
             !echoed &&
-            !failures.get(socket)?.has(failure)
+            !failures.get(socket)?.has(problem)
           ) {
             logPlaybackError(
               playback.id,
@@ -7052,7 +7050,7 @@ export async function createHub(options: HubOptions) {
               `${player.error ?? ""}${refused ? ` HTTP ${refused}` : ""}`
             );
             if (!failures.has(socket)) failures.set(socket, new Set());
-            failures.get(socket)!.add(failure);
+            failures.get(socket)!.add(problem);
           }
           const screen = playback?.screens.get(socket);
           if (screen?.playbackId === player.playbackId) {
@@ -7182,9 +7180,9 @@ export async function createHub(options: HubOptions) {
           );
           if (releasing) {
             if (socket.data.speedHold?.playbackId === action.playbackId) {
-              const { release } = socket.data.speedHold;
+              const { release: letGo } = socket.data.speedHold;
               delete socket.data.speedHold;
-              release();
+              letGo();
             }
           } else if (enqueued) {
             await enqueued;
@@ -7278,17 +7276,16 @@ export async function createHub(options: HubOptions) {
             if (!source) throw new Error("That isn't shared anymore.");
             const playNow = action.playNow !== false;
             const target = action.deviceId ?? playsOn(deviceId).deviceId,
-              allowed = outputFor(target, deviceId),
+              mayPlay = outputFor(target, deviceId),
               output = {
-                ...allowed,
-                picture: action.picture ?? allowed.picture,
-                sound: action.sound ?? allowed.sound,
+                ...mayPlay,
+                picture: action.picture ?? mayPlay.picture,
+                sound: action.sound ?? mayPlay.sound,
               };
             const publisher = heldOutOf(source);
-            const usable = (output: Output) =>
-              output.deviceId !== publisher &&
-              ((output.picture && source.video) ||
-                (output.sound && source.audio));
+            const usable = (one: Output) =>
+              one.deviceId !== publisher &&
+              ((one.picture && source.video) || (one.sound && source.audio));
             const sharedBy = all().filter(
               (item) =>
                 sourceOf(item) === source.id &&
@@ -7298,15 +7295,14 @@ export async function createHub(options: HubOptions) {
               waiting = sharedBy.findLast((item) => !item.outputs.length);
             const viewable =
               playNow && target === publisher && receiving.length === 1
-                ? receiving[0]!.outputs.find((output) =>
-                    shares(output.deviceId, deviceId)
+                ? receiving[0]!.outputs.find((one) =>
+                    shares(one.deviceId, deviceId)
                   )
                 : undefined;
             const there = playNow
               ? receiving.find((item) =>
                   mixOf(item).some(
-                    (output) =>
-                      output.deviceId === (viewable?.deviceId ?? target)
+                    (one) => one.deviceId === (viewable?.deviceId ?? target)
                   )
                 )
               : undefined;
@@ -7328,7 +7324,7 @@ export async function createHub(options: HubOptions) {
                 409
               );
             let fresh = false,
-              continuing = false;
+              resumes = false;
             if (there) playback = there;
             else if (joining[0]) {
               playback = joining[0];
@@ -7339,7 +7335,7 @@ export async function createHub(options: HubOptions) {
                 );
               if (source.intent !== "live" && !controls(playback, deviceId))
                 throw new ControllerError(
-                  `${liveTitle(source)} is private on ${playback.outputs.map((output) => nameOf(output.deviceId)).join(", ")}. ${nameOf(target)} can join once others may play there.`,
+                  `${liveTitle(source)} is private on ${playback.outputs.map((one) => nameOf(one.deviceId)).join(", ")}. ${nameOf(target)} can join once others may play there.`,
                   403
                 );
               await setOutput(
@@ -7364,24 +7360,22 @@ export async function createHub(options: HubOptions) {
               const mix = memberOf(target),
                 outputs = (
                   action.deviceId ? [output] : mix ? mixOf(mix) : [output]
-                ).filter((output) => output.deviceId !== publisher);
+                ).filter((one) => one.deviceId !== publisher);
               if (outputs.length && !outputs.some(usable))
                 throw new Error(
                   `${nameOf(target)} doesn't let others play this there.`
                 );
               if (
                 outputs.length &&
-                !outputs.some(
-                  (output) => usable(output) && newest(output.deviceId)
-                )
+                !outputs.some((one) => usable(one) && newest(one.deviceId))
               )
                 throw new Error(`${nameOf(target)} is offline.`);
-              continuing =
+              resumes =
                 !!action.deviceId &&
                 source.intent === "live" &&
                 !!mix &&
                 intentOf(mix) === "live";
-              playback = continuing
+              playback = resumes
                 ? createPlayback()
                 : own(
                     playingOn(
@@ -7390,7 +7384,7 @@ export async function createHub(options: HubOptions) {
                     ),
                     source
                   );
-              if (continuing) playback.createdFor = playedBy;
+              if (resumes) playback.createdFor = playedBy;
             } else {
               fresh = true;
               playback = mediaPlayback(playedBy, false);
@@ -7415,11 +7409,11 @@ export async function createHub(options: HubOptions) {
               const entering = playback;
               if (playNow)
                 entering.entered = () => {
-                  if (continuing) entering.state = entering.session.state;
+                  if (resumes) entering.state = entering.session.state;
                   if (action.deviceId) assign(entering, [output], source);
                   else transition(entering, source);
                   select(entering);
-                  if (continuing) reconcile(entering);
+                  if (resumes) reconcile(entering);
                 };
               try {
                 await entering.session.command(
@@ -7665,13 +7659,13 @@ export async function createHub(options: HubOptions) {
               throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
             if (action.type === "solo") {
               requireControl(action.deviceId, deviceId);
-              const allowed = outputFor(action.deviceId, deviceId);
+              const mayPlay = outputFor(action.deviceId, deviceId);
               const output = {
-                ...allowed,
+                ...mayPlay,
                 picture:
-                  allowed.picture &&
+                  mayPlay.picture &&
                   (!target.outputs.length ||
-                    target.outputs.some((output) => output.picture)),
+                    target.outputs.some((one) => one.picture)),
               };
               if (!output.picture && !output.sound)
                 throw new ControllerError(
@@ -8071,10 +8065,10 @@ export async function createHub(options: HubOptions) {
     ]),
   ];
   const retainedOrigins = new Set<string>();
-  const withHttp = (urls: string[]) =>
+  const withHttp = (origins: string[]) =>
     allowLanHttp
-      ? [...urls, ...urls.map((url) => httpOrigin(url, port))]
-      : urls;
+      ? [...origins, ...origins.map((url) => httpOrigin(url, port))]
+      : origins;
 
   let lanUrls: string[] = [];
   const publishLanUrls = (next = lanUrls) => {

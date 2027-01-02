@@ -171,13 +171,13 @@ server.on("upgrade", (req, socket, head) => {
         ws,
         (packet) =>
           uploads.get(sourceId) === ws && engine.writeSource(sourceId, packet),
-        (error) => {
+        (reason) => {
           if (
             uploads.get(sourceId) === ws &&
             epoch === registrations.get(sourceId) &&
             registrations.has(sourceId)
           )
-            engine.failSource(sourceId, error);
+            engine.failSource(sourceId, reason);
         }
       );
       return;

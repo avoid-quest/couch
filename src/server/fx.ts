@@ -81,7 +81,7 @@ const refresh = (saved: unknown) => {
   if (!Predicate.isObject(named)) return undefined;
   const offered = FX_EFFECTS.find(({ type }) => type === named.type);
   if (!offered) return undefined;
-  const { id, enabled } = named;
+  const { id: effectId, enabled } = named;
   const parameters = [...offered.parameters, ...WRAPPER_PARAMETERS].map(
     (parameter): [string, unknown] => {
       const value = named[parameter.key];
@@ -91,7 +91,12 @@ const refresh = (saved: unknown) => {
       ];
     }
   );
-  return { ...Object.fromEntries(parameters), id, enabled, type: offered.type };
+  return {
+    ...Object.fromEntries(parameters),
+    id: effectId,
+    enabled,
+    type: offered.type,
+  };
 };
 
 export const readFxSettings = (saved: unknown) =>

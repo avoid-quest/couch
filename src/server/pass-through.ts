@@ -397,12 +397,12 @@ export function createPassThrough(
     return url;
   };
   const forget = () => {
-    for (const [key, read] of reads)
+    for (const [readKey, read] of reads)
       if (
         (!current(read.playbackId) && Date.now() - read.at > 60_000) ||
         Date.now() - read.at > read.maxAge + 60_000
       )
-        reads.delete(key);
+        reads.delete(readKey);
     for (const playbackId of renewed.keys())
       if (!current(playbackId)) renewed.delete(playbackId);
   };
@@ -413,8 +413,8 @@ export function createPassThrough(
     headers: Record<string, string>,
     expiring?: () => void
   ) => {
-    const key = `${playbackId}\n${url}`;
-    const saved = reads.get(key);
+    const readKey = `${playbackId}\n${url}`;
+    const saved = reads.get(readKey);
     if (saved && Date.now() - saved.at < saved.maxAge) return saved.answer;
     forget();
     const late = new AbortController();
@@ -464,14 +464,14 @@ export function createPassThrough(
         return { ...answer, text };
       })().finally(() => clearTimeout(deadline)),
     };
-    reads.set(key, read);
+    reads.set(readKey, read);
     read.answer.then(
       (answer) => {
         read.at = Date.now();
         read.maxAge = answer.text === undefined ? 0 : playlistAge(answer.text);
       },
       () => {
-        if (reads.get(key) === read) reads.delete(key);
+        if (reads.get(readKey) === read) reads.delete(readKey);
       }
     );
     return read.answer;
@@ -498,12 +498,12 @@ export function createPassThrough(
       const cached = [...reads].filter(
         ([, read]) => read.playbackId === relay.playbackId
       );
-      for (const [key] of cached) reads.delete(key);
+      for (const [readKey] of cached) reads.delete(readKey);
       const old = new Map<string, Awaited<Read["answer"]> & { text: string }>();
-      for (const [key, read] of cached) {
+      for (const [readKey, read] of cached) {
         const answer = await read.answer.catch(() => undefined);
         if (answer?.text !== undefined)
-          old.set(key.slice(relay.playbackId.length + 1), {
+          old.set(readKey.slice(relay.playbackId.length + 1), {
             ...answer,
             text: answer.text,
           });
@@ -562,11 +562,11 @@ export function createPassThrough(
               : await resourcesOf(next.text, next.url);
         const same = from.length === to.length;
         const list = lists.get(url) ?? { urls: from };
-        for (const [at, segment] of from.entries()) {
+        for (const [at, part] of from.entries()) {
           if (at % 250 === 0) await playlistTurn();
-          finished.add(segment);
+          finished.add(part);
           if (!same) continue;
-          places.set(hash("sha256", segment, "base64url"), { list, at });
+          places.set(hash("sha256", part, "base64url"), { list, at });
         }
         lists.delete(url);
         if (!same) continue;
@@ -617,13 +617,13 @@ export function createPassThrough(
   const playlistOf = async (relay: Relay, url: string) => {
     let address = url;
     const read = () => {
-      const current = (address = renewedAddress(relay.playbackId, url));
+      const latest = (address = renewedAddress(relay.playbackId, url));
       return shared(
         relay.playbackId,
-        current,
+        latest,
         relay.publicNetwork,
-        relayHeaders(relay, current),
-        () => void renew(relay, current)
+        relayHeaders(relay, latest),
+        () => void renew(relay, latest)
       );
     };
     let answer = await read();
@@ -635,8 +635,8 @@ export function createPassThrough(
     }
     if (refusal(answer.status) && (!relay.renewal || relay.renewal.spent)) {
       if (relay.renewal) relay.renewal.dead = true;
-      for (const [key, saved] of reads)
-        if (saved.playbackId === relay.playbackId) reads.delete(key);
+      for (const [readKey, saved] of reads)
+        if (saved.playbackId === relay.playbackId) reads.delete(readKey);
     }
     return answer;
   };
@@ -1036,15 +1036,15 @@ export function createPassThrough(
           return await playlistResponse(answer.text, answer.url);
         }
         const file = url === relay.source || url === relay.audioSource;
-        let address = url;
+        let upstreamUrl = url;
         const read = () => {
-          address = renewedAddress(playbackId, url);
-          const expiry = file ? linkExpiry(address) : undefined;
+          upstreamUrl = renewedAddress(playbackId, url);
+          const expiry = file ? linkExpiry(upstreamUrl) : undefined;
           if (expiry !== undefined && expiry - Date.now() < renewAhead)
-            void renew(relay, address);
-          return (relay.publicNetwork ? publicRequest : fetch)(address, {
+            void renew(relay, upstreamUrl);
+          return (relay.publicNetwork ? publicRequest : fetch)(upstreamUrl, {
             headers: {
-              ...relayHeaders(relay, address),
+              ...relayHeaders(relay, upstreamUrl),
               ...(range ? { range } : {}),
             },
             signal: request.signal,
@@ -1057,8 +1057,8 @@ export function createPassThrough(
         }
         if (
           refusal(upstream.status, !file) &&
-          (await renewedFor(relay, url, address, !file)) &&
-          (file || renewedAddress(playbackId, url) !== address)
+          (await renewedFor(relay, url, upstreamUrl, !file)) &&
+          (file || renewedAddress(playbackId, url) !== upstreamUrl)
         ) {
           await upstream.body?.cancel().catch(() => {});
           upstream = await read();

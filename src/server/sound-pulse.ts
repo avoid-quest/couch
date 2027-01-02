@@ -84,11 +84,11 @@ const querySound = (args: string[]): Promise<string> =>
         maxBuffer: 256 * 1024,
         killSignal: "SIGKILL",
       },
-      (error, stdout) => {
-        if (!error) return resolve(stdout.trim());
+      (failure, stdout) => {
+        if (!failure) return resolve(stdout.trim());
         reject(
           new SoundError(
-            error.code === "ENOENT"
+            failure.code === "ENOENT"
               ? "Linux sound controls need pactl. Install pulseaudio-utils, then try again."
               : "Couch couldn't reach the Linux audio session. Run pactl info as the user running Couch and check that PulseAudio or PipeWire with pipewire-pulse is running. ALSA alone is not enough for Couch's sound controls."
           )
@@ -144,14 +144,14 @@ function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
     )
       throw new Error("This computer's sound didn't answer. Try again.");
     const card =
-      cards.find((card) => card.index === sink.card) ??
-      cards.find((card) => card.name === sink.properties?.["device.name"]);
+      cards.find((one) => one.index === sink.card) ??
+      cards.find((one) => one.name === sink.properties?.["device.name"]);
     const availability = sink.ports?.find(
       (port) => port.name === sink.active_port
     )?.availability;
     const volumes = Object.values(sink.volume ?? {})
       .map((channel) => channel.value)
-      .filter((value) => Number.isFinite(value) && value >= 0);
+      .filter((level) => Number.isFinite(level) && level >= 0);
     return {
       ...bluetoothAddress(card),
       ...(card ? { card: card.name } : {}),

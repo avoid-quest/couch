@@ -6,7 +6,7 @@ import { SecureRandom } from "effect/crypto";
 import type { HeardIn, IdentifiedSong } from "../shared/identified-song";
 import type { PlaybackActor } from "../shared/protocol";
 import { ControllerError, json } from "./devices";
-import { useHelper } from "./helpers";
+import { takeHelper } from "./helpers";
 import { logFailure } from "./log";
 import { orAborted } from "./or-aborted";
 import { createPublicMediaProxy } from "./public-media-proxy";
@@ -32,7 +32,7 @@ const isOptional = (value: unknown, type: "string" | "number") =>
 type Sample = { pcm: Buffer; sampledAt: number };
 
 async function leased(
-  lease: ReturnType<typeof useHelper>,
+  lease: ReturnType<typeof takeHelper>,
   signal: AbortSignal
 ) {
   try {
@@ -133,9 +133,9 @@ export async function sampleSound(
   { source, audioStream = 0, position }: AudibleSource,
   signal: AbortSignal,
   {
-    helper = useHelper,
+    helper = takeHelper,
     proxy: createProxy = createPublicMediaProxy,
-  }: { helper?: typeof useHelper; proxy?: typeof createPublicMediaProxy } = {}
+  }: { helper?: typeof takeHelper; proxy?: typeof createPublicMediaProxy } = {}
 ): Promise<Sample> {
   signal.throwIfAborted();
   const executable = await leased(helper("ffmpeg"), signal);

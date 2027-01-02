@@ -13,7 +13,7 @@ import type { LiveSource } from "../shared/live-input";
 import type { PlayerState } from "../shared/protocol";
 import type { FromWorker, GroupCall, ToWorker } from "./audio-worker";
 import type { CaptureAudioPacket } from "./capture-audio";
-import { useHelper } from "./helpers";
+import { takeHelper } from "./helpers";
 import { loopbackPeer } from "./lan-listener";
 import { logCrash, logPlaybackError } from "./playback-log";
 import type { GroupCommand, Member } from "./scheduled-audio";
@@ -92,7 +92,7 @@ export function createSendspin(options: {
     failed: string | undefined;
   let closing: Promise<void> | undefined;
   const children = new Set<number>();
-  const helpers = new Map<number, ReturnType<typeof useHelper>>();
+  const helpers = new Map<number, ReturnType<typeof takeHelper>>();
   const releases = new Set<Promise<void>>();
   const releaseHelper = (id: number) => {
     const helper = helpers.get(id);
@@ -157,12 +157,12 @@ export function createSendspin(options: {
         if (children.size) throw new Error("An audio encoder did not stop.");
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise((done) => setTimeout(done, 10));
     }
   };
   let readyResolve: (port: number) => void, readyReject: (error: Error) => void;
-  const ready = new Promise<number>((resolve, reject) => {
-    readyResolve = resolve;
+  const ready = new Promise<number>((done, reject) => {
+    readyResolve = done;
     readyReject = reject;
   });
   void ready.catch(() => {});
@@ -195,14 +195,14 @@ export function createSendspin(options: {
     options.changed();
   };
   worker.on("error", fail);
-  const retired = new Promise<void>((resolve) =>
+  const retired = new Promise<void>((done) =>
     worker.once("exit", (code) => {
       if (!closed) {
         fail(new Error(`The audio worker stopped (${code}).`));
         void retireChildren().catch(() => {});
       }
       for (const id of helpers.keys()) releaseHelper(id);
-      resolve();
+      done();
     })
   );
   worker.on("message", async (message: FromWorker) => {
@@ -236,7 +236,7 @@ export function createSendspin(options: {
                   ? { path: selected, release() {} }
                   : selected
               )
-          : useHelper("ffmpeg");
+          : takeHelper("ffmpeg");
         helpers.set(message.id, helper);
         const { path } = await helper;
         if (closed || failed) releaseHelper(message.id);
@@ -639,9 +639,9 @@ export function createSendspin(options: {
           await retireChildren();
           await Promise.race([
             Promise.all(releases),
-            new Promise<void>((resolve) => {
+            new Promise<void>((done) => {
               releaseTimeout = setTimeout(
-                resolve,
+                done,
                 Math.max(0, deadline - Date.now())
               );
             }),

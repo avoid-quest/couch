@@ -129,7 +129,7 @@ export function createSound(options: Options) {
               "Something is playing. Stop it, then test the sound.",
               409
             );
-          const sink = inventory.outputs.find((sink) => sink.id === output);
+          const sink = inventory.outputs.find((one) => one.id === output);
           if (!sink || sink.availability === "unavailable")
             throw new ControllerError(
               "Those speakers are gone. Choose others.",

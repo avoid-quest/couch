@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { WebSocket, type RawData } from "ws";
 
-import { useHelper } from "./helpers";
+import { takeHelper } from "./helpers";
 
 export type LiveRendition = "av" | "audio" | "video";
 type Stream = {
@@ -94,7 +94,7 @@ export function createLiveStreams(options: {
         stream.directory = await mkdtemp(join(tmpdir(), "couch-live-stream-"));
         const ffmpeg = options.ffmpeg
           ? { path: await options.ffmpeg(), release() {} }
-          : await useHelper("ffmpeg");
+          : await takeHelper("ffmpeg");
         stream.release = ffmpeg.release;
         if (stream.ended) throw new Error("This isn't shared anymore.");
         const renditions: LiveRendition[] = source.video

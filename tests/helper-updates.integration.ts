@@ -22,7 +22,7 @@ import {
   checkHelper,
   helper,
   startHelpers,
-  useHelper,
+  takeHelper,
   type Helper,
 } from "../src/server/helpers";
 import { present, statusOf } from "./values.fixture";
@@ -189,7 +189,7 @@ void test(
       [],
       "startup and daily selection only check compatibility"
     );
-    const using = await useHelper("ffmpeg");
+    const using = await takeHelper("ffmpeg");
     t.after(() => using.release());
     const items = await f.check();
     assert.deepEqual(
