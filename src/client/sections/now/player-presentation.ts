@@ -12,8 +12,14 @@ import type {
 } from "../../../shared/protocol";
 import { isRadio } from "../../../shared/radio";
 
+export const isEndless = (entry: QueueEntry | null | undefined) =>
+  !!entry?.endless || isRadio(entry);
+
 export const hasPicture = (tracks: MediaTrack[] | undefined) =>
   !!tracks?.some((track) => track.kind === "video" && track.selected);
+
+export const hasSubtitles = (tracks: MediaTrack[] | undefined) =>
+  !!tracks?.some((track) => track.kind === "subtitle");
 
 export function isAudioOnly(
   playback: PlaybackSummary | undefined,

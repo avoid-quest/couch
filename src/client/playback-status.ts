@@ -4,6 +4,7 @@ import { deviceName } from "./copy";
 import { deviceId } from "./session/device-id";
 import type { ClientSessionState } from "./session/session";
 
+// oxlint-disable-next-line complexity -- A plain list: each thing that the player can be, and what Couch says then.
 export function playbackStatus(
   state: ClientSessionState | null | undefined,
   connected: boolean,

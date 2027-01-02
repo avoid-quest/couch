@@ -18,87 +18,98 @@ import { linkTarget } from "../../../shared/providers";
 import { radioShowNames } from "../../../shared/radio";
 import { usePlaying } from "./usePlaying";
 
-export function usePlayerCopy() {
-  const {
-    credentials,
-    connected,
-    current,
-    show,
-    title,
-    episode,
-    station,
-    radio,
-    artworkStage,
-  } = usePlaying();
-  const radioGuides = useQuery({
+type Playing = ReturnType<typeof usePlaying>;
+
+function useStation({ credentials, connected, current, radio }: Playing) {
+  const isReading = connected && radio;
+  const own = current?.source.startsWith("radio:")
+    ? current.source.slice(6)
+    : undefined;
+  const guides = useQuery({
     ...radioProgrammesQuery(credentials),
-    enabled: connected && radio,
+    enabled: isReading,
     refetchInterval: 60_000,
   });
-  const radioFavorites = useQuery({
+  const favorites = useQuery({
     ...radioFavoritesListQuery(credentials),
-    enabled: connected && radio && !current?.source.startsWith("radio:"),
+    enabled: isReading && own === undefined,
   });
-  const stationId = current?.source.startsWith("radio:")
-    ? current.source.slice(6)
-    : (radioFavorites.data?.favorites.find(
-        (favorite) => favorite.url === current?.source
-      )?.id ?? "");
-  const stationDetails = useQuery({
-    ...radioStationQuery(credentials, stationId),
-    enabled: connected && !!stationId,
+  const saved = favorites.data?.favorites.find(
+    (favorite) => favorite.url === current?.source
+  );
+  const id = own ?? saved?.id ?? "";
+  const details = useQuery({
+    ...radioStationQuery(credentials, id),
+    enabled: connected && !!id,
   });
-  const detailHref =
-    current && !current.liveSourceId ? queueItemLocation(current) : undefined;
-  const source = current ? sourceLabel(current.source) : "";
-  const stationTags = radio ? (stationDetails.data?.tags ?? []) : [];
-  const showNames = radioShowNames(show);
-  const byline = !current
-    ? ""
-    : show
-      ? showNames.length > 0 && <SearchNames names={showNames} />
-      : stationTags.length
-        ? stationTags.join(", ")
-        : current.subtitle && !mediaSubtitle(current)
-          ? ""
-          : metaLine(current.subtitle) || (radio ? "Radio" : source);
-  const page =
-    collectionLinks(current?.collection)[0] ??
-    (linkTarget(current?.creator?.url ?? "") ? current?.creator : undefined);
-  const context = current && (
+  const info = radio ? details.data : undefined;
+  return {
+    info,
+    tags: info?.tags ?? [],
+    guide: id ? guides.data?.[id] : undefined,
+  };
+}
+
+function bylineOf({ current, show, radio }: Playing, tags: string[]) {
+  if (!current) return "";
+  if (show) {
+    const names = radioShowNames(show);
+    return names.length > 0 && <SearchNames names={names} />;
+  }
+  if (tags.length) return tags.join(", ");
+  if (current.subtitle && !mediaSubtitle(current)) return "";
+  const source = radio ? "Radio" : sourceLabel(current.source);
+  return metaLine(current.subtitle) || source;
+}
+
+function Context({
+  playing: { current, show, radio, episode, artworkStage, station },
+}: {
+  playing: Playing;
+}) {
+  const plain = "text-muted-foreground text-base";
+  return (
     <span className="flex min-w-0 items-center gap-1">
-      {show && !radio && (
-        <span className="text-muted-foreground text-base">{current.title}</span>
-      )}
+      {show && !radio && <span className={plain}>{current?.title}</span>}
       {episode ? (
-        <span className="text-muted-foreground text-base">{episode}</span>
+        <span className={plain}>{episode}</span>
       ) : (
         <MediaContext
-          creator={current.creator}
-          collection={artworkStage ? current.collection : undefined}
+          creator={current?.creator}
+          collection={artworkStage ? current?.collection : undefined}
           radio={station}
         />
       )}
     </span>
   );
+}
+
+export function usePlayerCopy() {
+  const playing = usePlaying();
+  const { current, show, title } = playing;
+  const { info, tags, guide } = useStation(playing);
   const archive = useShowArchive(show);
+  const detailHref =
+    current && !current.liveSourceId ? queueItemLocation(current) : undefined;
   const titleHref = archive?.href ?? detailHref;
-  const linkedTitle = titleHref ? (
-    <ContentLink href={titleHref} className="no-underline hover:underline">
-      {title}
-    </ContentLink>
-  ) : (
-    title
-  );
+  const creator = current?.creator;
   return {
     archive,
     detailHref,
-    page,
-    stationInfo: radio ? stationDetails.data : undefined,
-    byline,
-    context,
-    linkedTitle,
-    stationTags,
-    guide: stationId ? radioGuides.data?.[stationId] : undefined,
+    page:
+      collectionLinks(current?.collection)[0] ??
+      (linkTarget(creator?.url ?? "") ? creator : undefined),
+    stationInfo: info,
+    byline: bylineOf(playing, tags),
+    context: current && <Context playing={playing} />,
+    linkedTitle: titleHref ? (
+      <ContentLink href={titleHref} className="no-underline hover:underline">
+        {title}
+      </ContentLink>
+    ) : (
+      title
+    ),
+    stationTags: tags,
+    guide,
   };
 }

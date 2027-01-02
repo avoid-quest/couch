@@ -3,6 +3,7 @@ import { Predicate } from "effect";
 import { useContext, useLayoutEffect, type ReactNode } from "react";
 
 import { useOnce } from "@/once";
+import { isEndless } from "@/sections/now/player-presentation";
 import { localMedia, useBufferedEnd } from "@/session/buffered";
 import {
   CouchMedia,
@@ -19,9 +20,9 @@ import type { ClientSessionState } from "@/session/session";
 
 import { playbackSpeeds } from "../../shared/playback-default";
 import type { Action } from "../../shared/protocol";
-import { isRadio } from "../../shared/radio";
 import { muted, stalls } from "./PlaybackTransport";
 
+// oxlint-disable-next-line complexity -- A plain list: each line is one thing that Video.js asks of a player.
 function couchMediaSource(
   state: ClientSessionState | null,
   clock: PlaybackClock,
@@ -52,7 +53,7 @@ function couchMediaSource(
     clock,
     length: current?.duration ?? null,
     seekable: !!player?.seekable && playbackControls(state).seek,
-    endless: !!current?.endless || isRadio(current),
+    endless: isEndless(current),
     speed: player?.speed || 1,
     volume: player?.volume ?? 0,
     muted: muted(state),

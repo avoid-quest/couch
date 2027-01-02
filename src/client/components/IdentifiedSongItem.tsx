@@ -9,22 +9,17 @@ import { formatClock, formatDay, isToday, language } from "@/time-format";
 import type { IdentifiedSong } from "../../shared/identified-song";
 import { MediaArtwork } from "./MediaArtwork";
 
-export function IdentifiedSongItem({
-  entry,
-  history = false,
-  onPlayFrom,
-  onDismiss,
+function Song({
+  entry: { track, heardIn, sampledAt, requestedBy },
+  history,
 }: {
   entry: IdentifiedSong;
-  history?: boolean;
-  onPlayFrom?: (position: number) => void;
-  onDismiss?: () => void;
+  history: boolean;
 }) {
-  const { track, heardIn } = entry;
-  const time = new Date(entry.sampledAt);
   const title = track?.title ?? "No song identified";
-  const query = [track?.artist, track?.title].filter(Boolean).join(" ");
-  const content = (
+  const time = new Date(sampledAt);
+  const day = isToday(sampledAt) ? "" : `on ${formatDay(sampledAt)} `;
+  return (
     <>
       <MediaArtwork
         thumbnail={track?.artworkUrl}
@@ -51,8 +46,7 @@ export function IdentifiedSongItem({
           </span>
         )}
         <span className="text-meta text-muted-foreground">
-          {!history &&
-            `Identified ${isToday(entry.sampledAt) ? "" : `on ${formatDay(entry.sampledAt)} `}at `}
+          {!history && `Identified ${day}at `}
           <time dateTime={time.toISOString()}>
             {history
               ? time.toLocaleString(language, {
@@ -64,12 +58,27 @@ export function IdentifiedSongItem({
         </span>
         {history && (
           <span className="text-meta text-muted-foreground">
-            Requested by {entry.requestedBy.name}
+            Requested by {requestedBy.name}
           </span>
         )}
       </span>
     </>
   );
+}
+
+export function IdentifiedSongItem({
+  entry,
+  history = false,
+  onPlayFrom,
+  onDismiss,
+}: {
+  entry: IdentifiedSong;
+  history?: boolean;
+  onPlayFrom?: (position: number) => void;
+  onDismiss?: () => void;
+}) {
+  const { track, heardIn } = entry;
+  const query = [track?.artist, track?.title].filter(Boolean).join(" ");
   const { position } = heardIn;
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -85,7 +94,7 @@ export function IdentifiedSongItem({
           ) : undefined
         }
       >
-        {content}
+        <Song entry={entry} history={history} />
       </Item>
       {onPlayFrom && position !== undefined && (
         <Button
