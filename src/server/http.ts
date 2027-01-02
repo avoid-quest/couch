@@ -212,6 +212,7 @@ export async function serve<T>({
   const server = !secure
     ? plain
     : createNetServer({ noDelay: true }, (socket) => {
+        socket.on("error", constVoid);
         socket.setTimeout(10_000, () => socket.destroy());
         socket.once("readable", function first() {
           const byte: unknown = socket.read(1);

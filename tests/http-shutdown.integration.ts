@@ -5,6 +5,7 @@ import { connect, type Socket } from "node:net";
 import { tmpdir, networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { connect as connectTLS, TLSSocket } from "node:tls";
 
 import WebSocket from "ws";
@@ -379,3 +380,20 @@ void test(
     assert.equal(calls, 0);
   }
 );
+
+for (const mode of modes)
+  void test(`${mode} goes on when a connection is reset, before its first byte or after it`, async (t) => {
+    const { listener, client } = await fixture(t, mode);
+    for (const sent of ["", "G", "\u0016"]) {
+      const gone = await client(false);
+      if (sent) gone.write(sent);
+      await sleep(20);
+      gone.resetAndDestroy();
+    }
+    await sleep(50);
+    const socket = await client();
+    const answer = dataUntil(socket, (text) => text.includes("ok"));
+    request(socket);
+    assert.match(await answer, /200 OK/u);
+    await stopped(listener, socket);
+  });
