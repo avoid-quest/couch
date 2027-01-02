@@ -355,7 +355,6 @@
     "src/client/sections/settings/SettingsLayout.tsx",
     "src/client/sections/settings/SettingsNav.tsx",
     "src/client/sections/settings/SettingsSources.tsx",
-    "src/client/sections/settings/couch/DevicesSettings.tsx",
     "src/client/sections/shell/HeaderSearch.tsx",
     "src/client/sections/shell/KeyboardShortcutsDialog.tsx",
     "src/client/sections/shell/NoticeLine.tsx",
