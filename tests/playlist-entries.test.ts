@@ -3,10 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  capturePlaylistEntries,
-  createPlaylists,
-} from "../src/server/playlists";
+import { capturePlaylistEntries } from "../src/server/playlist-entries";
+import { createPlaylists } from "../src/server/playlists";
 import { openDatabase } from "../src/server/sqlite";
 import type { SavedPlaylist } from "../src/shared/playlists";
 import { present, statusOf, bodyOf } from "./values.fixture";

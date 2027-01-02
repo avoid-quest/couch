@@ -6,8 +6,8 @@ import type { ForLaterReference } from "../shared/for-later";
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { maxCollectionIndex } from "../shared/providers";
 import { ControllerError, settingField } from "./devices";
-import { PLAY_CANCELED } from "./messages";
-import { capturePlaylistEntry } from "./playlists";
+import { PLAY_CANCELED, wrongMethod } from "./messages";
+import { capturePlaylistEntry } from "./playlist-entries";
 import { playbackMediaId } from "./progress";
 import { takeRows, type Take } from "./saved";
 import { openSaved, placesIn, topPlace } from "./saved-order";
@@ -168,6 +168,100 @@ export function createForLater({
       id: SecureRandom.uuidV4Unsafe(),
     });
   };
+  const list = () =>
+    db
+      .query<Row & { watched: number | null }, []>(
+        "SELECT id, entry, watched FROM for_later ORDER BY position, id"
+      )
+      .all()
+      .flatMap(({ entry, watched }) => {
+        const saved = savedEntry(entry);
+        return saved
+          ? [
+              {
+                ...publicItem(saved),
+                ...(watched ? { watched: true } : {}),
+              },
+            ]
+          : [];
+      });
+
+  async function save(request: Request, authorize: () => void) {
+    const reference = await settingField(request, "reference");
+    authorize();
+    const entry = await askedEntry(reference);
+    authorize();
+    const mediaId = playbackMediaId(entry);
+    const result = db.transaction(() => {
+      const existing = db
+        .query<Row, [string]>(
+          "SELECT id, entry FROM for_later WHERE source = ?"
+        )
+        .get(entry.source);
+      if (existing)
+        return {
+          item: publicItem(savedEntry(existing.entry) ?? entry),
+          changed: false,
+        };
+      if (
+        db
+          .query<{ count: number }, []>(
+            "SELECT COUNT(*) AS count FROM for_later"
+          )
+          .one().count >= 500
+      )
+        throw new ControllerError(
+          "Saved is full (500). Remove something first."
+        );
+      db.query(
+        "INSERT INTO for_later (id, source, entry, savedAt, position, watched) VALUES (?, ?, ?, ?, ?, ?)"
+      ).run(
+        entry.id,
+        entry.source,
+        JSON.stringify(entry),
+        Date.now(),
+        topPlace(db),
+        mediaId && isLiked(mediaId) ? null : 0
+      );
+      return { item: publicItem(entry), changed: true };
+    })();
+    if (result.changed) onChange();
+    return Response.json(
+      { item: result.item, isNew: result.changed },
+      { status: result.changed ? 201 : 200 }
+    );
+  }
+
+  async function play(
+    request: Request,
+    id: string,
+    authorize: () => void,
+    playedBy?: PlaybackActor
+  ) {
+    const mode = await settingField(request, "mode");
+    authorize();
+    if (mode !== "play" && mode !== "append" && mode !== "next")
+      throw new ControllerError("Choose Play or Add to Up next.");
+    const entry = get(id);
+    await prepare(entry);
+    authorize();
+    get(id);
+    enqueue(
+      { ...entry, id: SecureRandom.uuidV4Unsafe() },
+      mode === "play" ? reservePlay(playedBy) : undefined,
+      authorize,
+      playedBy,
+      mode === "next" ? "next" : undefined
+    );
+    return Response.json({ ok: true });
+  }
+
+  function remove(id: string) {
+    const { changes } = db.query("DELETE FROM for_later WHERE id = ?").run(id);
+    if (changes) onChange();
+    return Response.json({ ok: true });
+  }
+
   return {
     take(asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "for_later", asked);
@@ -187,77 +281,18 @@ export function createForLater({
       playedBy?: PlaybackActor
     ): Promise<Response> {
       const path = new URL(request.url).pathname;
+      const { method } = request;
       try {
         authorize();
         if (path === "/api/for-later") {
-          if (request.method === "GET")
+          if (method === "GET")
             return Response.json({
-              items: db
-                .query<Row & { watched: number | null }, []>(
-                  "SELECT id, entry, watched FROM for_later ORDER BY position, id"
-                )
-                .all()
-                .flatMap(({ entry, watched }) => {
-                  const saved = savedEntry(entry);
-                  return saved
-                    ? [
-                        {
-                          ...publicItem(saved),
-                          ...(watched ? { watched: true } : {}),
-                        },
-                      ]
-                    : [];
-                }),
+              items: list(),
               places: placesIn(db, "later"),
             });
-          if (request.method !== "POST")
-            return new Response(null, {
-              status: 405,
-              headers: { Allow: "GET, POST" },
-            });
-          const reference = await settingField(request, "reference");
-          authorize();
-          const entry = await askedEntry(reference);
-          authorize();
-          const mediaId = playbackMediaId(entry);
-          const result = db.transaction(() => {
-            const existing = db
-              .query<Row, [string]>(
-                "SELECT id, entry FROM for_later WHERE source = ?"
-              )
-              .get(entry.source);
-            if (existing)
-              return {
-                item: publicItem(savedEntry(existing.entry) ?? entry),
-                changed: false,
-              };
-            if (
-              db
-                .query<{ count: number }, []>(
-                  "SELECT COUNT(*) AS count FROM for_later"
-                )
-                .one().count >= 500
-            )
-              throw new ControllerError(
-                "Saved is full (500). Remove something first."
-              );
-            db.query(
-              "INSERT INTO for_later (id, source, entry, savedAt, position, watched) VALUES (?, ?, ?, ?, ?, ?)"
-            ).run(
-              entry.id,
-              entry.source,
-              JSON.stringify(entry),
-              Date.now(),
-              topPlace(db),
-              mediaId && isLiked(mediaId) ? null : 0
-            );
-            return { item: publicItem(entry), changed: true };
-          })();
-          if (result.changed) onChange();
-          return Response.json(
-            { item: result.item, isNew: result.changed },
-            { status: result.changed ? 201 : 200 }
-          );
+          return method === "POST"
+            ? await save(request, authorize)
+            : wrongMethod("GET, POST");
         }
         const { id, load } =
           /^\/api\/for-later\/(?<id>[\w-]{1,80})(?:\/(?<load>load))?$/u.exec(
@@ -265,39 +300,11 @@ export function createForLater({
           )?.groups ?? {};
         if (!id)
           throw new ControllerError("For later endpoint not found.", 404);
-        if (load) {
-          if (request.method !== "POST")
-            return new Response(null, {
-              status: 405,
-              headers: { Allow: "POST" },
-            });
-          const mode = await settingField(request, "mode");
-          authorize();
-          if (mode !== "play" && mode !== "append" && mode !== "next")
-            throw new ControllerError("Choose Play or Add to Up next.");
-          const entry = get(id);
-          await prepare(entry);
-          authorize();
-          get(id);
-          enqueue(
-            { ...entry, id: SecureRandom.uuidV4Unsafe() },
-            mode === "play" ? reservePlay(playedBy) : undefined,
-            authorize,
-            playedBy,
-            mode === "next" ? "next" : undefined
-          );
-          return Response.json({ ok: true });
-        }
-        if (request.method !== "DELETE")
-          return new Response(null, {
-            status: 405,
-            headers: { Allow: "DELETE" },
-          });
-        const { changes } = db
-          .query("DELETE FROM for_later WHERE id = ?")
-          .run(id);
-        if (changes) onChange();
-        return Response.json({ ok: true });
+        if (load)
+          return method === "POST"
+            ? await play(request, id, authorize, playedBy)
+            : wrongMethod("POST");
+        return method === "DELETE" ? remove(id) : wrongMethod("DELETE");
       } catch (error) {
         if (error instanceof Error && error.message === PLAY_CANCELED)
           return Response.json({ error: error.message }, { status: 409 });
