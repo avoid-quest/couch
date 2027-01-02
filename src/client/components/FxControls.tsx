@@ -207,34 +207,32 @@ export function FxControls({
                       key={param.key}
                       className="grid w-18 justify-items-center gap-1"
                     >
-                      <div
-                        className={
-                          isBandOff(effect, param) ? "grid opacity-50" : "grid"
+                      <AudioKnob
+                        ariaLabel={`${name} ${param.name}`}
+                        title={param.description}
+                        min={param.min}
+                        max={param.max}
+                        step={param.step}
+                        mapping={
+                          param.mapping.floating() ? param.mapping : undefined
                         }
-                      >
-                        <AudioKnob
-                          ariaLabel={`${name} ${param.name}`}
-                          title={param.description}
-                          min={param.min}
-                          max={param.max}
-                          step={param.step}
-                          mapping={
-                            param.mapping.floating() ? param.mapping : undefined
-                          }
-                          bipolar={param.min < 0 && param.max > 0}
-                          defaultValue={param.rest}
-                          value={numberField(effect, param.key) ?? param.min}
-                          format={param.text}
-                          disabled={disabled || !effect.enabled}
-                          onChange={(knob) =>
-                            changeEffect(
-                              effect.id,
-                              (current) => turnKnob(current, param, knob),
-                              true
-                            )
-                          }
-                        />
-                      </div>
+                        className={
+                          // oxlint-disable-next-line shadcn/no-restyle -- A band that is off fades like a knob that is, and both together fade once.
+                          isBandOff(effect, param) ? "opacity-50" : undefined
+                        }
+                        bipolar={param.min < 0 && param.max > 0}
+                        defaultValue={param.rest}
+                        value={numberField(effect, param.key) ?? param.min}
+                        format={param.text}
+                        disabled={disabled || !effect.enabled}
+                        onChange={(knob) =>
+                          changeEffect(
+                            effect.id,
+                            (current) => turnKnob(current, param, knob),
+                            true
+                          )
+                        }
+                      />
                       <span className="text-muted-foreground text-center text-xs">
                         {param.name}
                       </span>
