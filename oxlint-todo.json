@@ -1,9 +1,7 @@
 {
   "complexity": [
-    "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/sendspin.ts",
     "src/server/session.ts"
   ],
   "eqeqeq": [
@@ -19,11 +17,7 @@
   ],
   "no-empty-function": [
     "src/server/hub.ts",
-    "src/server/live-relay.ts",
-    "src/server/live-stream.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/scheduled-capture.ts",
-    "src/server/sendspin.ts",
     "src/server/session.ts"
   ],
   "no-param-reassign": [
@@ -40,24 +34,15 @@
   "preserve-caught-error": [
     "src/server/session.ts"
   ],
-  "promise/avoid-new": [
-    "src/server/live-relay.ts",
-    "src/server/live-stream.ts",
-    "src/server/sendspin.ts"
-  ],
   "symbol-description": [
     "src/server/hub.ts"
   ],
   "typescript/consistent-type-assertions": [
-    "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/scheduled-capture.ts",
-    "src/server/sendspin.ts",
     "src/server/session.ts"
   ],
   "typescript/no-base-to-string": [
-    "src/server/audio-worker.ts",
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-deprecated": [
@@ -66,17 +51,9 @@
   "typescript/no-meaningless-void-operator": [
     "src/server/hub.ts"
   ],
-  "typescript/no-misused-promises": [
-    "src/server/audio-worker.ts"
-  ],
   "typescript/no-non-null-assertion": [
-    "src/server/audio-worker.ts",
     "src/server/hub.ts",
-    "src/server/live-relay.ts",
-    "src/server/live-stream.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/scheduled-capture.ts",
-    "src/server/sendspin.ts",
     "src/server/session.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
@@ -84,17 +61,13 @@
   ],
   "typescript/no-unsafe-argument": [
     "src/server/hub.ts",
-    "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-unsafe-assignment": [
-    "src/server/audio-worker.ts",
     "src/server/hub.ts",
-    "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-unsafe-member-access": [
-    "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts"
   ],
@@ -109,20 +82,9 @@
     "src/server/hub.ts"
   ],
   "unicorn/consistent-function-scoping": [
-    "src/server/audio-packets.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/scheduled-capture.ts",
     "src/server/session.ts"
-  ],
-  "unicorn/error-message": [
-    "src/server/live-relay.ts"
-  ],
-  "unicorn/no-array-for-each": [
-    "src/server/scheduled-capture.ts"
-  ],
-  "unicorn/no-array-reduce": [
-    "src/server/sendspin.ts"
   ],
   "unicorn/no-await-expression-member": [
     "src/server/hub.ts"

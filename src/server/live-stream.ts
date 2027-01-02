@@ -49,14 +49,14 @@ export function createLiveStreams(options: {
     stream.socket?.resume();
     stream.socket?.close(1000, "Input stopped");
     const cleanup = (async () => {
-      await stream.setup?.catch(() => {});
+      await stream.setup?.catch(() => undefined);
       await stream.exited;
       stream.release?.();
       if (stream.directory)
         await rm(stream.directory, { recursive: true, force: true });
     })();
     cleaning.add(cleanup);
-    void cleanup.finally(() => cleaning.delete(cleanup)).catch(() => {});
+    void cleanup.finally(() => cleaning.delete(cleanup)).catch(() => undefined);
   };
   const fail = (sourceId: string, stream: Stream, message: string) => {
     if (stream.ended) return;
@@ -88,12 +88,13 @@ export function createLiveStreams(options: {
         resolve: pending.resolve,
         reject: pending.reject,
       };
-      void stream.ready.catch(() => {});
+      void stream.ready.catch(() => undefined);
       streams.set(sourceId, stream);
       stream.setup = (async () => {
-        stream.directory = await mkdtemp(join(tmpdir(), "couch-live-stream-"));
+        const directory = await mkdtemp(join(tmpdir(), "couch-live-stream-"));
+        stream.directory = directory;
         const ffmpeg = options.ffmpeg
-          ? { path: await options.ffmpeg(), release() {} }
+          ? { path: await options.ffmpeg(), release: () => undefined }
           : await takeHelper("ffmpeg");
         stream.release = ffmpeg.release;
         if (stream.ended) throw new Error("This isn't shared anymore.");
@@ -101,9 +102,7 @@ export function createLiveStreams(options: {
           ? ["av", "audio", "video"]
           : ["av", "audio"];
         await Promise.all(
-          renditions.map((rendition) =>
-            mkdir(join(stream.directory!, rendition))
-          )
+          renditions.map((rendition) => mkdir(join(directory, rendition)))
         );
         if (stream.ended) throw new Error("This isn't shared anymore.");
         const offset = position();
@@ -177,11 +176,11 @@ export function createLiveStreams(options: {
             "tee",
             outputs,
           ],
-          { cwd: stream.directory, stdio: ["pipe", "pipe", "pipe"] }
+          { cwd: directory, stdio: ["pipe", "pipe", "pipe"] }
         ));
-        stream.exited = new Promise((resolve) =>
-          child.once("close", () => resolve())
-        );
+        const exited = Promise.withResolvers<void>();
+        stream.exited = exited.promise;
+        child.once("close", () => exited.resolve());
         child.stdout.resume();
         child.stderr.resume();
         child.stdin.on("error", () =>
@@ -200,10 +199,10 @@ export function createLiveStreams(options: {
         child.stdin.on("drain", () => {
           if (!stream.ended) stream.socket?.resume();
         });
-        await new Promise<void>((resolve, reject) => {
-          child.once("spawn", resolve);
-          child.once("error", reject);
-        });
+        const spawned = Promise.withResolvers<void>();
+        child.once("spawn", () => spawned.resolve());
+        child.once("error", (error) => spawned.reject(error));
+        await spawned.promise;
         if (stream.ended) throw new Error("This isn't shared anymore.");
         stream.startedAt = stream.lastData = Date.now();
         stream.timer = setInterval(() => {
@@ -220,10 +219,7 @@ export function createLiveStreams(options: {
           stream.polling = true;
           void Promise.all(
             renditions.map((rendition) =>
-              readFile(
-                join(stream.directory!, rendition, "stream.m3u8"),
-                "utf8"
-              )
+              readFile(join(directory, rendition, "stream.m3u8"), "utf8")
             )
           )
             .then(
@@ -238,7 +234,7 @@ export function createLiveStreams(options: {
                 if (stream.socket?.readyState === WebSocket.OPEN)
                   stream.socket.send(JSON.stringify({ type: "ready" }));
               },
-              () => {}
+              () => undefined
             )
             .finally(() => {
               stream.polling = false;
@@ -262,6 +258,7 @@ export function createLiveStreams(options: {
     accept(sourceId: string, socket: WebSocket) {
       const stream = streams.get(sourceId);
       if (!stream?.child || stream.ended || stream.socket) return false;
+      const input = stream.child.stdin;
       stream.socket = socket;
       stream.startedAt = stream.lastData = Date.now();
       socket.on("message", (raw: RawData, binary: boolean) => {
@@ -278,7 +275,6 @@ export function createLiveStreams(options: {
             ? raw
             : Buffer.from(raw);
         if (!data.length) return;
-        const input = stream.child!.stdin;
         if (data.length + input.writableLength > uploadLimit)
           return fail(
             sourceId,
@@ -302,14 +298,13 @@ export function createLiveStreams(options: {
         throw new Error("This isn't shared anymore.");
       if (!signal) return stream.ready;
       signal.throwIfAborted();
-      await new Promise<void>((resolve, reject) => {
-        // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- passes on the reason of who canceled, as it is
-        const abort = () => reject(signal.reason);
-        signal.addEventListener("abort", abort, { once: true });
-        void stream.ready
-          .then(resolve, reject)
-          .finally(() => signal.removeEventListener("abort", abort));
-      });
+      const pending = Promise.withResolvers<void>();
+      const abort = () => pending.reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      void stream.ready
+        .then(pending.resolve, pending.reject)
+        .finally(() => signal.removeEventListener("abort", abort));
+      await pending.promise;
     },
     async response(
       sourceId: string,

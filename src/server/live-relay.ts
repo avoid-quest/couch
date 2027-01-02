@@ -16,65 +16,80 @@ async function startRelay(
     windowsHide: true,
   });
   let expected = false;
-  const exited = new Promise<void>((resolve) =>
-    child.once("close", () => {
-      if (!expected) failed();
-      resolve();
-    })
-  );
+  const exited = Promise.withResolvers<void>();
+  child.once("close", () => {
+    if (!expected) failed();
+    exited.resolve();
+  });
   const stop = async () => {
     expected = true;
     child.stdin.end();
     const kill = setTimeout(() => child.kill("SIGKILL"), 2000);
     try {
-      await exited;
+      await exited.promise;
     } finally {
       clearTimeout(kill);
     }
   };
-  child.stdin.on("error", () => {});
+  child.stdin.on("error", () => undefined);
   try {
-    const port = await new Promise<number>((resolve, reject) => {
-      const timeout = setTimeout(
-        () => reject(new Error("The bundled relay did not start in time.")),
-        5000
-      );
-      let output = "";
-      const finish = (error?: Error, found?: number) => {
-        clearTimeout(timeout);
-        if (error) reject(error);
-        else resolve(found!);
-      };
-      child.once("error", () =>
-        finish(
-          new Error(
-            "The bundled relay could not be launched. Reinstall this Couch build."
-          )
+    const ready = Promise.withResolvers<number>();
+    void ready.promise.catch(() => undefined);
+    const timeout = setTimeout(
+      () => ready.reject(new Error("The bundled relay did not start in time.")),
+      5000
+    );
+    let output = "";
+    const failStart = (error: Error) => {
+      clearTimeout(timeout);
+      ready.reject(error);
+    };
+    const succeedStart = (found: number) => {
+      clearTimeout(timeout);
+      ready.resolve(found);
+    };
+    child.once("error", () =>
+      failStart(
+        new Error(
+          "The bundled relay could not be launched. Reinstall this Couch build."
         )
-      );
-      child.once("exit", () =>
-        finish(new Error("The bundled relay could not listen on this network."))
-      );
-      child.stdout.on("data", (data) => {
-        output += String(data);
-        if (output.length > 1024) {
-          finish(new Error("The bundled relay returned an invalid response."));
-          return;
-        }
-        if (!output.includes("\n")) return;
-        try {
-          const { port: told } = JSON.parse(output.split("\n")[0]!);
-          if (!Number.isInteger(told) || told < 1 || told > 65535)
-            throw new Error();
-          finish(undefined, told);
-        } catch {
-          finish(new Error("The bundled relay returned an invalid response."));
-        }
-      });
-      child.stdin.write(
-        `${JSON.stringify({ address: network.address, netmask: network.netmask, username, credential })}\n`
-      );
+      )
+    );
+    child.once("exit", () =>
+      failStart(
+        new Error("The bundled relay could not listen on this network.")
+      )
+    );
+    child.stdout.on("data", (data) => {
+      output += String(data);
+      if (output.length > 1024) {
+        failStart(new Error("The bundled relay returned an invalid response."));
+        return;
+      }
+      if (!output.includes("\n")) return;
+      try {
+        const firstLine = output.split("\n")[0] ?? "";
+        const parsed: unknown = JSON.parse(firstLine);
+        const told =
+          typeof parsed === "object" && parsed !== null && "port" in parsed
+            ? parsed.port
+            : undefined;
+        if (
+          typeof told !== "number" ||
+          !Number.isInteger(told) ||
+          told < 1 ||
+          told > 65535
+        )
+          throw new Error("The bundled relay returned an invalid port.");
+        succeedStart(told);
+      } catch {
+        failStart(new Error("The bundled relay returned an invalid response."));
+      }
     });
+    child.stdin.write(
+      `${JSON.stringify({ address: network.address, netmask: network.netmask, username, credential })}\n`
+    );
+    const port = await ready.promise;
     if (child.exitCode !== null) throw new Error("The bundled relay stopped.");
     return {
       relay: {
@@ -130,7 +145,7 @@ export function createLocalRelay(options: {
   };
   const reconcile = () =>
     (pending = pending
-      .catch(() => {})
+      .catch(() => undefined)
       .then(async () => {
         if (
           active &&
