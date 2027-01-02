@@ -5,7 +5,8 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { SessionState } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { authorityFixture, resultOk } from "./hub-authority.fixture";
+import { bodyOf, present } from "./values.fixture";
 
 const flush = () => nextTurn();
 const entry = (id: string) => ({
@@ -645,4 +646,39 @@ void test("what is told to come next, in an item's last seconds, is what plays a
     session.close();
     store.close();
   }
+});
+
+void test("Core says why it can't tell what Autoplay has next", async (t) => {
+  const couch = await authorityFixture(t);
+  t.after(couch.close);
+  const [, phone, tv] = couch.devices.map(present);
+  const screen = await couch.connect(tv);
+  const own = { audio: false, video: false };
+  resultOk(await screen.command({ type: "sharing", sharing: own }));
+  resultOk(
+    await screen.command({
+      type: "enqueue",
+      entry: entry("film"),
+      playNow: true,
+      deviceId: screen.id,
+    })
+  );
+  const ask = async (query: string, asking = tv) => {
+    const answer = await couch.api(`/api/autoplay?${query}`, asking?.token);
+    return [answer.status, await bodyOf(answer)];
+  };
+  const here = `playback=${present(screen.state.playback)}`;
+  assert.deepEqual(await ask(here), [200, { entries: [], total: 0 }]);
+  assert.deepEqual(await ask("playback=ended"), [
+    404,
+    { error: "Playback changed." },
+  ]);
+  assert.deepEqual(await ask(here, phone), [
+    403,
+    { error: "Others can't control what plays there." },
+  ]);
+  assert.deepEqual(await ask(`${here}&offset=-1`), [
+    400,
+    { error: "Invalid offset." },
+  ]);
 });
