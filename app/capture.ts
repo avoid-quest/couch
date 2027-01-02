@@ -305,7 +305,7 @@ export function createCapture(
       const source =
         choice.kind === "microphone"
           ? undefined
-          : sources.find((source) => source.id === choice.sourceId);
+          : sources.find((one) => one.id === choice.sourceId);
       if (choice.kind !== "microphone" && !source)
         throw new Error("Choose a screen or window before sharing.");
       if (
@@ -394,8 +394,8 @@ export function createCapture(
         }
       );
       session.defaultSession.setDisplayMediaRequestHandler(
-        (request, callback) => {
-          const deny = () => callback(null!);
+        (request, answer) => {
+          const deny = () => answer(null!);
           const grant = prepared();
           const page = contents();
           const source = grant?.source;
@@ -419,7 +419,7 @@ export function createCapture(
           };
           if (grant.origin === localOrigin) {
             grant.issued = true;
-            return callback(streams);
+            return answer(streams);
           }
           grant.issued = "asking";
           const asked = generation;
@@ -440,7 +440,7 @@ export function createCapture(
               if (asked === generation && current(grant) && allowed) {
                 grant.issued = true;
                 grant.expires = Date.now() + 30_000;
-                return callback(streams);
+                return answer(streams);
               }
               if (asked === generation) revoke();
               deny();

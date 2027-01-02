@@ -245,11 +245,11 @@ function startCore() {
     child,
     token,
     stopping: false,
-    ready: new Promise<Ready>((resolve, reject) => {
+    ready: new Promise<Ready>((done, reject) => {
       child.on("message", (message: CoreMessage) => {
         if (message.type === "ready") {
           urls = message.urls;
-          resolve(message);
+          done(message);
         } else if (message.type === "addresses") {
           urls = message.urls;
           window?.webContents.send("couch:addresses", urls);
@@ -261,11 +261,11 @@ function startCore() {
                 requestId: message.requestId,
                 state,
               } satisfies AppMessage),
-            (error: Error) =>
+            (reason: Error) =>
               child.postMessage({
                 type: "display",
                 requestId: message.requestId,
-                error: error.message,
+                error: reason.message,
               } satisfies AppMessage)
           );
         else if (message.type === "updates")
@@ -276,11 +276,11 @@ function startCore() {
                 requestId: message.requestId,
                 state,
               } satisfies AppMessage),
-            (error: Error) =>
+            (reason: Error) =>
               child.postMessage({
                 type: "updates",
                 requestId: message.requestId,
-                error: error.message,
+                error: reason.message,
               } satisfies AppMessage)
           );
         else if (message.type === "tvMode") {
@@ -341,7 +341,7 @@ async function stopCore() {
   const current = core;
   if (!current) return;
   current.stopping = true;
-  const exited = new Promise((resolve) => current.child.once("exit", resolve));
+  const exited = new Promise((done) => current.child.once("exit", done));
   current.child.postMessage({ type: "shutdown" } satisfies AppMessage);
   await Promise.race([exited, sleep(10_000)]);
   current.child.kill();
@@ -417,19 +417,19 @@ const spki = (certificate: X509Certificate) =>
     .update(certificate.publicKey.export({ type: "spki", format: "der" }))
     .digest("base64");
 function served(origin: string) {
-  const { hostname, port } = new URL(origin);
+  const { hostname, port: servedPort } = new URL(origin);
   const host = hostname.replace(/^\[|\]$/g, "");
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<string>((done, reject) => {
     const socket = connectTls(
       {
         host,
-        port: Number(port || 443),
+        port: Number(servedPort || 443),
         ...(isIP(host) ? {} : { servername: host }),
         rejectUnauthorized: false,
         timeout: 4_000,
       },
       () => {
-        resolve(spki(socket.getPeerX509Certificate()!));
+        done(spki(socket.getPeerX509Certificate()!));
         socket.end();
       }
     );
@@ -561,9 +561,9 @@ function present(id?: string | null) {
   if (!window) return;
   const displays = screen.getAllDisplays();
   const target =
-    displays.find((display) => String(display.id) === id) ??
-    displays.find((display) => String(display.id) === readText(displayPath)) ??
-    displays.find((display) => !display.internal) ??
+    displays.find((monitor) => String(monitor.id) === id) ??
+    displays.find((monitor) => String(monitor.id) === readText(displayPath)) ??
+    displays.find((monitor) => !monitor.internal) ??
     screen.getPrimaryDisplay();
   window.setFullScreen(false);
   window.setBounds(target.bounds);
@@ -576,7 +576,7 @@ async function display(action: DisplayAction): Promise<DisplayState> {
     if (
       !screen
         .getAllDisplays()
-        .some((display) => String(display.id) === action.output)
+        .some((monitor) => String(monitor.id) === action.output)
     )
       throw new Error("That screen is disconnected or disabled.");
     const previous = currentDisplay();
@@ -602,16 +602,16 @@ async function display(action: DisplayAction): Promise<DisplayState> {
     preview = null;
   }
   return {
-    outputs: screen.getAllDisplays().map((display, index) => ({
-      id: String(display.id),
-      name: display.label || `Screen ${index + 1}`,
+    outputs: screen.getAllDisplays().map((monitor, index) => ({
+      id: String(monitor.id),
+      name: monitor.label || `Screen ${index + 1}`,
       connected: true,
-      width: Math.round(display.size.width * display.scaleFactor),
-      height: Math.round(display.size.height * display.scaleFactor),
-      x: display.bounds.x,
-      y: display.bounds.y,
-      refresh: display.displayFrequency
-        ? Math.round(display.displayFrequency)
+      width: Math.round(monitor.size.width * monitor.scaleFactor),
+      height: Math.round(monitor.size.height * monitor.scaleFactor),
+      x: monitor.bounds.x,
+      y: monitor.bounds.y,
+      refresh: monitor.displayFrequency
+        ? Math.round(monitor.displayFrequency)
         : null,
     })),
     saved: readText(displayPath),
@@ -625,19 +625,19 @@ const statePath = join(dataDir, "window-state.json");
 function savedBounds(): Rectangle | undefined {
   const saved = readJson(statePath).main as Rectangle | undefined;
   if (!saved?.width || !saved.height) return;
-  for (const display of screen.getAllDisplays()) {
+  for (const monitor of screen.getAllDisplays()) {
     const [x, y, width, height] = [
       saved.x,
       saved.y,
       saved.width,
       saved.height,
-    ].map((value) => Math.round(value / display.scaleFactor)) as [
+    ].map((value) => Math.round(value / monitor.scaleFactor)) as [
       number,
       number,
       number,
       number,
     ];
-    const { bounds } = display;
+    const { bounds } = monitor;
     if (
       x >= bounds.x &&
       x < bounds.x + bounds.width &&
@@ -808,7 +808,7 @@ function createWindow() {
 
 function handle(
   name: string,
-  run: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+  work: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 ) {
   ipcMain.handle(`couch:${name}`, async (event, ...args) => {
     try {
@@ -818,7 +818,7 @@ function handle(
         event.senderFrame !== event.sender.mainFrame
       )
         throw new Error("Only the Couch window can do this.");
-      return { value: await run(event, ...args) };
+      return { value: await work(event, ...args) };
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) };
     }
@@ -1064,9 +1064,9 @@ else {
     });
     capture.install();
     session.defaultSession.setCertificateVerifyProc(
-      ({ hostname, certificate }, callback) => {
+      ({ hostname, certificate }, answer) => {
         const pin = choice.pins?.[hostname];
-        callback(
+        answer(
           pin && pin === spki(new X509Certificate(certificate.data)) ? 0 : -3
         );
       }
@@ -1074,9 +1074,9 @@ else {
     const googlevideo = { urls: ["https://*.googlevideo.com/*"] };
     session.defaultSession.webRequest.onBeforeSendHeaders(
       googlevideo,
-      ({ requestHeaders }, callback) => {
+      ({ requestHeaders }, answer) => {
         const start = /^bytes=(\d+)-$/.exec(requestHeaders.Range ?? "")?.[1];
-        callback({
+        answer({
           requestHeaders:
             start === undefined
               ? requestHeaders
@@ -1089,13 +1089,13 @@ else {
     );
     session.defaultSession.webRequest.onHeadersReceived(
       googlevideo,
-      ({ responseHeaders = {} }, callback) => {
+      ({ responseHeaders = {} }, answer) => {
         const headers = Object.fromEntries(
           Object.entries(responseHeaders).filter(
             ([name]) => !/^access-control-allow-origin$/i.test(name)
           )
         );
-        callback({
+        answer({
           responseHeaders: { ...headers, "Access-Control-Allow-Origin": ["*"] },
         });
       }

@@ -193,14 +193,14 @@ export function createLiveAudio(
           });
         if (!uploadId) void state.stop();
       };
-      const wait = (request: number) =>
+      const wait = (requestId: number) =>
         new Promise<AudioCaptureFormat | undefined>((resolve, reject) => {
           const timer = setTimeout(() => {
-            waiting.delete(request);
+            waiting.delete(requestId);
             reject(new Error("The audio capture did not respond."));
             void state.stop();
           }, 5000);
-          waiting.set(request, { resolve, reject, timer });
+          waiting.set(requestId, { resolve, reject, timer });
         });
       const onEvent = (
         event: IpcMainEvent,
@@ -225,11 +225,11 @@ export function createLiveAudio(
           return;
         if (data.ready && !helperFrame) helperFrame = event.senderFrame;
         if (event.senderFrame !== helperFrame) return;
-        const request = data.ready ? 0 : data.request;
-        if (request !== undefined) {
-          const pending = waiting.get(request);
+        const answered = data.ready ? 0 : data.request;
+        if (answered !== undefined) {
+          const pending = waiting.get(answered);
           if (!pending) return;
-          waiting.delete(request);
+          waiting.delete(answered);
           clearTimeout(pending.timer);
           if (typeof data.error === "string")
             pending.reject(new Error(data.error));
@@ -286,11 +286,11 @@ export function createLiveAudio(
             helperFrame.url !== helperUrl
           )
             throw new Error("The audio capture window changed.");
-          const request = ++nextRequest,
-            response = wait(request);
+          const requestId = ++nextRequest,
+            response = wait(requestId);
           helper.webContents.send("couch:audio-capture-command", {
             ...command,
-            request,
+            request: requestId,
           });
           const result = await response;
           ensure();
@@ -311,7 +311,7 @@ export function createLiveAudio(
           const inputs = await nativeAudioInputs(nativeHelper);
           ensure();
           const input = inputs.find(
-            (input) => input.uid === action.deviceId.slice(7)
+            (one) => one.uid === action.deviceId.slice(7)
           );
           if (!input)
             throw new Error(

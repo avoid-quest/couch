@@ -234,11 +234,11 @@ if (parent) {
           request: data.request,
           ...(value ? { value } : {}),
         }),
-      (error: unknown) =>
+      (reason: unknown) =>
         parent.postMessage({
           type: "reply",
           request: data.request,
-          error: error instanceof Error ? error.message : String(error),
+          error: reason instanceof Error ? reason.message : String(reason),
         })
     );
   });
