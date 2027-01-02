@@ -413,13 +413,12 @@ void test("uploaded subtitles survive the retired Stop acknowledgement during ex
   const store = openStore(":memory:");
   const commands: PlaybackCommand[] = [];
   const recovery = Promise.withResolvers<WebMediaSource | null>();
-  let session: ReturnType<typeof createSession>;
   const subtitles = createSubtitles(
     (id) =>
       session.state.player.playbackId === id ? session.state.player : undefined,
     (id, subtitle) => session.addSubtitle(id, subtitle)
   );
-  session = createSession(
+  const session = createSession(
     { ...store, ...store.playback("subtitle-recovery") },
     (command) => commands.push(structuredClone(command)),
     () => {},

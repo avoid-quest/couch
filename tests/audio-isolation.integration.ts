@@ -686,7 +686,7 @@ void test(
     let path = ffmpeg;
     const moved: Record<string, number> = {},
       last: Record<string, number> = {},
-      print = console.log;
+      print = byName(console, "log");
     t.mock.method(console, "log", (line: string) => {
       const { id, ms } =
         / (?<id>\S+) live input side opus: (?<ms>-?\d+) ms/u.exec(line)
