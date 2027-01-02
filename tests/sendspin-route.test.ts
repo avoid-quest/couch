@@ -921,7 +921,7 @@ test("the SDK keeps a device's Earlier where Couch looks for it", () => {
 });
 
 test("a room declares what it needs also when what it kept of its outputs is damaged", async () => {
-  for (const damaged of ["{", "{}", "[null]"]) {
+  for (const damaged of ["{", "{}", "[null]", "[[24],[120,70]]"]) {
     stored.clear();
     stored.set("couch.earliers", damaged);
     stored.set("sendspin-static-delay-ms-v2", "70");

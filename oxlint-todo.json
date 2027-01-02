@@ -38,7 +38,6 @@
   "no-empty-function": [
     "src/client/session/live.ts",
     "src/client/session/renderer.ts",
-    "src/client/session/sendspin.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
@@ -54,7 +53,6 @@
   ],
   "no-use-before-define": [
     "src/client/session/now-playing.ts",
-    "src/client/session/sendspin.ts",
     "src/server/hub.ts"
   ],
   "prefer-const": [
@@ -105,7 +103,6 @@
     "src/client/session/live-video.ts",
     "src/client/session/live.ts",
     "src/client/session/renderer.ts",
-    "src/client/session/sendspin.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
@@ -126,7 +123,6 @@
   ],
   "typescript/no-unsafe-assignment": [
     "src/client/session/live.ts",
-    "src/client/session/sendspin.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
@@ -137,9 +133,6 @@
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts"
-  ],
-  "typescript/no-unsafe-return": [
-    "src/client/session/sendspin.ts"
   ],
   "typescript/require-await": [
     "src/server/hub.ts"
