@@ -116,15 +116,12 @@ function EditedRow({
         <li
           data-row={row.id}
           data-nav-row
+          // oxlint-disable-next-line shadcn/no-restyle -- A carried row hides the ones it passes; kit's ground lets them through.
           className="data-dragging:bg-solid min-w-0 data-dragging:shadow-2xl"
         >
           {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- Handle, name, pictures and buttons stand under each other in every row. */}
           <div className="grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 md:grid-cols-[auto_11rem_minmax(0,1fr)_auto]">
-            <SortableHandle
-              data-page-first={pageFirst || undefined}
-              // oxlint-disable-next-line shadcn/no-restyle -- The handle lights up like the buttons at the other end.
-              className="hover:text-foreground"
-            />
+            <SortableHandle data-page-first={pageFirst || undefined} />
             <p className="text-body min-w-0 font-medium wrap-anywhere">
               {name}
               {state && (

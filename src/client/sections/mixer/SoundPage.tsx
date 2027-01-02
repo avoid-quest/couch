@@ -147,7 +147,7 @@ const Setting = ({
 
 const settingSlider =
   // oxlint-disable-next-line shadcn/no-restyle -- The slider ends where its column does; kit keeps room for a larger thumb.
-  "touch:min-h-11 data-[orientation=horizontal]:px-0 [&_[data-slot=slider-thumb]]:size-3";
+  "touch:min-h-11 data-[orientation=horizontal]:px-0";
 
 function Earlier({
   delay,
