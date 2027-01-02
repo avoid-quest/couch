@@ -15,6 +15,7 @@ import {
   bluetoothView,
   soundQuery,
   type ListedBluetoothState,
+  type SoundView,
 } from "@/api/settings";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { DidntLoad, Problem } from "@/components/Problem";
@@ -25,43 +26,31 @@ import { useLatest } from "@/latest";
 
 import type {
   BluetoothAction,
+  BluetoothOperation,
   BluetoothState,
 } from "../../../../shared/bluetooth";
 import { createId } from "../../../session/session";
 
 type Change = (action: Omit<BluetoothAction, "owner">) => void;
+type Props = { credentials: ApiCredentials; connected: boolean };
+type Device = ListedBluetoothState["devices"][number];
 
-export function BluetoothSettings({
-  credentials,
-  connected,
-}: {
-  credentials: ApiCredentials;
-  connected: boolean;
-}) {
+function useBluetooth({ credentials, connected }: Props) {
   const queryClient = useQueryClient();
-  const bluetooth = useQuery({
-    ...bluetoothQuery(credentials),
-    enabled: connected,
-  });
-  const sound = useQuery({ ...soundQuery(credentials), enabled: connected });
-  const [forgetting, setForgetting] = useState<{
-    address: string;
-    name: string;
-  } | null>(null);
+  const read = useQuery({ ...bluetoothQuery(credentials), enabled: connected });
   const [operation, setOperation] = useState<string | null>(null);
   const latestOperation = useLatest(operation);
-  const state = connected ? (bluetooth.data ?? null) : null;
+  const state = connected ? (read.data ?? null) : null;
+  const current = state?.operation;
+  const isActive = current?.status === "running";
+  const isOwn = current?.id === operation;
+  const isSearching = isActive && isOwn && current.kind === "scan";
   const send = (action: Omit<BluetoothAction, "owner">) =>
     apiSend<BluetoothState>(credentials, "/api/bluetooth", { action });
   const mutation = useMutation({
     mutationFn: async (action: Omit<BluetoothAction, "owner">) => {
-      if (
-        action.device &&
-        state?.operation?.kind === "scan" &&
-        state.operation.status === "running" &&
-        state.operation.id === operation
-      )
-        await send({ op: "cancel", token: state.operation.id });
+      if (action.device && isSearching)
+        await send({ op: "cancel", token: current.id });
       if (action.op !== "cancel") {
         action.token = createId().replace(
           /^(?<a>.{8})(?<b>.{4})(?<c>.{4})(?<d>.{4})(?<e>.{12})$/u,
@@ -77,10 +66,6 @@ export function BluetoothSettings({
         (previous) => bluetoothView(previous, result, action.op === "scan")
       ),
   });
-  const pending = mutation.isPending;
-  const problem = (
-    <Problem what="Bluetooth couldn't do this." error={mutation.error} />
-  );
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core stops searching for a page that is gone.
   useEffect(
     () => () => {
@@ -96,170 +81,206 @@ export function BluetoothSettings({
     },
     [credentials, latestOperation]
   );
-
+  const isReady = connected && !mutation.isPending;
   const change: Change = (action) => {
-    if (connected && !pending) mutation.mutate(action);
+    if (isReady) mutation.mutate(action);
   };
-  const current = state?.operation;
-  const active = current?.status === "running";
-  const own = current?.id === operation;
-  const searching = active && current?.kind === "scan";
-  const deviceDisabled =
-    !connected ||
-    state?.adapter !== "available" ||
-    pending ||
-    (active && !(own && searching));
-  const status = !current
-    ? null
-    : active
-      ? !own
-        ? "Another device is using Bluetooth."
-        : searching
-          ? "Searching…"
-          : current.message || "Connecting…"
-      : current.message ||
-        (current.kind === "scan" ? "Search done." : "Device updated.");
+  return {
+    read,
+    state,
+    current,
+    isActive,
+    isOwn,
+    isSearching,
+    isReady,
+    isFree: isReady && (!isActive || isSearching),
+    target: mutation.variables?.device,
+    problem: (
+      <Problem what="Bluetooth couldn't do this." error={mutation.error} />
+    ),
+    change,
+  };
+}
+type Bluetooth = ReturnType<typeof useBluetooth>;
 
+function toldOf({ kind, status, message }: BluetoothOperation, isOwn: boolean) {
+  if (status !== "running")
+    return message || (kind === "scan" ? "Search done." : "Device updated.");
+  if (!isOwn) return "Another device is using Bluetooth.";
+  return kind === "scan" ? "Searching…" : message || "Connecting…";
+}
+
+function Operation({
+  current,
+  bluetooth: { isActive, isOwn, isSearching, isReady, change },
+}: {
+  current: BluetoothOperation;
+  bluetooth: Bluetooth;
+}) {
+  return (
+    <output className="flex flex-wrap items-center gap-3 text-sm">
+      {isActive && <Spinner />}
+      <span className="text-muted-foreground">{toldOf(current, isOwn)}</span>
+      {isActive && isOwn && !isSearching && (
+        <Button
+          variant="secondary"
+          disabled={!isReady}
+          onClick={() => change({ op: "cancel", token: current.id })}
+        >
+          Cancel
+        </Button>
+      )}
+    </output>
+  );
+}
+
+function SearchRow({
+  bluetooth: { current, isSearching, isFree, target, problem, change },
+}: {
+  bluetooth: Bluetooth;
+}) {
+  return (
+    <SettingsRow
+      label="Add a device"
+      description="Put your device in pairing mode, then Search."
+      problem={!target && problem}
+    >
+      <Button
+        variant="secondary"
+        disabled={!isFree}
+        onClick={() =>
+          change(
+            isSearching ? { op: "cancel", token: current?.id } : { op: "scan" }
+          )
+        }
+      >
+        {isSearching ? "Stop" : "Search"}
+      </Button>
+    </SettingsRow>
+  );
+}
+
+function stateOf({ available, connected, paired }: Device) {
+  if (!available) return "Unavailable";
+  if (connected) return "Connected";
+  return paired ? "Paired" : "Not paired";
+}
+const isHeardFrom = ({ address }: Device, sound?: SoundView) =>
+  sound?.routing?.selectedBluetoothAddress === address ||
+  sound?.outputs.some(
+    ({ id, bluetoothAddress }) =>
+      bluetoothAddress === address && id === sound.routing?.selectedOutput
+  );
+
+function DeviceRow({
+  device,
+  description,
+  bluetooth: { isFree, target, problem, change },
+  onForget,
+}: {
+  device: Device;
+  description: string;
+  bluetooth: Bluetooth;
+  onForget: () => void;
+}) {
+  const { address, name, available, connected, paired } = device;
+  const disabled = !isFree || !available;
+  const verb = connected ? "Disconnect" : "Connect";
+  const pairing = paired ? "connect" : "pair";
+  return (
+    <SettingsRow
+      label={name}
+      description={description}
+      problem={target === address && problem}
+    >
+      <Button
+        variant="secondary"
+        disabled={disabled}
+        aria-label={`${verb} ${name}`}
+        onClick={() =>
+          change({ op: connected ? "disconnect" : pairing, device: address })
+        }
+      >
+        {verb}
+      </Button>
+      {paired && (
+        <RowOptions
+          title={name}
+          disabled={disabled}
+          actions={[{ label: "Forget", run: onForget }]}
+        />
+      )}
+    </SettingsRow>
+  );
+}
+
+const unusable = {
+  absent: "This computer has no Bluetooth.",
+  blocked: "Bluetooth is blocked. Turn off airplane mode.",
+};
+
+export function BluetoothSettings({ credentials, connected }: Props) {
+  const bluetooth = useBluetooth({ credentials, connected });
+  const sound = useQuery({ ...soundQuery(credentials), enabled: connected });
+  const [forgetting, setForgetting] = useState<Device | null>(null);
+  const { read, state, current, isActive, isReady, problem, change } =
+    bluetooth;
+  const adapter = state?.adapter;
+  const devices = adapter === "available" ? state?.devices : undefined;
+  const describe = (device: Device) => {
+    const isTwin = devices?.some(
+      (other) => other !== device && other.name === device.name
+    );
+    return [
+      stateOf(device),
+      isHeardFrom(device, sound.data) && "Sound output",
+      isTwin && device.address,
+    ]
+      .filter(Boolean)
+      .join(", ");
+  };
   return (
     <>
       <SettingsSection title="Bluetooth">
-        {state?.adapter === "off" && (
+        {adapter === "off" && (
           <SettingsRow label="Off" problem={problem}>
             <Button
-              disabled={!connected || pending || active}
+              disabled={!isReady || isActive}
               onClick={() => change({ op: "power" })}
             >
               Turn on
             </Button>
           </SettingsRow>
         )}
-        {state?.adapter === "available" && (
-          <SettingsRow
-            label="Add a device"
-            description="Put your device in pairing mode, then Search."
-            problem={!mutation.variables?.device && problem}
-          >
-            <Button
-              variant="secondary"
-              disabled={
-                !connected || pending || (active && !(own && searching))
-              }
-              onClick={() =>
-                change(
-                  own && searching
-                    ? { op: "cancel", token: current.id }
-                    : { op: "scan" }
-                )
-              }
-            >
-              {searching && own ? "Stop" : "Search"}
-            </Button>
-          </SettingsRow>
+        {devices && <SearchRow bluetooth={bluetooth} />}
+        {(adapter === "absent" || adapter === "blocked") && (
+          <Problem error={unusable[adapter]} />
         )}
-        {state?.adapter === "absent" && (
-          <Problem error="This computer has no Bluetooth." />
-        )}
-        {state?.adapter === "blocked" && (
-          <Problem error="Bluetooth is blocked. Turn off airplane mode." />
-        )}
-        {!state && connected && !bluetooth.error && <SettingsRowsSkeleton />}
-        {status && (
-          <output className="flex flex-wrap items-center gap-3 text-sm">
-            {active && <Spinner />}
-            <span className="text-muted-foreground">{status}</span>
-            {active && own && !searching && (
-              <Button
-                variant="secondary"
-                disabled={!connected || pending}
-                onClick={() => change({ op: "cancel", token: current.id })}
-              >
-                Cancel
-              </Button>
-            )}
-          </output>
-        )}
-        {state?.adapter === "available" && state.devices.length === 0 && (
+        {!state && connected && !read.error && <SettingsRowsSkeleton />}
+        {current && <Operation current={current} bluetooth={bluetooth} />}
+        {devices?.length === 0 && (
           <Empty>
             <EmptyHeader>
               <EmptyDescription>
-                {active ? "No devices found yet." : "No devices yet."}
+                {isActive ? "No devices found yet." : "No devices yet."}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
-        {state?.adapter === "available" &&
-          state.devices.map((device) => {
-            const outputs =
-              sound.data?.outputs.filter(
-                (output) => output.bluetoothAddress === device.address
-              ) ?? [];
-            const selected =
-              sound.data?.routing?.selectedBluetoothAddress ===
-                device.address ||
-              outputs.some(
-                (output) => output.id === sound.data?.routing?.selectedOutput
-              );
-            const twin = state.devices.some(
-              (other) => other !== device && other.name === device.name
-            );
-            const label = [
-              !device.available
-                ? "Unavailable"
-                : device.connected
-                  ? "Connected"
-                  : device.paired
-                    ? "Paired"
-                    : "Not paired",
-              selected && "Sound output",
-              twin && device.address,
-            ]
-              .filter(Boolean)
-              .join(", ");
-            const disabled = deviceDisabled || !device.available;
-            return (
-              <SettingsRow
-                key={device.address}
-                label={device.name}
-                description={label}
-                problem={
-                  mutation.variables?.device === device.address && problem
-                }
-              >
-                <Button
-                  variant="secondary"
-                  disabled={disabled}
-                  aria-label={`${device.connected ? "Disconnect" : "Connect"} ${device.name}`}
-                  onClick={() =>
-                    device.connected
-                      ? change({ op: "disconnect", device: device.address })
-                      : change({
-                          op: device.paired ? "connect" : "pair",
-                          device: device.address,
-                        })
-                  }
-                >
-                  {device.connected ? "Disconnect" : "Connect"}
-                </Button>
-                {device.paired && (
-                  <RowOptions
-                    title={device.name}
-                    disabled={disabled}
-                    actions={[
-                      {
-                        label: "Forget",
-                        run: () => setForgetting(device),
-                      },
-                    ]}
-                  />
-                )}
-              </SettingsRow>
-            );
-          })}
-        {bluetooth.error && (
+        {devices?.map((device) => (
+          <DeviceRow
+            key={device.address}
+            device={device}
+            description={describe(device)}
+            bluetooth={bluetooth}
+            onForget={() => setForgetting(device)}
+          />
+        ))}
+        {read.error && (
           <DidntLoad
             title="Bluetooth didn't load"
-            error={bluetooth.error}
-            onRetry={bluetooth.refetch}
+            error={read.error}
+            onRetry={read.refetch}
           />
         )}
       </SettingsSection>
