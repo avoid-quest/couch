@@ -63,6 +63,12 @@ const until = async (ready: () => boolean) => {
   }
 };
 
+const playingVideo = () =>
+  [...document.querySelectorAll<HTMLVideoElement>(".player-video video")].find(
+    ({ currentTime, paused, readyState }) =>
+      readyState >= 3 && currentTime > 0 && !paused
+  );
+
 type ReceiverBridge = {
   source: LiveSource;
   send: (message: LiveSignalMessage) => void;
@@ -393,16 +399,10 @@ export async function prepareVideo(
         playbackId: "p",
         source: new URL(media, location.origin).href,
       });
-    const mounted = document.querySelector<HTMLVideoElement>(
-      ".player-video video"
-    );
-    if (!mounted) throw new Error("Production player did not mount its video");
-    video = mounted;
+    await until(() => !!playingVideo());
+    video = present(playingVideo());
     video.muted = !sound;
     video.loop = true;
-    await until(
-      () => video.readyState >= 3 && video.currentTime > 0 && !video.paused
-    );
     await tune();
     if (window.probeFrames && video.srcObject instanceof MediaStream)
       probeFrames(video.srcObject);
