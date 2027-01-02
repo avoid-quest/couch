@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createLiveOutput } from "../app/live-output";
-import { present, wrongly } from "./values.fixture";
+import { present } from "./values.fixture";
 
 const page = 4000;
 let proc: string, switches: Map<string, string | undefined>, asked: string[][];
@@ -158,7 +158,7 @@ testLinux(
     present(createLiveOutput(commandLine, system())).opens(page);
     expect(switches.get("audio-buffer-size")).toBe("128");
     const [end] = present(later.mock.calls.at(-1));
-    wrongly(end);
+    end();
     expect(switches.get("audio-buffer-size")).toBe("0");
   }
 );

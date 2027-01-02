@@ -4,7 +4,7 @@ import { addStats, noStats } from "@avoid.quest/media/sync";
 
 import * as hiding from "../src/client/session/live-hider";
 import { createLiveSources } from "../src/client/session/live-sources";
-import { present, standIn, playing, replaced } from "./values.fixture";
+import { present, standIn, replaced } from "./values.fixture";
 
 const { createLiveHider } = hiding;
 const ms = 48;
@@ -791,7 +791,7 @@ function playSources(
   seenAgain = -1
 ) {
   const context = {
-    state: "running",
+    state: "running" as const,
     sampleRate: 48_000,
     baseLatency: 4 / 1000,
     now: 0,
@@ -925,7 +925,7 @@ function playSources(
   ];
   try {
     const create = firefox ?? createLiveSources,
-      sources = create(playing<AudioContext>(context), standIn<AudioNode>({})),
+      sources = create(standIn<AudioContext>(context), standIn<AudioNode>({})),
       given: ReturnType<typeof chunkAt>[] = [];
     for (const [index, { frame, at }] of chunks.entries()) {
       while (timer && timer.at < at) {

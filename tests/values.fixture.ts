@@ -18,18 +18,12 @@ import type { RawData } from "ws";
 
 import { present } from "./page.fixture";
 
-export { playing, present, standIn, type Parts } from "./page.fixture";
+export { present, standIn, type Parts } from "./page.fixture";
 
 export const wrongly = (
   run: (...given: never[]) => unknown,
   ...given: unknown[]
 ): unknown => Reflect.apply(run, undefined, given);
-
-export function byName(within: object, name: string) {
-  const method: unknown = Reflect.get(within, name);
-  if (typeof method !== "function") throw new Error(`There is no ${name}.`);
-  return (...given: unknown[]): unknown => Reflect.apply(method, within, given);
-}
 
 export function replaced(on: object, name: string, value: unknown) {
   const before = Object.getOwnPropertyDescriptor(on, name);
@@ -108,10 +102,6 @@ export function textIn(data: RawData | string) {
 export function jsonIn<Shape>(text: string): Shape {
   // oxlint-disable-next-line typescript/no-unsafe-return -- JSON has no type, and what a test reads of it, it also compares.
   return JSON.parse(text);
-}
-
-export function onceMore<Module>(path: string): Promise<Module> {
-  return import(path);
 }
 
 export async function firstOf(event: Promise<unknown[]>) {

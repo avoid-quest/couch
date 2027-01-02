@@ -8,7 +8,7 @@ import {
   parseUpdateOutcome,
   UPDATE_INTERRUPTS_PLAYBACK,
 } from "../src/shared/updates";
-import { present, statusOf, byName } from "./values.fixture";
+import { present, statusOf, wrongly } from "./values.fixture";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -194,8 +194,7 @@ test("native replies are correlated and validate untrusted client state", async 
   updates.receive({ requestId: "stale", state });
   updates.receive({ requestId: present(sent[1]).id, state });
   expect(await second).toEqual(state);
-  const receive = byName(updates, "receive");
-  receive({
+  wrongly((message) => updates.receive(message), {
     requestId: present(sent[0]).id,
     state: { ...state, version: {} },
   });
@@ -233,7 +232,10 @@ test("malformed release strings in native replies cannot reach remote settings",
     },
   ]) {
     const result = updates.request({ op: "read" });
-    byName(updates, "receive")({ requestId: id, state: invalid });
+    wrongly((message) => updates.receive(message), {
+      requestId: id,
+      state: invalid,
+    });
     await expect(result).rejects.toThrow(
       new Error("Couch's updater didn't respond. Try again.")
     );

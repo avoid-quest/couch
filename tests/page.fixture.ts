@@ -28,10 +28,3 @@ export function standIn<Whole extends object>(parts: {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
   return parts as Whole;
 }
-
-export function playing<Whole extends object>(
-  fake: Partial<Record<keyof Whole, unknown>>
-): Whole {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- A class of the tests plays one of the browser's or of a library, whose methods take and give the real ones.
-  return fake as Whole;
-}

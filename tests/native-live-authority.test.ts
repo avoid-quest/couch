@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 
-import { present, standIn, playing } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const bundle = await Bun.build({
   entrypoints: ["app/live-audio.ts"],
@@ -36,11 +36,15 @@ type Owner = NonNullable<ReturnType<Given[0]>>;
 type Capture = Given[1];
 const granted = () => Promise.resolve();
 function harness() {
-  const owner = Object.assign(new EventEmitter(), {
-    mainFrame: { url: "http://localhost:4100/", detached: false },
-    isDestroyed: () => false,
-    send: () => {},
-  });
+  const frame = { url: "http://localhost:4100/", detached: false };
+  const owner = Object.assign(
+    new EventEmitter(),
+    standIn<Owner>({
+      mainFrame: standIn<Owner["mainFrame"]>(frame),
+      isDestroyed: () => false,
+      send: () => {},
+    })
+  );
   const calls = { consumed: 0, spawned: 0, stopped: 0, commands: 0 };
   let grant = granted;
   let signal: AbortSignal | undefined;
@@ -107,14 +111,15 @@ function harness() {
     clear: () => {},
   };
   const live = module.exports.createLiveAudio(
-    () => playing<Owner>(owner),
-    playing<Capture>(capture),
+    () => owner,
+    standIn<Capture>(capture),
     "http://localhost:4100",
     () => "test-token",
     "/test/capture"
   );
   return {
     live,
+    frame,
     owner,
     calls,
     signal: () => signal,
@@ -147,10 +152,10 @@ test("native preparation requires microphone authority and consumes it before sp
 
 test("native selection and uploads retain local owner, publication and token boundaries", async () => {
   const h = harness();
-  h.owner.mainFrame.url = "https://other.example/";
+  h.frame.url = "https://other.example/";
   await expect(h.live.action(selection)).rejects.toThrow("this computer");
   expect(h.calls.spawned).toBe(0);
-  h.owner.mainFrame.url = "http://localhost:4100/";
+  h.frame.url = "http://localhost:4100/";
   await expect(
     h.live.action({ ...selection, deviceId: "native:missing" })
   ).rejects.toThrow("no longer available");
@@ -184,10 +189,10 @@ test.each(["frame", "origin", "detached"] as const)(
     const h = harness();
     try {
       await h.live.action(selection);
-      if (change === "frame") h.owner.mainFrame = { ...h.owner.mainFrame };
-      else if (change === "origin")
-        h.owner.mainFrame.url = "https://other.example/saved";
-      else h.owner.mainFrame.detached = true;
+      if (change === "frame")
+        Object.assign(h.owner, { mainFrame: { ...h.frame } });
+      else if (change === "origin") h.frame.url = "https://other.example/saved";
+      else h.frame.detached = true;
       await expect(
         h.live.action({ op: "mute", id: selection.id, muted: true })
       ).rejects.toThrow("canceled");

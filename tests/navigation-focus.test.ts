@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { keepFocus, returnFocus } from "../src/client/navigation";
 import { useTvKeys } from "../src/client/sections/shell/tv-keys";
 import { renderHook } from "./hook.fixture";
-import { present, nothing, playing } from "./values.fixture";
+import { present, nothing, standIn } from "./values.fixture";
 
 const {
   document,
@@ -27,7 +27,7 @@ afterEach(() => void Object.assign(globalThis, real));
 
 function page({ byKeys = true } = {}) {
   let changed = nothing;
-  class Control {
+  class Control extends EventTarget {
     disabled = false;
     matches = () => this.disabled;
     focus = () => (ownPage.activeElement = this);
@@ -55,7 +55,7 @@ function page({ byKeys = true } = {}) {
   });
   const control = new Control();
   const leave = (relatedTarget: Control | null = null) =>
-    returnFocus(playing<FocusEvent>({ target: control, relatedTarget }));
+    returnFocus(standIn<FocusEvent>({ target: control, relatedTarget }));
   const set = (disabled: boolean) => {
     control.disabled = disabled;
     changed();

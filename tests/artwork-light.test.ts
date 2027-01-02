@@ -119,68 +119,65 @@ test("pictures leave connections to Core for sound while their hosts don't answe
     url: string;
     answer: (response: Response | Promise<Response>) => void;
   }[] = [];
-  const { fetch } = globalThis;
-  globalThis.fetch = fetching((url: string) => {
-    const { promise, resolve: answer } = Promise.withResolvers<Response>();
-    asked.push({ url, answer });
-    return promise;
-  });
-  try {
-    const credentials = { origin: "https://couch.test", token: "fixture" };
-    const read = (name: number) => {
-      const { url, release } = readPicture(
-        `https://img.example/${name}.jpg`,
-        credentials
-      );
-      return { release, url: url.catch(() => "failed") };
-    };
-    const left = Array.from({ length: 8 }, (_, index) => read(index));
-    const logo = "https://img.example/99.jpg",
-      letGo = holdPicture(logo),
-      light = readArt(logo, credentials);
+  using _fetch = replaced(
+    globalThis,
+    "fetch",
+    fetching((url: string) => {
+      const { promise, resolve: answer } = Promise.withResolvers<Response>();
+      asked.push({ url, answer });
+      return promise;
+    })
+  );
+  const credentials = { origin: "https://couch.test", token: "fixture" };
+  const read = (name: number) => {
+    const { url, release } = readPicture(
+      `https://img.example/${name}.jpg`,
+      credentials
+    );
+    return { release, url: url.catch(() => "failed") };
+  };
+  const left = Array.from({ length: 8 }, (_, index) => read(index));
+  const logo = "https://img.example/99.jpg",
+    letGo = holdPicture(logo),
+    light = readArt(logo, credentials);
+  await settle();
+  expect(asked).toHaveLength(3);
+  const next = [4, 8, 9, 10].map(read);
+  for (const { release } of left) release();
+  letGo();
+  const failures = [
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    () => new Response("{}", { status: 502 }),
+  ];
+  for (let done = 0; done < 7; done++) {
+    present(asked[done]).answer(failures[done]?.() ?? new Response("picture"));
     await settle();
-    expect(asked).toHaveLength(3);
-    const next = [4, 8, 9, 10].map(read);
-    for (const { release } of left) release();
-    letGo();
-    const failures = [
-      () => Promise.reject(new TypeError("Failed to fetch")),
-      () => new Response("{}", { status: 502 }),
-    ];
-    for (let done = 0; done < 7; done++) {
-      present(asked[done]).answer(
-        failures[done]?.() ?? new Response("picture")
-      );
-      await settle();
-      expect(asked).toHaveLength(Math.min(7, done + 4));
-    }
-    expect(
-      asked
-        .slice(3)
-        .map(({ url }) =>
-          Number(/(?<number>\d+)\.jpg/u.exec(url)?.groups?.number)
-        )
-    ).toEqual([4, 8, 9, 10]);
-    for (const { url } of next) expect(await url).toStartWith("blob:");
-    const urls: unknown[] = await Promise.all(left.map(({ url }) => url));
-    expect(urls).toEqual([
-      "failed",
-      "failed",
-      expect.stringContaining("blob:"),
-      "failed",
-      expect.stringContaining("blob:"),
-      "failed",
-      "failed",
-      "failed",
-    ]);
-    expect(await light).toBeNull();
-    for (const name of [11, 12, 13, 14]) read(name);
-    await settle();
-    expect(asked).toHaveLength(10);
-    for (const { answer } of asked) answer(new Response("picture"));
-    await settle();
-    present(asked[10]).answer(new Response("picture"));
-  } finally {
-    globalThis.fetch = fetch;
+    expect(asked).toHaveLength(Math.min(7, done + 4));
   }
+  expect(
+    asked
+      .slice(3)
+      .map(({ url }) =>
+        Number(/(?<number>\d+)\.jpg/u.exec(url)?.groups?.number)
+      )
+  ).toEqual([4, 8, 9, 10]);
+  for (const { url } of next) expect(await url).toStartWith("blob:");
+  const urls: unknown[] = await Promise.all(left.map(({ url }) => url));
+  expect(urls).toEqual([
+    "failed",
+    "failed",
+    expect.stringContaining("blob:"),
+    "failed",
+    expect.stringContaining("blob:"),
+    "failed",
+    "failed",
+    "failed",
+  ]);
+  expect(await light).toBeNull();
+  for (const name of [11, 12, 13, 14]) read(name);
+  await settle();
+  expect(asked).toHaveLength(10);
+  for (const { answer } of asked) answer(new Response("picture"));
+  await settle();
+  present(asked[10]).answer(new Response("picture"));
 });

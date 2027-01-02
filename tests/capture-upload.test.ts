@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 
-import { byName, jsonIn, replaced } from "./values.fixture";
+import { jsonIn, replaced, present } from "./values.fixture";
 
 const posted: { ready?: boolean; consumed?: boolean; error?: string }[] = [];
 let connection: Connection;
@@ -28,7 +28,8 @@ class Connection {
   close() {}
 }
 test("a connection that takes nothing for a moment costs only that sound; one that stays full ends the share", async () => {
-  const worker = {};
+  posted.length = 0;
+  const worker: { onmessage?: (event: { data: unknown }) => unknown } = {};
   using _self = replaced(globalThis, "self", worker);
   using _post = replaced(
     globalThis,
@@ -37,7 +38,7 @@ test("a connection that takes nothing for a moment costs only that sound; one th
   );
   using _socket = replaced(globalThis, "WebSocket", Connection);
   await import("../src/client/session/capture-audio-worker");
-  const send = (data: unknown) => byName(worker, "onmessage")({ data });
+  const send = (data: unknown) => present(worker.onmessage)({ data });
   await send({ url: "ws://couch" });
   expect(posted).toEqual([{ ready: true }]);
   let ms = 1_000;

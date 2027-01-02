@@ -3,10 +3,14 @@ import { expect, test, jest } from "bun:test";
 import { gamepadReader } from "../src/client/gamepad";
 import { keyPresses } from "../src/client/key-presses";
 import type { NavigationKey } from "../src/shared/protocol";
-import { playing } from "./values.fixture";
+import { standIn } from "./values.fixture";
 
-const pad = (pressed: number[] = [], axes = [0, 0], mapping = "standard") =>
-  playing<Gamepad>({
+const pad = (
+  pressed: number[] = [],
+  axes = [0, 0],
+  mapping: GamepadMappingType = "standard"
+) =>
+  standIn<Gamepad>({
     mapping,
     axes,
     buttons: Array.from({ length: 17 }, (_, index) => ({

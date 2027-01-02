@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import { keepScreenAwake } from "../src/client/screen-wake-lock";
-import { present, playing } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
-class ScreenLock extends EventTarget {
+class ScreenLock extends EventTarget implements WakeLockSentinel {
+  readonly type = "screen";
+  onrelease = null;
   released = false;
   release() {
     return Promise.try(() => {
@@ -20,32 +22,33 @@ function fixture() {
   const locks: ScreenLock[] = [];
   const requests: string[] = [];
   const statuses: string[] = [];
-  const view = Object.assign(new EventTarget(), {
-    isSecureContext: true,
-    navigator: {
-      wakeLock: {
-        request: (type: string) =>
-          Promise.try(() => {
-            requests.push(type);
-            const lock = new ScreenLock();
-            locks.push(lock);
-            return lock;
-          }),
-      },
-    },
-  });
-  const document = Object.assign(new EventTarget(), {
-    defaultView: view,
-    visibilityState: "visible",
-  });
-  const visibility = (state: string) => {
-    document.visibilityState = state;
+  const view = Object.assign(
+    new EventTarget(),
+    standIn<Window & typeof globalThis>({
+      isSecureContext: true,
+      navigator: standIn<Navigator>({
+        wakeLock: {
+          request: (type = "screen") =>
+            Promise.try(() => {
+              requests.push(type);
+              const lock = new ScreenLock();
+              locks.push(lock);
+              return lock;
+            }),
+        },
+      }),
+    })
+  );
+  const document = Object.assign(
+    new EventTarget(),
+    standIn<Document>({ defaultView: view, visibilityState: "visible" })
+  );
+  const visibility = (visibilityState: DocumentVisibilityState) => {
+    Object.assign(document, { visibilityState });
     document.dispatchEvent(new Event("visibilitychange"));
   };
   const start = () =>
-    keepScreenAwake(playing<Document>(document), (status) =>
-      statuses.push(status)
-    );
+    keepScreenAwake(document, (status) => statuses.push(status));
   return { document, view, locks, requests, statuses, visibility, start };
 }
 
@@ -76,7 +79,7 @@ test("a browser that takes the lock back as the page is hidden hasn't refused it
   const f = fixture();
   const stop = f.start();
   await flush();
-  f.document.visibilityState = "hidden";
+  Object.assign(f.document, { visibilityState: "hidden" });
   await present(f.locks[0]).release();
   f.visibility("hidden");
   f.visibility("visible");
@@ -92,7 +95,7 @@ test("after a quick look away the lock taken back is asked for again", async () 
   const f = fixture();
   const stop = f.start();
   await flush();
-  f.document.visibilityState = "hidden";
+  Object.assign(f.document, { visibilityState: "hidden" });
   await present(f.locks[0]).release();
   f.visibility("visible");
   await flush();
@@ -103,9 +106,9 @@ test("after a quick look away the lock taken back is asked for again", async () 
 
 test("a request fails without a refusal when the page is hidden before the answer", async () => {
   const f = fixture(),
-    { request } = f.view.navigator.wakeLock,
-    answer = Promise.withResolvers<ScreenLock>();
-  f.view.navigator.wakeLock.request = () => answer.promise;
+    answer = Promise.withResolvers<ScreenLock>(),
+    asked = spyOn(f.view.navigator.wakeLock, "request");
+  asked.mockImplementation(() => answer.promise);
   const stop = f.start();
   f.visibility("hidden");
   answer.reject(new DOMException("The page is not visible", "NotAllowedError"));
@@ -116,7 +119,7 @@ test("a request fails without a refusal when the page is hidden before the answe
   f.visibility("visible");
   await flush();
   expect(f.statuses).toEqual(["blocked"]);
-  f.view.navigator.wakeLock.request = request;
+  asked.mockRestore();
   f.visibility("hidden");
   f.visibility("visible");
   await flush();

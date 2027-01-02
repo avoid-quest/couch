@@ -1,14 +1,13 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
 import { connectBehind } from "../src/client/session/behind";
-import {
-  present,
-  storageIn,
-  playing,
-  standIn,
-  onceMore,
-} from "./values.fixture";
+import { present, storageIn, standIn } from "./values.fixture";
 
+type Options = Partial<
+  ConstructorParameters<
+    typeof import("@sendspin/sendspin-js").SendspinPlayer
+  >[0]
+>;
 const players: FixturePlayer[] = [];
 let serverNowUs = 0;
 class FixturePlayer {
@@ -21,7 +20,7 @@ class FixturePlayer {
   storedLatencyUs = Number.parseFloat(
     stored.get("sendspin-output-latency-us") ?? ""
   );
-  constructor(readonly options: Record<string, unknown>) {
+  constructor(readonly options: Options) {
     players.push(this);
   }
   async connect() {}
@@ -63,60 +62,12 @@ class FixtureLivePlayer extends FixturePlayer {
     return counted ? this.silences : undefined;
   }
 }
-class FixtureScheduler {
-  queue: { buffer: AudioBuffer; stampUs: number }[] = [];
-  holds = false;
-  sdk?: () => void;
-  starts: { when: number; speed: number; frames: number }[] = [];
-  unreportedOutputLatencySec = 0;
-  constructor(
-    readonly context: Omit<BaseAudioContext, "currentTime"> & {
-      currentTime: number;
-    }
-  ) {}
-  initAudioContext() {}
-  getAudioContext() {
-    return this.context;
-  }
-  getSyncDelayMs() {
-    return 0;
-  }
-  clearBuffers() {
-    this.queue = [];
-  }
-  handleDecodedChunk(chunk: { serverTimeUs: number }) {
-    const buffer = this.context.createBuffer(2, 960, 48_000);
-    buffer.getChannelData(0);
-    this.queue.push({ buffer, stampUs: chunk.serverTimeUs });
-  }
-  processAudioQueue(outputUs = 27_000) {
-    if (this.holds) return;
-    if (this.sdk) return this.sdk();
-    for (const { when, speed, frames } of this.starts.splice(0)) {
-      const source = new AudioBufferSourceNode(this.context);
-      source.buffer = this.context.createBuffer(2, frames, 48_000);
-      source.playbackRate.value = speed;
-      source.start(when, 0);
-    }
-    for (const [index, { buffer, stampUs }] of this.queue.splice(0).entries()) {
-      if (stampUs - outputUs < serverNowUs) continue;
-      let played = buffer;
-      if (index % 2) {
-        played = this.context.createBuffer(2, 961, 48_000);
-        played.getChannelData(0).set(buffer.getChannelData(0));
-      }
-      Object.assign(new AudioBufferSourceNode(this.context), {
-        buffer: played,
-      }).start((stampUs - outputUs) / 1e6);
-    }
-  }
-}
 class FixtureBuffer {
   constructor(readonly length: number) {}
   get duration() {
     return this.length / 48_000;
   }
-  getChannelData() {
+  getChannelData(_channel: number) {
     return new Float32Array(1);
   }
 }
@@ -133,7 +84,7 @@ class Context extends EventTarget {
     start: () => void;
     stop: () => void;
   }[] = [];
-  createBuffer(_channels: number, length: number) {
+  createBuffer(_channels: number, length: number, _sampleRate: number) {
     return new FixtureBuffer(length);
   }
   createConstantSource() {
@@ -192,6 +143,50 @@ class FixtureSource {
     });
   }
 }
+class FixtureScheduler {
+  queue: { buffer: FixtureBuffer; stampUs: number }[] = [];
+  holds = false;
+  sdk?: () => void;
+  starts: { when: number; speed: number; frames: number }[] = [];
+  unreportedOutputLatencySec = 0;
+  constructor(readonly context: Context) {}
+  initAudioContext() {}
+  getAudioContext() {
+    return this.context;
+  }
+  getSyncDelayMs() {
+    return 0;
+  }
+  clearBuffers() {
+    this.queue = [];
+  }
+  handleDecodedChunk(chunk: { serverTimeUs: number }) {
+    const buffer = this.context.createBuffer(2, 960, 48_000);
+    buffer.getChannelData(0);
+    this.queue.push({ buffer, stampUs: chunk.serverTimeUs });
+  }
+  processAudioQueue(outputUs = 27_000) {
+    if (this.holds) return;
+    if (this.sdk) return this.sdk();
+    for (const { when, speed, frames } of this.starts.splice(0)) {
+      const source = new FixtureSource(this.context);
+      source.buffer = this.context.createBuffer(2, frames, 48_000);
+      source.playbackRate.value = speed;
+      source.start(when, 0);
+    }
+    for (const [index, { buffer, stampUs }] of this.queue.splice(0).entries()) {
+      if (stampUs - outputUs < serverNowUs) continue;
+      let given = buffer;
+      if (index % 2) {
+        given = this.context.createBuffer(2, 961, 48_000);
+        given.getChannelData(0).set(buffer.getChannelData(0));
+      }
+      Object.assign(new FixtureSource(this.context), {
+        buffer: given,
+      }).start((stampUs - outputUs) / 1e6);
+    }
+  }
+}
 class PageContext extends Context {}
 const mayRunWorklets = (may: boolean) => {
   if (may) Object.assign(PageContext.prototype, { audioWorklet: {} });
@@ -207,6 +202,13 @@ class FixtureCore {
   timeSyncInfo = { synced: false };
   handleBinaryMessage(_data: ArrayBuffer) {}
 }
+const onThisPhone = async (): Promise<
+  typeof import("../src/client/session/sendspin")
+> => {
+  const again = "../src/client/session/sendspin?phone";
+  // oxlint-disable-next-line typescript/no-unsafe-return -- The page is loaded anew, as on a phone, and an address like this has no type.
+  return import(again);
+};
 const { AudioScheduler, SendspinCore } = await import("@sendspin/sendspin-js");
 type Scheduling = ConstructorParameters<typeof AudioScheduler>[0];
 void mock.module("@sendspin/sendspin-js", () => ({
@@ -334,12 +336,12 @@ function strays(
   const from = 1_300_000;
   const scheduler = new AudioScheduler(
     standIn<Scheduling>({
-      stateManager: playing<Scheduling["stateManager"]>({
+      stateManager: standIn<Scheduling["stateManager"]>({
         isPlaying: true,
         isChunkLive: () => true,
         resetStreamAnchors() {},
       }),
-      timeFilter: playing<Scheduling["timeFilter"]>({
+      timeFilter: standIn<Scheduling["timeFilter"]>({
         is_synchronized: true,
         error: 0,
         drift: 0,
@@ -402,9 +404,7 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
   onAndroid();
   listen(true, false, credentials, "Fixture");
   await settle();
-  const { correctionThresholds } = playing<Scheduling>(
-    present(players.at(-1)).options
-  );
+  const { correctionThresholds } = present(players.at(-1)).options;
   for (const frames of [128, 2880])
     expect(strays(correctionThresholds, frames)).toBeLessThan(0.0031);
   listen(false, false, credentials, "Fixture");
@@ -437,9 +437,7 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
   listen(true, false, credentials, "Fixture");
   await settle();
   for (const frames of [2880, 4800, 240, 128]) {
-    const scheduler = new FixtureScheduler(
-        playing<BaseAudioContext>(new Context())
-      ),
+    const scheduler = new FixtureScheduler(new Context()),
       speeds = [1, 1.003, 1.003, 1, 0.997, 0.997, 0.997, 1.003, 1, 1];
     let when = 0.0101;
     const asked = Array.from({ length: 400 }, (_, i) => {
@@ -482,16 +480,16 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
   await settle();
   for (const rest of [0.000001, 0.19, 0.5, 0.99, 1.01, 1.4]) {
     const context = new Context(),
-      batch = new FixtureScheduler(playing<BaseAudioContext>(context));
+      batch = new FixtureScheduler(context);
     let laterUs = 0;
     const sdk = new AudioScheduler(
       standIn<Scheduling>({
-        stateManager: playing<Scheduling["stateManager"]>({
+        stateManager: standIn<Scheduling["stateManager"]>({
           isPlaying: true,
           isChunkLive: () => true,
           resetStreamAnchors() {},
         }),
-        timeFilter: playing<Scheduling["timeFilter"]>({
+        timeFilter: standIn<Scheduling["timeFilter"]>({
           is_synchronized: true,
           error: 0,
           drift: 0,
@@ -512,7 +510,7 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
     });
     Object.assign(sdk, { gainNode: {}, emitStatusLog() {} });
     for (let i = 0; i < 32; i++) {
-      const buffer = playing<AudioBuffer>(new FixtureBuffer(2880));
+      const buffer = standIn<AudioBuffer>(new FixtureBuffer(2880));
       sdk["audioBufferQueue"].push({
         serverTime: 1_070_000 + i * 60_000,
         buffer,
@@ -544,7 +542,7 @@ const plays = (context: Context, clockMs: number) => {
 };
 const openScheduler = () => {
   const context = new Context(),
-    scheduler = new FixtureScheduler(playing<BaseAudioContext>(context));
+    scheduler = new FixtureScheduler(context);
   scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 1_000_000 });
   return { context, scheduler };
 };
@@ -656,8 +654,8 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
   };
   const near = { responseStart: 104 },
     far = { responseStart: 140 },
-    pcm = ["pcm", "opus"],
-    opus = ["opus", "pcm"];
+    pcm: Options["codecs"] = ["pcm", "opus"],
+    opus: Options["codecs"] = ["opus", "pcm"];
   try {
     expect(await offers(near, far)).toEqual(pcm);
     expect(await offers({ responseStart: 112 }, far)).toEqual(opus);
@@ -775,7 +773,7 @@ async function openPhone(wanted?: { codec: "pcm" }, play = listen) {
       baseLatency: 1024 / 48_000,
       outputLatency: 0.2067,
     }),
-    scheduler = new FixtureScheduler(playing<BaseAudioContext>(context)),
+    scheduler = new FixtureScheduler(context),
     core = new FixtureCore();
   scheduler.holds = true;
   phone.syncInfo.outputLatencyMs = 228;
@@ -1044,9 +1042,7 @@ test("a Live listener is behind while it falls silent in most of the last 5 seco
 test("a phone needs longer for a group's start on a new output, and not where the group plays already", async () => {
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
-  const page = await onceMore<typeof import("../src/client/session/sendspin")>(
-    "../src/client/session/sendspin?phone"
-  );
+  const page = await onThisPhone();
   for (const { need, joins } of [
     { joins: false },
     { need: 240, joins: false },
@@ -1084,16 +1080,14 @@ test("a phone starts what was queued before the tap, and keeps looking at its cl
   giveWebAudio();
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
-  const phone = await onceMore<typeof import("../src/client/session/sendspin")>(
-    "../src/client/session/sendspin?phone"
-  );
+  const phone = await onThisPhone();
   phone.listen(true, false, credentials, "Fixture");
   await settle();
   const started = spyOn(FixtureSource.prototype, "start"),
     now = spyOn(performance, "now");
   const open = (state: string) => {
     const context = Object.assign(new Context(), { state }),
-      scheduler = new FixtureScheduler(playing<BaseAudioContext>(context));
+      scheduler = new FixtureScheduler(context);
     Object.assign(scheduler, {
       clockSource: { getEstimatedTime: (timeSec: number) => timeSec },
     });
@@ -1143,13 +1137,11 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
   giveWebAudio();
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
-  const phone = await onceMore<typeof import("../src/client/session/sendspin")>(
-    "../src/client/session/sendspin?phone"
-  );
+  const phone = await onThisPhone();
   phone.listen(true, false, credentials, "Fixture");
   await settle();
   const context = new Context(),
-    scheduler = new FixtureScheduler(playing<BaseAudioContext>(context)),
+    scheduler = new FixtureScheduler(context),
     clockSource = {
       getEstimatedTime: (timeSec: number, _nowMs: number) => timeSec,
     };

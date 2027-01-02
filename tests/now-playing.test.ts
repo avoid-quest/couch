@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
 
-import { onceMore } from "./values.fixture";
-
 const phone =
   "Mozilla/5.0 (Linux; Android 10; K) Chrome/161.0.0.0 Mobile Safari/537.36";
 const computer =
@@ -63,8 +61,9 @@ async function page(userAgent: string) {
     },
   });
   const path = `../src/client/session/now-playing.ts?page=${pages++}`;
-  const player =
-    await onceMore<typeof import("../src/client/session/now-playing")>(path);
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- Each page loads it anew, and an address like this has no type.
+  const player: typeof import("../src/client/session/now-playing") =
+    await import(path);
   const { setTimeout, clearTimeout } = globalThis;
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 0,

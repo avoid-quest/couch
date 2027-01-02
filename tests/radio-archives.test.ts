@@ -25,7 +25,7 @@ import lylSearch from "./fixtures/archives/lyl-search.json";
 import mixcloudCloudcasts from "./fixtures/archives/mixcloud-cloudcasts.json";
 import mixcloudPlaylists from "./fixtures/archives/mixcloud-playlists.json";
 import mixcloudUser from "./fixtures/archives/mixcloud-user.json";
-import { present, fetching, jsonIn } from "./values.fixture";
+import { present, jsonIn } from "./values.fixture";
 
 const realFetch = catalogueTransport.fetch;
 afterEach(() => {
@@ -35,21 +35,18 @@ type Query = { query?: string; variables?: Record<string, unknown> };
 type Route = (url: URL, body?: Query) => Response | undefined;
 function serve(...routes: Route[]) {
   const asked: string[] = [];
-  catalogueTransport.fetch = fetching((asks, init) => {
-    const url = new URL(asks);
+  const answer = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
     asked.push(url.href);
-    const body =
-      typeof init?.body === "string"
-        ? init.body
-        : init?.body instanceof Uint8Array
-          ? new TextDecoder().decode(init.body)
-          : undefined;
+    const body = await request.text();
     for (const route of routes) {
       const response = route(url, body ? jsonIn<Query>(body) : undefined);
       if (response) return response;
     }
     throw new TypeError(`Unexpected request ${url.href}`);
-  });
+  };
+  catalogueTransport.fetch = Object.assign(answer, { preconnect() {} });
   return asked;
 }
 const lylGraphql: Route = (url, body) => {

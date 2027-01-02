@@ -17,7 +17,7 @@ import type {
   DeviceSummary,
   PlaybackSummary,
 } from "../src/shared/protocol";
-import { present, standIn, playing } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const device = (
   id: string,
@@ -51,7 +51,7 @@ describe("Play on", () => {
 });
 
 const plays = (running?: true) =>
-  standIn<Partial<ClientSessionState>>({
+  standIn<ClientSessionState>({
     playbacks: [
       {
         id: "film",
@@ -398,8 +398,10 @@ const picked = (displaySurface?: string) =>
   shareTitle({
     source: standIn<LiveSource>({ kind: "screen", name: "Laptop · Screen" }),
     surface: "window",
-    stream: playing<MediaStream>({
-      getVideoTracks: () => [{ getSettings: () => ({ displaySurface }) }],
+    stream: standIn<MediaStream>({
+      getVideoTracks: () => [
+        standIn<MediaStreamTrack>({ getSettings: () => ({ displaySurface }) }),
+      ],
     }),
   });
 test("a share is named by what was picked, not by what was asked for", () => {
@@ -408,12 +410,8 @@ test("a share is named by what was picked, not by what was asked for", () => {
   expect(picked()).toBe("Window");
 });
 
-const report = (entries: Record<string, object>) =>
-  playing<RTCStatsReport>(
-    new Map(
-      Object.entries(entries).map(([id, value]) => [id, { id, ...value }])
-    )
-  );
+const report = (entries: Record<string, object>): RTCStatsReport =>
+  new Map(Object.entries(entries).map(([id, value]) => [id, { id, ...value }]));
 describe("routes", () => {
   test("read the selected candidate pair: relayed when either end's candidate is the relay's", () => {
     expect(

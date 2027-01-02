@@ -10,7 +10,7 @@ import type {
 } from "electron";
 
 import type { CaptureSource } from "../src/shared/capture";
-import { present, standIn, byName, playing } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const bundle = await Bun.build({
   entrypoints: ["app/capture.ts"],
@@ -49,6 +49,7 @@ function harness(
   let now = 1000;
   let check!: Check, request!: Request, display!: Display;
   let url = "http://localhost:4100";
+  let address: string | null = url;
   const mainFrame = { url };
   const contents = standIn<WebContents>({
     mainFrame: standIn<WebFrameMain>(mainFrame),
@@ -96,7 +97,7 @@ function harness(
   });
   const capture = module.exports.createCapture(
     () => contents,
-    () => url,
+    () => address,
     "http://localhost:4100"
   );
   capture.install();
@@ -111,8 +112,9 @@ function harness(
     navigate(next: string) {
       mainFrame.url = next;
     },
-    selectCouch(next: string) {
-      url = next;
+    selectCouch(next: string | null) {
+      address = next;
+      url = next ?? "";
     },
     check(
       permission: Parameters<Check>[1],
@@ -310,7 +312,7 @@ test("a saved Couch address grants its window's origin and nothing else", async 
     "this computer's Couch"
   );
   for (const saved of [null, "not an address"]) {
-    byName(h, "selectCouch")(saved);
+    h.selectCouch(saved);
     h.navigate("https://couch.local:4100/");
     await expect(h.capture.sources()).rejects.toThrow("this computer's Couch");
     expect(
@@ -377,8 +379,7 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   let answer = 0;
   const h = remote(() => Promise.resolve({ response: answer }));
   await h.capture.sources();
-  const prepare = byName(h.capture, "prepare");
-  await prepare({
+  await h.capture.prepare({
     kind: "screen",
     sourceId: screen.id,
     audio: true,
@@ -519,17 +520,22 @@ test("native capture consumes only a fresh local microphone grant, once", async 
 });
 
 function helperWindow(origin: string) {
-  const target = Object.assign(new EventEmitter(), {
-    mainFrame: { url: `${origin}/capture-audio.html`, detached: false },
-    isDestroyed: () => false,
-  });
-  return { target, contents: playing<WebContents>(target) };
+  return Object.assign(
+    new EventEmitter(),
+    standIn<WebContents>({
+      mainFrame: standIn<WebFrameMain>({
+        url: `${origin}/capture-audio.html`,
+        detached: false,
+      }),
+      isDestroyed: () => false,
+    })
+  );
 }
 
 test("the hidden browser capture frame receives only its owner's temporary microphone grant", async () => {
   const h = harness();
-  const { target, contents } = helperWindow("http://localhost:4100");
-  const { contents: other } = helperWindow("http://localhost:4100");
+  const contents = helperWindow("http://localhost:4100");
+  const other = helperWindow("http://localhost:4100");
   expect(() => h.capture.delegateMicrophone(contents)).toThrow(
     "No current microphone"
   );
@@ -544,7 +550,13 @@ test("the hidden browser capture frame receives only its owner's temporary micro
     h.check("media", { mediaType: "audio", isMainFrame: false }, contents)
   ).toBe(false);
   expect(h.check("display-capture", {}, contents)).toBe(false);
-  target.emit("did-start-navigation", {}, target.mainFrame.url, false, true);
+  contents.emit(
+    "did-start-navigation",
+    {},
+    contents.mainFrame.url,
+    false,
+    true
+  );
   expect(h.check("media", { mediaType: "audio" }, contents)).toBe(false);
   h.capture.delegateMicrophone(contents);
   h.navigate("https://elsewhere.example");
@@ -574,7 +586,7 @@ test("a window that left Couch gets nothing, even when it says it is still there
 
 test("a helper that shows another page than Couch's never gets the microphone", async () => {
   const h = harness();
-  const { target, contents: helper } = helperWindow("https://foreign.example");
+  const helper = helperWindow("https://foreign.example");
   await h.capture.prepare({ kind: "microphone" });
   expect(() => h.capture.delegateMicrophone(helper)).toThrow(
     "No current microphone"
@@ -582,7 +594,9 @@ test("a helper that shows another page than Couch's never gets the microphone", 
   expect(h.check("media", { mediaType: "audio" }, helper)).toBe(false);
   expect(h.request("media", ["audio"], true, helper)).toBe(false);
 
-  target.mainFrame.url = "http://localhost:4100/capture-audio.html";
+  Object.assign(helper.mainFrame, {
+    url: "http://localhost:4100/capture-audio.html",
+  });
   h.capture.delegateMicrophone(helper);
   expect(h.check("media", { mediaType: "audio" }, helper)).toBe(true);
 });
