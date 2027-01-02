@@ -16,6 +16,7 @@ import {
   useSearchGroups,
   whoMayLead,
 } from "../src/client/sections/find/search-groups";
+import { shapeOf } from "../src/client/sections/find/search-hits";
 import {
   collectionLabel,
   useSearchAction,
@@ -669,23 +670,28 @@ const leadOf = (query: string, without?: string[]) => {
   return lead && `${lead.title}, ${lead.source}`;
 };
 
-const labelOf = (
-  provider: ProviderId,
-  kind: ProviderItem["kind"],
-  url: string
-) => collectionLabel(standIn<ProviderItem>({ provider, kind, url }));
-test("a channel is called one wherever it was found, and a collection or a single item never is", () => {
-  for (const [provider, url] of [
-    ["twitch", "https://www.twitch.tv/nprmusic"],
-    ["youtube", "https://www.youtube.com/@nprmusic"],
-    ["bandcamp", "https://khruangbin.bandcamp.com"],
-  ] as const) {
-    expect(labelOf(provider, "channel", url)).toBe("Channel");
-    expect(labelOf(provider, "collection", url)).toBe(
-      provider === "bandcamp" ? "Album" : "List"
-    );
-    expect(labelOf(provider, "media", url)).toBeUndefined();
-  }
+const shapes = (provider: ProviderId, url: string) =>
+  (["channel", "collection", "media"] as const).map((kind) =>
+    shapeOf(
+      standIn<SearchHit>({
+        source: providerNames[provider],
+        collection: collectionLabel(
+          standIn<ProviderItem>({ provider, kind, url })
+        ),
+      })
+    )
+  );
+test("a channel found online has a square picture, a Twitch category a poster and a video its own", () => {
+  expect(shapes("twitch", "https://www.twitch.tv/nprmusic")).toEqual([
+    "square",
+    "poster",
+    "video",
+  ]);
+  expect(shapes("youtube", "https://www.youtube.com/@nprmusic")).toEqual([
+    "square",
+    "video",
+    "video",
+  ]);
 });
 
 test("what leads is what people mean, on what the sources really answered", () => {
