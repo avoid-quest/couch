@@ -14,7 +14,11 @@ import { useSessionGate } from "@/session/session-context";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { receiverStatus } from "@/session/where-it-plays";
 
-import type { PlaybackSummary } from "../../../shared/protocol";
+import type {
+  DeviceSummary,
+  Output,
+  PlaybackSummary,
+} from "../../../shared/protocol";
 import { useShell } from "./shell-context";
 import {
   Artwork,
@@ -23,6 +27,82 @@ import {
   useShownItem,
   WelcomeStage,
 } from "./WelcomeStage";
+
+const isThis = (output: Output) => output.deviceId === deviceId();
+const isSeen = (playback: PlaybackSummary, output: Output) =>
+  output.picture && !playback.audioOnly;
+
+function placeOf(count: number) {
+  if (count === 1) return `this ${deviceKind()}`;
+  return count === 2 ? "both" : `all ${count}`;
+}
+
+function wordsOf(
+  own: Output,
+  playback: PlaybackSummary,
+  isBlocked: boolean,
+  isInSync: boolean
+) {
+  if (own.error) return own.error;
+  if (isBlocked) return "Sound is waiting for a tap.";
+  if (own.state === "joining") return `Starting on this ${deviceKind()}…`;
+  if (!isInSync) return undefined;
+  const what = isSeen(playback, own) ? "it" : "the music";
+  return deviceKind() === "phone"
+    ? `In sync. Take this phone to another room and ${what} comes along.`
+    : "In sync.";
+}
+
+function DeviceRow({
+  device,
+  output,
+  hasVolume,
+  state,
+  connected,
+  run,
+}: {
+  device: DeviceSummary;
+  output: Output;
+  hasVolume: boolean;
+  state: ClientSessionState;
+  connected: boolean;
+  run: ReturnType<typeof useSessionGate>["run"];
+}) {
+  const isOwn = isThis(output);
+  const name = isOwn ? `This ${deviceKind()}` : device.name;
+  const status = isOwn ? "" : receiverStatus(output);
+  return (
+    <li
+      data-nav-row
+      aria-label={name}
+      className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-3"
+    >
+      <DeviceIcon device={device} className="size-5" />
+      <span className="text-body flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className="[overflow-wrap:anywhere]">{name}</span>
+        {status && (
+          <span
+            className={cn(
+              "text-meta",
+              output.error ? "text-foreground" : "text-muted-foreground"
+            )}
+          >
+            {status}
+          </span>
+        )}
+      </span>
+      {output.sound && hasVolume && (
+        <PlaybackVolume
+          state={state}
+          connected={connected}
+          run={run}
+          targetDeviceId={device.id}
+          className="col-start-2 -ml-2.5"
+        />
+      )}
+    </li>
+  );
+}
 
 export function PlayingOn({
   state,
@@ -40,14 +120,9 @@ export function PlayingOn({
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when it lets no sound out.
   useEffect(() => onBlocked(setIsBlocked), []);
   const isPaused = playback.status === "paused";
-  const own = playback.outputs.find((output) => output.deviceId === deviceId());
+  const isLive = playback.mode === "live";
+  const own = playback.outputs.find(isThis);
   const count = playback.outputs.filter((output) => !output.error).length;
-  const place =
-    count === 1
-      ? `this ${deviceKind()}`
-      : count === 2
-        ? "both"
-        : `all ${count}`;
   const devices = playback.outputs
     .toSorted((a, b) => Number(b === own) - Number(a === own))
     .flatMap((output) => {
@@ -70,19 +145,7 @@ export function PlayingOn({
   });
   if (!own) return null;
   const isInSync = playback.delivery === "scheduled" && count > 1 && !isPaused;
-  const words = own.error ? (
-    own.error
-  ) : isBlocked ? (
-    "Sound is waiting for a tap."
-  ) : own.state === "joining" ? (
-    `Starting on this ${deviceKind()}…`
-  ) : isInSync ? (
-    <>
-      In sync.
-      {deviceKind() === "phone" &&
-        ` Take this phone to another room and ${own.picture && !playback.audioOnly ? "it" : "the music"} comes along.`}
-    </>
-  ) : undefined;
+  const words = wordsOf(own, playback, isBlocked, isInSync);
   const names = (
     <span className="grid min-w-0 text-left">
       <span className="text-body line-clamp-3 font-semibold [overflow-wrap:anywhere]">
@@ -100,7 +163,7 @@ export function PlayingOn({
       title={
         own.error
           ? `Can't play on this ${deviceKind()}`
-          : `${isPaused ? "Paused" : "Playing"} on ${place}`
+          : `${isPaused ? "Paused" : "Playing"} on ${placeOf(count)}`
       }
       description={words && <output className="block">{words}</output>}
     >
@@ -111,7 +174,7 @@ export function PlayingOn({
             className="max-w-28 rounded-md [--art-height:4rem] lg:hidden"
           />
           <div className="min-w-0 flex-1">
-            {own.picture && !playback.audioOnly ? (
+            {isSeen(playback, own) ? (
               <Button
                 variant="link"
                 className="text-foreground h-auto w-full justify-start p-0 whitespace-normal"
@@ -124,7 +187,7 @@ export function PlayingOn({
               names
             )}
           </div>
-          {playback.mode !== "live" && (
+          {!isLive && (
             <Button
               variant="ghost"
               size="icon"
@@ -150,48 +213,19 @@ export function PlayingOn({
           )}
         </div>
         <ul className="grid gap-3">
-          {devices.map(({ device, output }) => {
-            const isOwn = output === own;
-            const status = isOwn ? "" : receiverStatus(output);
-            return (
-              <li
-                key={device.id}
-                data-nav-row
-                aria-label={isOwn ? `This ${deviceKind()}` : device.name}
-                className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-3"
-              >
-                <DeviceIcon device={device} className="size-5" />
-                <span className="text-body flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  <span className="[overflow-wrap:anywhere]">
-                    {isOwn ? `This ${deviceKind()}` : device.name}
-                  </span>
-                  {status && (
-                    <span
-                      className={cn(
-                        "text-meta",
-                        output.error
-                          ? "text-foreground"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      {status}
-                    </span>
-                  )}
-                </span>
-                {output.sound &&
-                  (isOwn ||
-                    (device.sharing?.audio && playback.mode !== "live")) && (
-                    <PlaybackVolume
-                      state={state}
-                      connected={connected}
-                      run={run}
-                      targetDeviceId={device.id}
-                      className="col-start-2 -ml-2.5"
-                    />
-                  )}
-              </li>
-            );
-          })}
+          {devices.map(({ device, output }) => (
+            <DeviceRow
+              key={device.id}
+              device={device}
+              output={output}
+              hasVolume={
+                output === own || (device.sharing?.audio === true && !isLive)
+              }
+              state={state}
+              connected={connected}
+              run={run}
+            />
+          ))}
         </ul>
       </div>
       <div className="grid gap-3 max-lg:mt-auto lg:justify-items-start">

@@ -8,6 +8,7 @@ import {
   useState,
   type ErrorInfo,
   type PropsWithChildren,
+  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -53,6 +54,7 @@ import { StatusLine } from "./StatusLine";
 import { useTrayStatus } from "./tray-status";
 import { useTvKeys } from "./tv-keys";
 import { useTvName } from "./tv-name";
+import { TvScreens } from "./TvScreens";
 import { useShellValue } from "./useShellValue";
 
 const DigitalClock = lazyPart(() =>
@@ -64,14 +66,6 @@ const FirstRun = lazyPart(() =>
   import("@/sections/shell/FirstRun").then((loaded) => ({
     default: loaded.FirstRun,
   }))
-);
-const TvAppearancePreview = lazyPart(() =>
-  import("./TvAppearancePreview").then((loaded) => ({
-    default: loaded.TvAppearancePreview,
-  }))
-);
-const TvRest = lazyPart(() =>
-  import("./TvRest").then((loaded) => ({ default: loaded.TvRest }))
 );
 const PairingPage = lazyPart(() => import("./PairingPage"));
 
@@ -232,36 +226,153 @@ function SectionTabs({ className }: { className: string }) {
   );
 }
 
+type Gate = ReturnType<typeof useSessionGate>;
+
+function AppHeader({
+  ref,
+  hidden,
+  gate: { tvPresentation, credentials, connected },
+  installationName,
+  tvName,
+  status,
+  onShortcuts,
+}: {
+  ref: RefObject<HTMLElement | null>;
+  hidden: boolean;
+  gate: Gate;
+  installationName: string | undefined;
+  tvName: string;
+  status: ReactNode;
+  onShortcuts: (opener: HTMLElement | null) => void;
+}) {
+  const { pathname } = useLocation();
+  const { section, statusLabel } = useShell();
+  const settingsPage = settingsPageForPath(pathname) ?? "";
+  return (
+    <header
+      ref={ref}
+      hidden={hidden}
+      className="app-header drag-region @container/header sticky top-0 z-30 shrink-0"
+    >
+      <div className="app-header-controls drag-region window-controls-inset">
+        <div className="app-header-couch flex min-w-0 items-center">
+          {tvPresentation ? (
+            <span className="text-body text-soft flex min-w-0 items-center gap-2.5">
+              <CouchMark connected={connected} />
+              <span className="truncate">{tvName}</span>
+            </span>
+          ) : (
+            <CouchSwitch
+              key={pathname}
+              credentials={credentials}
+              connected={connected}
+              status={statusLabel}
+              installationName={installationName}
+              onShortcuts={section !== "Remote" ? onShortcuts : undefined}
+            />
+          )}
+        </div>
+        <SectionTabs className="app-header-nav touch:hidden tv:flex" />
+        <div className="app-header-search">
+          {pathname !== "/" && (
+            <div className="touch:hidden tv:contents contents">
+              <PlayingNowButton />
+            </div>
+          )}
+          <HeaderSearch className="touch:max-w-none max-w-90 flex-1" />
+          <ShareControl />
+        </div>
+        {tvPresentation && (
+          <LoadBoundary title="Clock didn't load" onError={ignore}>
+            <DigitalClock className="text-muted-foreground" />
+          </LoadBoundary>
+        )}
+      </div>
+      <div
+        data-app-status
+        className="flex flex-wrap items-center gap-2 px-(--gutter) pb-3 empty:hidden"
+      >
+        {!["updates", "device-updates"].includes(settingsPage) && <UpdateCue />}
+      </div>
+      {status && (
+        <div className="grid gap-3 px-(--gutter) pb-3 empty:hidden">
+          {status}
+        </div>
+      )}
+    </header>
+  );
+}
+
+function AppFooter({
+  ref,
+  hidden,
+  isShown,
+  isCovered,
+  gate: { state, connected, run },
+  line,
+}: {
+  ref: RefObject<HTMLDivElement | null>;
+  hidden: boolean;
+  isShown: boolean;
+  isCovered: boolean;
+  gate: Gate;
+  line: ReturnType<typeof useLine>;
+}) {
+  const { current, active, openPlayer } = useShell();
+  const isOver = ["error", "ended"].includes(state?.player.status ?? "");
+  const isPlaying = !isCovered && !!current && (active || isOver);
+  const playsElsewhere =
+    !!state?.playsOn && state.playsOn.deviceId !== deviceId();
+  const hasPlace = !isCovered && !isPlaying && (playsElsewhere || !!current);
+  return (
+    <div ref={ref} className="app-footer" hidden={hidden}>
+      {isShown && (
+        <>
+          <NoticeAlone line={line} at={isPlaying ? "inside" : "bar"} />
+          <SharingLine />
+        </>
+      )}
+      {isPlaying && !hidden && state && (
+        <NowPlayingBar
+          news={line}
+          state={state}
+          connected={connected}
+          run={run}
+          onOpen={openPlayer}
+        />
+      )}
+      {hasPlace && state && (
+        <PlaceBar state={state} connected={connected} run={run} />
+      )}
+      <SectionTabs className="touch:flex tv:hidden hidden" />
+    </div>
+  );
+}
+// oxlint-disable-next-line complexity -- The shell puts its parts together: nearly each condition shows or hides one of them.
 function ShellChrome({ children }: PropsWithChildren) {
   const shell = useShell();
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [previewMounted, setPreviewMounted] = useState(false);
-  const shortcutsOpener = useRef<HTMLElement>(null);
+  const gate = useSessionGate();
+  const { nativeHost, localHost, tvPresentation, credentials, state } = gate;
+  const { section, statusLabel } = shell;
   const { pathname } = useLocation();
-  const {
-    nativeHost,
-    localHost,
-    tvPresentation,
-    credentials,
-    state,
-    details,
-    pairingRequired,
-    connected,
-    run,
-  } = useSessionGate();
-  useNativeWindowTitle(nativeHost, state, connected, details?.name);
-  const { section, statusLabel, active, current } = shell;
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsOpener = useRef<HTMLElement>(null);
+  const [previewMounted, setPreviewMounted] = useState(false);
+  if (tvPresentation && state?.appearance?.preview && !previewMounted)
+    setPreviewMounted(true);
+  const name = gate.details?.name;
+  const installationName = state?.installationName ?? name;
+  useNativeWindowTitle(nativeHost, state, gate.connected, name);
   useTrayStatus(statusLabel);
-  const setupPending = useFirstRun(credentials);
-  const device = usePlaybackDevice();
   useTvKeys(tvPresentation, {
     onHome: () => shell.changeSection("Home"),
     onInfo: () => {
       if (section !== "Now") shell.openPlayer("info");
     },
   });
-  const player = state?.player;
-  const paired = !!credentials && !pairingRequired;
+  const device = usePlaybackDevice();
+  const setupPending = useFirstRun(credentials);
+  const paired = !!credentials && !gate.pairingRequired;
   useShellReady(!localHost || paired);
   const playerVisible = useMatches({
     select: (matches) => matches.some((match) => match.routeId === "/now"),
@@ -272,31 +383,15 @@ function ShellChrome({ children }: PropsWithChildren) {
   const onPlayer = paired && playerVisible;
   const isWelcome = paired && pathname === welcomePath;
   useIdleCursor(tvPresentation && !onPlayer);
-  const installationName = state?.installationName ?? details?.name;
   const tvName = useTvName();
   useRememberCouchName(installationName);
-  const nowPlaying =
-    !!current &&
-    (active || player?.status === "error" || player?.status === "ended") &&
-    !playerVisible &&
-    !remoteVisible;
-  const playsElsewhere =
-    !!state?.playsOn && state.playsOn.deviceId !== deviceId();
-  const showsPlace =
-    !nowPlaying &&
-    !playerVisible &&
-    !remoteVisible &&
-    (playsElsewhere || !!current);
   const footer = useRef<HTMLDivElement>(null);
   const hasFooter = paired && !setupPending && !onPlayer && !isWelcome;
   useBottomBar(footer, hasFooter);
   const header = useRef<HTMLElement>(null);
   useTopBar(header, paired && !setupPending);
-
   const line = useLine();
   const status = <ConnectionStatus />;
-  if (tvPresentation && state?.appearance?.preview && !previewMounted)
-    setPreviewMounted(true);
 
   if (credentials && device && setupPending)
     return (
@@ -317,29 +412,16 @@ function ShellChrome({ children }: PropsWithChildren) {
       )}
     >
       <main id="main" className="flex flex-1 flex-col">
-        {tvPresentation && paired && (
-          <LoadBoundary title="Rest screen didn't load" onError={ignore}>
-            <TvRest
-              playing={
-                player?.status === "playing" || player?.status === "loading"
-              }
-            />
-          </LoadBoundary>
-        )}
-        {tvPresentation && previewMounted && state?.appearance && (
-          <LoadBoundary
-            title="Display size preview didn't load"
-            onError={(error) => {
+        {tvPresentation && (
+          <TvScreens
+            gate={gate}
+            isPaired={paired}
+            isPreviewing={previewMounted}
+            onPreviewFailed={(error) => {
               setPreviewMounted(false);
               failed("Display size preview didn't load", error);
             }}
-          >
-            <TvAppearancePreview
-              appearance={state.appearance}
-              credentials={credentials}
-              connected={connected}
-            />
-          </LoadBoundary>
+          />
         )}
         <div
           className="tv-browser flex flex-1 flex-col"
@@ -347,66 +429,18 @@ function ShellChrome({ children }: PropsWithChildren) {
         >
           <output className="sr-only">{statusLabel}</output>
           {paired && (
-            <header
+            <AppHeader
               ref={header}
               hidden={onPlayer || isWelcome}
-              className="app-header drag-region @container/header sticky top-0 z-30 shrink-0"
-            >
-              <div className="app-header-controls drag-region window-controls-inset">
-                <div className="app-header-couch flex min-w-0 items-center">
-                  {tvPresentation ? (
-                    <span className="text-body text-soft flex min-w-0 items-center gap-2.5">
-                      <CouchMark connected={connected} />
-                      <span className="truncate">{tvName}</span>
-                    </span>
-                  ) : (
-                    <CouchSwitch
-                      key={pathname}
-                      credentials={credentials}
-                      connected={connected}
-                      status={statusLabel}
-                      installationName={installationName}
-                      onShortcuts={
-                        section !== "Remote"
-                          ? (opener) => {
-                              shortcutsOpener.current = opener;
-                              setShortcutsOpen(true);
-                            }
-                          : undefined
-                      }
-                    />
-                  )}
-                </div>
-                <SectionTabs className="app-header-nav touch:hidden tv:flex" />
-                <div className="app-header-search">
-                  {pathname !== "/" && (
-                    <div className="touch:hidden tv:contents contents">
-                      <PlayingNowButton />
-                    </div>
-                  )}
-                  <HeaderSearch className="touch:max-w-none max-w-90 flex-1" />
-                  <ShareControl />
-                </div>
-                {tvPresentation && (
-                  <LoadBoundary title="Clock didn't load" onError={ignore}>
-                    <DigitalClock className="text-muted-foreground" />
-                  </LoadBoundary>
-                )}
-              </div>
-              <div
-                data-app-status
-                className="flex flex-wrap items-center gap-2 px-(--gutter) pb-3 empty:hidden"
-              >
-                {!["updates", "device-updates"].includes(
-                  settingsPageForPath(pathname) ?? ""
-                ) && <UpdateCue />}
-              </div>
-              {!onPlayer && (
-                <div className="grid gap-3 px-(--gutter) pb-3 empty:hidden">
-                  {status}
-                </div>
-              )}
-            </header>
+              gate={gate}
+              installationName={installationName}
+              tvName={tvName}
+              status={!onPlayer && status}
+              onShortcuts={(opener) => {
+                shortcutsOpener.current = opener;
+                setShortcutsOpen(true);
+              }}
+            />
           )}
           <AppPage>
             {!paired ? (
@@ -436,29 +470,14 @@ function ShellChrome({ children }: PropsWithChildren) {
             )}
           </AppPage>
           {paired && (
-            <div
+            <AppFooter
               ref={footer}
-              className="app-footer"
               hidden={onPlayer || isWelcome}
-            >
-              {hasFooter && (
-                <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />
-              )}
-              {hasFooter && <SharingLine />}
-              {nowPlaying && !isWelcome && state && (
-                <NowPlayingBar
-                  news={line}
-                  state={state}
-                  connected={connected}
-                  run={run}
-                  onOpen={shell.openPlayer}
-                />
-              )}
-              {showsPlace && state && (
-                <PlaceBar state={state} connected={connected} run={run} />
-              )}
-              <SectionTabs className="touch:flex tv:hidden hidden" />
-            </div>
+              isShown={hasFooter}
+              isCovered={playerVisible || remoteVisible}
+              gate={gate}
+              line={line}
+            />
           )}
           {!hasFooter && <NoticeAlone line={line} at="top" />}
         </div>

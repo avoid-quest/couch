@@ -71,24 +71,28 @@ function CouchName({
   );
 }
 
-export function FirstRun({
-  credentials,
-  device,
-}: {
-  credentials: Credentials;
-  device: NonNullable<ReturnType<typeof usePlaybackDevice>>;
-}) {
-  const { host, state, details, connected, remoteControlEnabled } =
-    useSessionGate();
+function useSharing(
+  credentials: Credentials,
+  {
+    isNew,
+    isFinishing,
+    isShared,
+    connected,
+  }: {
+    isNew: boolean;
+    isFinishing: boolean;
+    isShared: boolean | undefined;
+    connected: boolean;
+  }
+) {
   const saveShared = (enabled: boolean) =>
     apiSend(credentials, "/api/settings/sharing", { enabled }, "POST", 10_000);
-  const finish = useMutation({ mutationFn: () => device.completeLocalSetup() });
-  const [shareError, setShareError] = useState<Error | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const share = useMutation({
     scope,
     mutationFn: () => saveShared(true),
-    onSuccess: () => setShareError(null),
-    onError: setShareError,
+    onSuccess: () => setError(null),
+    onError: setError,
   });
   const leave = useMutation({
     scope,
@@ -97,27 +101,97 @@ export function FirstRun({
       await then();
     },
   });
-  const busy = finish.isPending || leave.isPending;
-  const isShared = details?.remoteControlEnabled;
   const { mutate: startSharing } = share;
   const sharesByItself =
-    device.isNew &&
-    connected &&
-    isShared === false &&
-    share.isIdle &&
-    leave.isIdle;
+    isNew && connected && isShared === false && share.isIdle && leave.isIdle;
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A new Couch goes on the network once Core answers.
   useEffect(() => {
     if (sharesByItself) startSharing();
   }, [sharesByItself, startSharing]);
-  const isWaiting = share.isError && !busy;
+  const isWaiting = share.isError && !isFinishing && !leave.isPending;
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer asks Core again.
   useEffect(() => {
     if (!isWaiting) return;
     const again = setInterval(() => startSharing(), againMs);
     return () => clearInterval(again);
   }, [isWaiting, startSharing]);
-  const isUnnamed = state?.installationName === UNNAMED_COUCH;
+  return {
+    share,
+    leave,
+    error: leave.error ?? error,
+    isToAsk: !isNew && isShared === false && share.isIdle,
+  };
+}
+
+function ScanStep({
+  credentials,
+  name,
+  onName,
+  failure,
+  children,
+}: {
+  credentials: Credentials;
+  name: string | undefined;
+  onName: (name: string) => Promise<unknown>;
+  failure: ReactNode;
+  children: ReactNode;
+}) {
+  const { host, remoteControlEnabled } = useSessionGate();
+  const url = remoteControlEnabled
+    ? host?.urls.find(
+        (value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname)
+      )
+    : undefined;
+  return (
+    <Onboarding
+      key="scan"
+      title="Scan with your phone"
+      description={
+        <p>No app, no account. Everyone on this Wi-Fi can join the same way.</p>
+      }
+      object={
+        url ? (
+          <SetupQr url={url} credentials={credentials} address />
+        ) : failure ? undefined : (
+          <output className="text-body text-muted-foreground block max-w-60">
+            Looking for this computer&apos;s network address…
+          </output>
+        )
+      }
+      data-tv-navigation-scope
+    >
+      {name && <CouchName name={name} onSave={onName} />}
+      {failure}
+      {url?.startsWith("https:") && (
+        <p className="text-meta text-muted-foreground max-w-prose">
+          If your phone warns that the connection isn&apos;t private, continue:
+          Couch makes its own certificate.
+        </p>
+      )}
+      {children}
+    </Onboarding>
+  );
+}
+
+export function FirstRun({
+  credentials,
+  device,
+}: {
+  credentials: Credentials;
+  device: NonNullable<ReturnType<typeof usePlaybackDevice>>;
+}) {
+  const { state, details, connected } = useSessionGate();
+  const finish = useMutation({ mutationFn: () => device.completeLocalSetup() });
+  const sharing = useSharing(credentials, {
+    isNew: device.isNew,
+    isFinishing: finish.isPending,
+    isShared: details?.remoteControlEnabled,
+    connected,
+  });
+  const { share, leave } = sharing;
+  const busy = finish.isPending || leave.isPending;
+  const couchName = state?.installationName;
+  const isUnnamed = couchName === UNNAMED_COUCH;
   const name = useMutation({ mutationFn: saveLocalDeviceName });
   const { mutate: saveName } = name;
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says that this Couch has no name yet.
@@ -135,8 +209,8 @@ export function FirstRun({
   useEffect(() => {
     if (isSetUp) finishSetup();
   }, [isSetUp, finishSetup]);
-  const error = name.error ?? finish.error ?? leave.error ?? shareError;
-  const failure = <Problem error={error} />;
+  const error = name.error ?? finish.error ?? sharing.error;
+  const failure = error && <Problem error={error} />;
   if (joined)
     return (
       <Onboarding
@@ -175,12 +249,7 @@ export function FirstRun({
       </Small>
     </div>
   );
-  const url =
-    remoteControlEnabled &&
-    host?.urls.find(
-      (value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname)
-    );
-  if (!device.isNew && isShared === false && share.isIdle)
+  if (sharing.isToAsk)
     return (
       <Onboarding
         key="share"
@@ -202,34 +271,13 @@ export function FirstRun({
       </Onboarding>
     );
   return (
-    <Onboarding
-      key="scan"
-      title="Scan with your phone"
-      description={
-        <p>No app, no account. Everyone on this Wi-Fi can join the same way.</p>
-      }
-      object={
-        url ? (
-          <SetupQr url={url} credentials={credentials} address />
-        ) : error ? undefined : (
-          <output className="text-body text-muted-foreground block max-w-60">
-            Looking for this computer&apos;s network address…
-          </output>
-        )
-      }
-      data-tv-navigation-scope
+    <ScanStep
+      credentials={credentials}
+      name={isUnnamed ? undefined : couchName}
+      onName={name.mutateAsync}
+      failure={failure}
     >
-      {!isUnnamed && state?.installationName && (
-        <CouchName name={state.installationName} onSave={name.mutateAsync} />
-      )}
-      {failure}
-      {url && url.startsWith("https:") && (
-        <p className="text-meta text-muted-foreground max-w-prose">
-          If your phone warns that the connection isn&apos;t private, continue:
-          Couch makes its own certificate.
-        </p>
-      )}
       {others}
-    </Onboarding>
+    </ScanStep>
   );
 }

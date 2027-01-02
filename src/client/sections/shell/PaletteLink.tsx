@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { collectionLocation } from "@/detail-navigation";
-import { cn } from "@/lib/utils";
 import {
   linkPlays,
   listLabel,
@@ -39,6 +38,87 @@ export function useStationPress<Station>(
   return [isWaiting, () => setPressed(url)] as const;
 }
 
+const lead = "min-h-11! text-body! font-medium tv:min-h-14! tv:text-heading!";
+
+function LinkItem({
+  verb,
+  label,
+  what,
+  note,
+  isLead = false,
+  disabled,
+  onSelect,
+}: {
+  verb: string;
+  label: string;
+  what?: string | false;
+  note?: string | false;
+  isLead?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <CommandItem
+      value={`link:${verb}`}
+      disabled={disabled}
+      onSelect={onSelect}
+      className={isLead ? lead : undefined}
+    >
+      <span className="shrink-0">{label}</span>
+      {what && (
+        <span className="text-muted-foreground min-w-0 truncate font-normal">
+          {what}
+        </span>
+      )}
+      {note && (
+        <span className="text-muted-foreground ml-auto shrink-0 font-normal">
+          {note}
+        </span>
+      )}
+    </CommandItem>
+  );
+}
+
+function StationItem({
+  url,
+  where,
+  station,
+  connected,
+  onPlayStation,
+}: {
+  url: string;
+  where: string;
+  station: RadioStation | null | undefined;
+  connected: boolean;
+  onPlayStation: (station: RadioStation) => void;
+}) {
+  const openInBrowser = () => window.open(url, "_blank", "noopener,noreferrer");
+  const [isWaiting, waitForStation] = useStationPress(url, station, (found) => {
+    if (found) onPlayStation(found);
+    else openInBrowser();
+  });
+  if (station === null)
+    return (
+      <LinkItem
+        isLead
+        verb="play"
+        label="Open in browser"
+        what={where}
+        onSelect={openInBrowser}
+      />
+    );
+  return (
+    <LinkItem
+      isLead
+      verb="play"
+      label="Play"
+      what={station?.name ?? (isWaiting ? "Finding the station…" : where)}
+      disabled={!connected}
+      onSelect={station ? () => onPlayStation(station) : waitForStation}
+    />
+  );
+}
+
 export function PaletteLink({
   url,
   connected,
@@ -63,68 +143,9 @@ export function PaletteLink({
   const station = useLinkStation(credentials, url, target);
   const live = useChannelLive(credentials, url, target);
   const plays = linkPlays(target, live);
-  const [waiting, waitForStation] = useStationPress(url, station, (found) => {
-    if (found) onPlayStation(found);
-    else window.open(url, "_blank", "noopener,noreferrer");
-  });
   const where = url.replace(/^https?:\/\//iu, "");
   const shape = target?.shape ?? "atom";
-  const lead = "min-h-11! text-body! font-medium tv:min-h-14! tv:text-heading!";
-  const open = target && (
-    <CommandItem
-      value="link:open"
-      className={cn(shape === "page" && !live && lead)}
-      onSelect={() =>
-        onOpen(collectionLocation({ provider: target.provider, url }))
-      }
-    >
-      <span className="shrink-0">Open</span>
-      {shape === "page" && !live && (
-        <span className="text-muted-foreground min-w-0 truncate font-normal">
-          {where}
-        </span>
-      )}
-      {live === false && (
-        <span className="text-muted-foreground ml-auto shrink-0 font-normal">
-          Offline
-        </span>
-      )}
-    </CommandItem>
-  );
-  const verb = (value: LinkVerb, label: string, className?: string) => (
-    <CommandItem
-      value={`link:${value}`}
-      disabled={!connected}
-      onSelect={() => onLink(value, list)}
-      className={className}
-    >
-      <span className="shrink-0">{label}</span>
-      {value === "play" && (
-        <span className="text-muted-foreground min-w-0 truncate font-normal">
-          {list.title ?? where}
-        </span>
-      )}
-      {shape === "playlist" &&
-        listLimit(list.count, value === "play" ? 0 : list.queued) && (
-          <span className="text-muted-foreground ml-auto shrink-0 font-normal">
-            {listLimit(list.count, value === "play" ? 0 : list.queued)}
-          </span>
-        )}
-    </CommandItem>
-  );
-  const home =
-    shape !== "atom" &&
-    list.url &&
-    list.title &&
-    homeVerb({ url: list.url, title: list.title }).map(({ label, run }) => (
-      <CommandItem
-        key="home"
-        value="link:home"
-        onSelect={() => run && onHome(run)}
-      >
-        {label}
-      </CommandItem>
-    ));
+  const isPage = shape === "page" && !live;
   const choose = plays && (
     <CommandItem value="query" onSelect={onSearch}>
       Choose how to play
@@ -133,65 +154,63 @@ export function PaletteLink({
   if (shape === "station")
     return (
       <CommandGroup>
-        {station && (
-          <CommandItem
-            value="link:play"
-            disabled={!connected}
-            onSelect={() => onPlayStation(station)}
-            className={lead}
-          >
-            <span className="shrink-0">Play</span>
-            <span className="text-muted-foreground min-w-0 truncate font-normal">
-              {station.name}
-            </span>
-          </CommandItem>
-        )}
-        {station === undefined && (
-          <CommandItem
-            value="link:play"
-            disabled={!connected}
-            onSelect={waitForStation}
-            className={lead}
-          >
-            <span className="shrink-0">Play</span>
-            <span className="text-muted-foreground min-w-0 truncate font-normal">
-              {waiting ? "Finding the station…" : where}
-            </span>
-          </CommandItem>
-        )}
-        {station === null && (
-          <CommandItem
-            value="link:play"
-            onSelect={() => window.open(url, "_blank", "noopener,noreferrer")}
-            className={lead}
-          >
-            <span className="shrink-0">Open in browser</span>
-            <span className="text-muted-foreground min-w-0 truncate font-normal">
-              {where}
-            </span>
-          </CommandItem>
-        )}
+        <StationItem
+          url={url}
+          where={where}
+          station={station}
+          connected={connected}
+          onPlayStation={onPlayStation}
+        />
         {choose}
       </CommandGroup>
     );
+  const open = target && (
+    <LinkItem
+      isLead={isPage}
+      verb="open"
+      label="Open"
+      what={isPage && where}
+      note={live === false && "Offline"}
+      onSelect={() =>
+        onOpen(collectionLocation({ provider: target.provider, url }))
+      }
+    />
+  );
+  const verb = (value: LinkVerb, label: string) => {
+    const queued = value === "play" ? 0 : list.queued;
+    return (
+      <LinkItem
+        isLead={value === "play" && !isPage}
+        verb={value}
+        label={label}
+        what={value === "play" && (list.title ?? where)}
+        note={shape === "playlist" && listLimit(list.count, queued)}
+        disabled={!connected}
+        onSelect={() => onLink(value, list)}
+      />
+    );
+  };
+  const isList = shape === "playlist";
+  const all = (label: "Play all" | "Queue all") => listLabel(label, list.count);
   return (
     <CommandGroup>
-      {shape === "page" && !live && open}
-      {shape === "playlist" ? (
-        <>
-          {verb("play", listLabel("Play all", list.count), lead)}
-          {verb("queue", listLabel("Queue all", list.count))}
-        </>
-      ) : (
-        <>
-          {plays &&
-            verb("play", "Play", shape === "page" && !live ? undefined : lead)}
-          {shape !== "page" && verb("queue", "Queue")}
-        </>
-      )}
+      {isPage && open}
+      {(isList || plays) && verb("play", isList ? all("Play all") : "Play")}
+      {shape !== "page" && verb("queue", isList ? all("Queue all") : "Queue")}
       {shape !== "page" && verb("next", "Play next")}
-      {(shape !== "page" || live) && open}
-      {home}
+      {!isPage && open}
+      {shape !== "atom" &&
+        list.url &&
+        list.title &&
+        homeVerb({ url: list.url, title: list.title }).map(({ label, run }) => (
+          <CommandItem
+            key="home"
+            value="link:home"
+            onSelect={() => run && onHome(run)}
+          >
+            {label}
+          </CommandItem>
+        ))}
       {choose}
     </CommandGroup>
   );
