@@ -1,32 +1,23 @@
-import { expect, mock, test } from "bun:test";
+import "./dom.fixture";
+import { expect, test } from "bun:test";
 
-import type { ComponentProps } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-
+import { CouchPlayer } from "../src/client/components/CouchPlayer";
+import { DevicesButton } from "../src/client/sections/mixer/DevicesButton";
+import { loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
-import type { SessionGateValue } from "../src/client/session/session-context";
-import { present, standIn } from "./values.fixture";
+import { choosesHere } from "../src/client/session/where-it-plays";
+import {
+  draw,
+  find,
+  network,
+  pageWidth,
+  press,
+  shown,
+  until,
+} from "./drawn.fixture";
 
-const real = { ...(await import("@avoid.quest/ui")) };
-type SheetProps = ComponentProps<typeof real.Sheet>;
-const sheets: SheetProps[] = [];
-const pressed = standIn<Parameters<NonNullable<SheetProps["onOpenChange"]>>[1]>(
-  { reason: "close-press" }
-);
-void mock.module("@avoid.quest/ui", () => ({
-  ...real,
-  Sheet: (props: SheetProps) => {
-    sheets.push(props);
-    return real.Sheet(props);
-  },
-}));
-const { DevicesButton } =
-  await import("../src/client/sections/mixer/DevicesButton");
-const { SessionGateContext } =
-  await import("../src/client/session/gate-context");
-const { choosesHere } = await import("../src/client/session/where-it-plays");
-const { loadDeviceId } = await import("../src/client/session/device-id");
 await loadDeviceId();
+pageWidth(390);
 
 const devices = [
   { id: "mac", name: "Mac", online: true, volume: 50, muted: false },
@@ -70,46 +61,58 @@ const waiting = (choosing: number, sharing = devices) =>
     ],
   }) as unknown as ClientSessionState;
 
-test("a closed mixer stays closed when Now Playing replaces the mini player, and a new request opens it once", () => {
-  let gate = {
-    dismissedChooser: null as string | null,
-    dismissChooser: (request: string) => {
-      gate = { ...gate, dismissedChooser: request };
-    },
+type Chooser = { dismissed: string | null; requested?: string | null };
+const run = () => Promise.resolve(true);
+const mixer = (
+  state: ClientSessionState,
+  chooser: Chooser,
+  isPlayer = false
+) => {
+  return draw(
+    <CouchPlayer state={state} run={run}>
+      <DevicesButton
+        state={state}
+        connected
+        run={run}
+        className={isPlayer ? "size-11" : undefined}
+      />
+    </CouchPlayer>,
+    {
+      gate: {
+        state,
+        dismissedChooser: chooser.dismissed,
+        requestedChooser: chooser.requested ?? null,
+        dismissChooser: (request) => {
+          chooser.dismissed = request;
+        },
+      },
+    }
+  );
+};
+const isOpen = () => !!shown("dialog", "Devices");
+
+test("a closed mixer stays closed when Now Playing replaces the mini player, and a new request opens it once", async () => {
+  using _web = network();
+  const chooser: Chooser = { dismissed: null };
+  const opens = async (state: ClientSessionState, isPlayer?: boolean) => {
+    await using _page = await mixer(state, chooser, isPlayer);
+    return isOpen();
   };
-  const mount = (state: ClientSessionState, className?: string) => {
-    sheets.length = 0;
-    renderToStaticMarkup(
-      <SessionGateContext.Provider value={gate as SessionGateValue}>
-        <DevicesButton
-          state={state}
-          connected
-          run={() => Promise.resolve(true)}
-          className={className}
-        />
-      </SessionGateContext.Provider>
-    );
-    expect(sheets.length).toBe(1);
-    return present(sheets[0]);
+  const opensAndCloses = async (state: ClientSessionState) => {
+    const before = chooser.dismissed;
+    await using _page = await mixer(state, chooser);
+    expect(isOpen()).toBe(true);
+    await press(await find("button", "Close"));
+    await until(() => chooser.dismissed !== before, "dismissed request");
   };
-  const mini = mount(waiting(1));
-  expect(mini.open).toBe(true);
-  present(mini.onOpenChange)(false, pressed);
-  expect(mount(waiting(1), "size-11").open).toBe(false);
-  expect(
-    mount(
-      waiting(
-        1,
-        devices.map((device) => ({ ...device, volume: 70 }))
-      ),
-      "size-11"
-    ).open
-  ).toBe(false);
-  expect(mount(waiting(1)).open).toBe(false);
-  const again = mount(waiting(2), "size-11");
-  expect(again.open).toBe(true);
-  present(again.onOpenChange)(false, pressed);
-  expect(mount(waiting(2)).open).toBe(false);
+  await opensAndCloses(waiting(1));
+  expect(await opens(waiting(1), true)).toBe(false);
+  const louder = devices.map((device) => ({ ...device, volume: 70 }));
+  expect(await opens(waiting(1, louder), true)).toBe(false);
+  expect(await opens(waiting(1))).toBe(false);
+  expect(await opens(waiting(2), true)).toBe(true);
+  await opensAndCloses(waiting(2));
+  expect(await opens(waiting(2))).toBe(false);
 });
 
 test("only a successful Play whose destination is the playing source's publisher asks this window to choose", () => {
@@ -152,7 +155,7 @@ test("only a successful Play whose destination is the playing source's publisher
   expect(choosesHere({ ...play, deviceId: "mac" }, before, null)).toBe(false);
 });
 
-test("with shared requests off, a waiting source opens only in the window that pressed Play, including Up next", () => {
+test("with shared requests off, a waiting source opens only in the window that pressed Play, including Up next", async () => {
   const state = waiting(0);
   expect(
     choosesHere(
@@ -165,29 +168,16 @@ test("with shared requests off, a waiting source opens only in the window that p
   expect(
     choosesHere({ type: "play", entryId: "different" }, state, state)
   ).toBe(false);
-  const mount = (
-    requestedChooser: string | null,
-    dismissedChooser: string | null = null
+  using _web = network();
+  const opens = async (
+    requested: string | null,
+    dismissed: string | null = null
   ) => {
-    sheets.length = 0;
-    const gate = {
-      requestedChooser,
-      dismissedChooser,
-      dismissChooser: () => {},
-    } as unknown as SessionGateValue;
-    renderToStaticMarkup(
-      <SessionGateContext.Provider value={gate}>
-        <DevicesButton
-          state={state}
-          connected
-          run={() => Promise.resolve(true)}
-        />
-      </SessionGateContext.Provider>
-    );
-    return present(sheets[0]).open;
+    await using _page = await mixer(state, { requested, dismissed });
+    return isOpen();
   };
-  expect(mount(null)).toBe(false);
-  expect(mount("p:here:1")).toBe(true);
-  expect(mount("p:here:1", "p:here:1")).toBe(false);
-  expect(mount("p:here:2", "p:here:1")).toBe(true);
+  expect(await opens(null)).toBe(false);
+  expect(await opens("p:here:1")).toBe(true);
+  expect(await opens("p:here:1", "p:here:1")).toBe(false);
+  expect(await opens("p:here:2", "p:here:1")).toBe(true);
 });
