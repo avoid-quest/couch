@@ -453,7 +453,7 @@ export function listen(
       void created.connect().catch(() => {});
       return created;
     })
-    .catch((reason) => {
+    .catch((reason: unknown) => {
       stopped(reason);
       throw reason;
     }));
@@ -492,7 +492,7 @@ export function listen(
             sounding = created;
             waitForTap(null);
           },
-          (reason) => {
+          (reason: unknown) => {
             if (player !== current || !hearing) return;
             failed("The sound didn't start.", reason);
             waitForTap(retry);

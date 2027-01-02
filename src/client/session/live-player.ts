@@ -75,10 +75,10 @@ function playHere(
 ) {
   const sources = createLiveSources(context, output, !!ring);
   let epoch = 0,
-    reported = 0;
+    reportedAt = 0;
   const report = () => {
-    if (context.currentTime - reported < reportSec) return;
-    reported = context.currentTime;
+    if (context.currentTime - reportedAt < reportSec) return;
+    reportedAt = context.currentTime;
     feed.postMessage({ epoch, stats: sources.takeStats() });
   };
   const atEnd = (end: () => void) =>
@@ -183,9 +183,9 @@ export class LivePlayer {
     const { storage, onStateChange, ...rest } = config;
     this.storage = storage;
     this.onStateChange = onStateChange;
-    const stored = sdkKeys.flatMap((key) => {
+    const stored = sdkKeys.flatMap((key): [string, string][] => {
       const value = storage?.getItem(key);
-      return value == null ? [] : [[key, value] as [string, string]];
+      return value == null ? [] : [[key, value]];
     });
     this.worker = (isLive && ready) || startWorker();
     if (isLive) ready = undefined;
@@ -351,13 +351,13 @@ export class LivePlayer {
       ? context.baseLatency / 2
       : 0;
     const release = (this.release = holdAudioSession("playback"));
-    this.ready = this.attach(context).catch((error) => {
+    this.ready = this.attach(context).catch((reason: unknown) => {
       if (this.context === context) {
         this.context = this.gain = undefined;
         void context.close().catch(() => {});
         release();
       }
-      throw error;
+      throw reason;
     });
     return context;
   }
@@ -461,7 +461,7 @@ export class LivePlayer {
     )
       this.report(now);
     if (this.latency === undefined) return;
-    const clocks = this.readings.map(({ clock }) => clock);
+    const clocks = this.readings.map(({ clock: read }) => read);
     const offset = median(clocks)! - this.latency;
     if (full) this.ahead = Math.max(...clocks) - offset;
     if (offset !== this.offset) {

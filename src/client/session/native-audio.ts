@@ -3,8 +3,8 @@ import type { AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
 import { prepareCaptureAudio, uploadCaptureAudio } from "./capture-audio";
 
 type Command = LiveAudioAction & { request: number };
-const bridge = (
-  window as unknown as {
+declare global {
+  interface Window {
     couchAudioCapture: {
       onCommand(listener: (command: Command) => void): void;
       event(value: {
@@ -16,7 +16,8 @@ const bridge = (
       }): void;
     };
   }
-).couchAudioCapture;
+}
+const bridge = window.couchAudioCapture;
 let capture: MediaStream | undefined,
   frames: Awaited<ReturnType<typeof prepareCaptureAudio>> | undefined;
 let sampleRate: 44100 | 48000 | undefined,
@@ -82,11 +83,14 @@ bridge.onCommand((command) => {
           sampleRate
         );
         uploadId = command.uploadId;
-        stopUpload = uploadCaptureAudio(frames, command.url, (error) => {
+        stopUpload = uploadCaptureAudio(frames, command.url, (failure) => {
           if (uploadId !== command.uploadId || ended) return;
           stopUpload = undefined;
           uploadId = undefined;
-          bridge.event({ uploadId: command.uploadId, error: error.message });
+          bridge.event({
+            uploadId: command.uploadId,
+            error: failure.message,
+          });
         });
         frames = undefined;
       } else if (command.op === "stop-upload") {
@@ -105,11 +109,11 @@ bridge.onCommand((command) => {
         ...(command.op === "prepare" ? { format } : {}),
       });
     })
-    .catch((error) => {
+    .catch((reason: unknown) => {
       bridge.event({
         request: command.request,
         error:
-          (error instanceof Error && error.message) ||
+          (reason instanceof Error && reason.message) ||
           (command.op === "prepare" && command.sampleRate
             ? "This sample rate doesn't work here. Choose Automatic."
             : "The sound couldn't start. Try again."),

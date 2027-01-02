@@ -1,14 +1,27 @@
+type Entry = {
+  type: string;
+  selectedCandidatePairId?: string;
+  nominated?: boolean;
+  state?: string;
+  localCandidateId?: string;
+  remoteCandidateId?: string;
+  candidateType?: string;
+};
 export type LiveRoute = "direct" | "relay";
 
-export function routeOf(stats: RTCStatsReport): LiveRoute | undefined {
+export function routeOf(
+  stats: Pick<RTCStatsReport, "forEach"> & {
+    get: (id: string) => Entry | undefined;
+  }
+): LiveRoute | undefined {
   let pair:
     | { localCandidateId?: string; remoteCandidateId?: string }
     | undefined;
-  stats.forEach((entry) => {
+  stats.forEach((entry: Entry) => {
     if (entry.type === "transport" && entry.selectedCandidatePairId)
       pair ??= stats.get(entry.selectedCandidatePairId);
   });
-  stats.forEach((entry) => {
+  stats.forEach((entry: Entry) => {
     if (
       entry.type === "candidate-pair" &&
       entry.nominated &&

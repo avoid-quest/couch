@@ -41,8 +41,8 @@ export function usePart<T>(load: () => Promise<T>) {
   const [loaded, setLoaded] = useState<T>();
   const ask = useCallback(
     function ask() {
-      void load().then(setLoaded, (error: unknown) => {
-        failed("Couldn't open this", error, { retry: ask });
+      void load().then(setLoaded, (reason: unknown) => {
+        failed("Couldn't open this", reason, { retry: ask });
       });
     },
     [load]
@@ -119,10 +119,10 @@ export function listen(...wanted: Listen) {
   readyLive();
   void loadSyncedSound().then(
     (sound) => sound.listen(...listening!),
-    (error: unknown) => {
+    (reason: unknown) => {
       if (listening !== wanted) return;
       if (!on && !watch) return waitForTap(null);
-      failed("The sound didn't start.", error);
+      failed("The sound didn't start.", reason);
       waitForTap(() => listen(...listening!));
     }
   );

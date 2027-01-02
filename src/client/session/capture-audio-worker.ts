@@ -5,6 +5,9 @@ import {
   rebaseAudioDataTimestamp,
 } from "@avoid.quest/media/capture";
 import { SecureRandom } from "effect/crypto";
+type FromPage =
+  | { frame: AudioData; timeOrigin: number }
+  | { frame?: undefined; url: string };
 let socket: WebSocket | undefined,
   stopped = false;
 let sequence = 0,
@@ -22,9 +25,9 @@ const fail = (reason: unknown) => {
   stopped = true;
   socket?.close();
 };
-self.onmessage = async (event) => {
+self.onmessage = async (event: MessageEvent<FromPage>) => {
   if (event.data.frame) {
-    const frame = event.data.frame as AudioData;
+    const frame = event.data.frame;
     try {
       if (stopped || socket?.readyState !== WebSocket.OPEN) return;
       const connection = socket;
@@ -107,9 +110,9 @@ self.onmessage = async (event) => {
             () => reject(new Error("The capture clock exchange timed out.")),
             2000
           );
-          connection.onmessage = (event) => {
+          connection.onmessage = (answer) => {
             try {
-              const reply = JSON.parse(event.data);
+              const reply = JSON.parse(answer.data);
               if (reply.type === "error") throw new Error(reply.error);
               if (reply.type !== "clock" || reply.clientUs !== clientUs) return;
               clearTimeout(timer);
@@ -139,9 +142,9 @@ self.onmessage = async (event) => {
         ...best,
       })
     );
-    connection.onmessage = (event) => {
+    connection.onmessage = (answer) => {
       try {
-        const message = JSON.parse(event.data);
+        const message = JSON.parse(answer.data);
         if (message.type === "error") fail(new Error(message.error));
       } catch (error) {
         fail(error);

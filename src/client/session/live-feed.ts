@@ -136,8 +136,8 @@ export class LiveFeed {
       core.onLive = (chunk) => this.pass(chunk);
       loadOpusDecoder().then(
         (decoder) => (core.opus = decoder),
-        (error: unknown) => {
-          console.error("Couch live feed: libopus didn't load.", error);
+        (reason: unknown) => {
+          console.error("Couch live feed: libopus didn't load.", reason);
           core.opus = null;
         }
       );
