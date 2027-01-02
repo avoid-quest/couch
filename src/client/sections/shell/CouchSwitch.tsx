@@ -65,13 +65,13 @@ export function CouchSwitch({
             inline ? (
               <Button
                 variant="link"
-                className="text-foreground h-auto p-0 text-sm font-normal underline"
+                className="text-foreground h-auto p-0 underline"
                 aria-label="Change Couch"
               />
             ) : (
               <Button
                 variant="ghost"
-                className="text-foreground -ml-3 min-w-0 shrink gap-2.5 px-3"
+                className="text-foreground -ml-3 min-w-0 shrink px-3"
                 aria-label={`${name}: ${status}`}
               />
             )
@@ -89,7 +89,7 @@ export function CouchSwitch({
         <PopoverContent
           ref={panel}
           align="start"
-          className="w-96 gap-2 p-2.5 [&_[data-slot=field]]:grid-cols-1"
+          className="w-96 gap-2 [&_[data-slot=field]]:grid-cols-1"
           initialFocus={panel}
         >
           {open && (
@@ -101,7 +101,7 @@ export function CouchSwitch({
             </LoadBoundary>
           )}
           {!inline && !isDesktop && mayShare() && (
-            <ShareButton className="text-foreground w-full justify-start gap-3">
+            <ShareButton className="text-foreground w-full justify-start">
               <ScreenShare aria-hidden="true" />
               Share screen or sound
             </ShareButton>
@@ -109,7 +109,7 @@ export function CouchSwitch({
           {canPair && (
             <Button
               variant="ghost"
-              className="text-foreground w-full justify-start gap-3"
+              className="text-foreground w-full justify-start"
               onPointerEnter={PairingDialog.preload}
               onFocus={PairingDialog.preload}
               onClick={() => {
@@ -125,7 +125,7 @@ export function CouchSwitch({
           {onShortcuts && (
             <Button
               variant="ghost"
-              className="text-foreground w-full justify-start gap-3"
+              className="text-foreground w-full justify-start"
               onClick={() => {
                 setOpen(false);
                 onShortcuts(trigger.current);

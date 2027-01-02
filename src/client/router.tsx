@@ -13,7 +13,10 @@ export const router = createRouter({
   },
   scrollRestoration: true,
   getScrollRestorationKey: scrollKey,
-  scrollToTopSelectors: [".tv-browser", ".app-page"],
+  scrollToTopSelectors: [
+    ".tv-browser",
+    '[data-scroll-restoration-id="app-page"]',
+  ],
   defaultPreload: "intent",
 });
 

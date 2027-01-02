@@ -226,7 +226,7 @@ export const HitRow = memo(function HitRow({
         <Art
           hit={hit}
           className={cn(
-            large ? "[--cover-h:3.5rem]" : "[--cover-h:2.5rem]",
+            large ? "cover-h-14" : "cover-h-10",
             unavailable && menuable && "opacity-50"
           )}
         />
@@ -280,7 +280,7 @@ export function TopHero({
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">
-        <Art hit={hit} className="shadow-(--object-shadow) [--cover-h:12rem]" />
+        <Art hit={hit} className="cover-h-48 shadow-(--object-shadow)" />
         <div className="grid min-w-0 gap-3">
           <p className="text-page leading-tight font-semibold">{hit.title}</p>
           <p className="text-muted-foreground text-base">{resultMeta(hit)}</p>

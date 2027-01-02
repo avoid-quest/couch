@@ -79,7 +79,7 @@ function DeviceRow({
     >
       <DeviceIcon device={device} className="size-5" />
       <span className="text-body flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span className="[overflow-wrap:anywhere]">{name}</span>
+        <span className="wrap-anywhere">{name}</span>
         {status && (
           <span
             className={cn(
@@ -148,7 +148,7 @@ export function PlayingOn({
   const words = wordsOf(own, playback, isBlocked, isInSync);
   const names = (
     <span className="grid min-w-0 text-left">
-      <span className="text-body line-clamp-3 font-semibold [overflow-wrap:anywhere]">
+      <span className="text-body line-clamp-3 font-semibold wrap-anywhere">
         {title}
       </span>
       {from && (

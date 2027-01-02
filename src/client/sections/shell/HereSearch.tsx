@@ -35,7 +35,7 @@ export function HereSearch({
           if (isTouch()) input.current?.blur();
         }}
       >
-        <InputGroup className="glass pr-0">
+        <InputGroup>
           <InputGroupAddon className="shrink-0 pl-1.5">
             <SearchToken
               label={label}

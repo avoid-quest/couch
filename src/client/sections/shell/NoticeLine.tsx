@@ -137,7 +137,7 @@ export function NoticePlace() {
 
 const surface = "pointer-events-auto";
 const topPlace =
-  "notice-top window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-(--gutter) pt-[max(.5rem,env(safe-area-inset-top))] pb-8";
+  "notice-top window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-(--gutter) pb-8";
 
 const doublePressMs = 400;
 
@@ -317,7 +317,7 @@ export function NoticeAlone({
           title=""
           label="Couch says"
           notice={row}
-          className="absolute inset-x-0 bottom-full px-(--gutter)"
+          className="absolute inset-x-0 bottom-full"
         >
           {null}
         </NowPlayingBar>

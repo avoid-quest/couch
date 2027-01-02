@@ -97,9 +97,7 @@ function Join({
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">
-        <p className="text-body font-semibold [overflow-wrap:anywhere]">
-          {title}
-        </p>
+        <p className="text-body font-semibold wrap-anywhere">{title}</p>
         <p className="text-meta text-muted-foreground flex items-baseline gap-2">
           <Level moving={playback.status === "playing"} className="text-xs" />
           Playing on {placeOf(state, playback)}
@@ -159,7 +157,7 @@ function Stations({ state }: { state: ClientSessionState }) {
                 autoFocus={!index && !isTouch()}
                 data-page-first={!index || undefined}
                 aria-label={`Play ${station.name}`}
-                className="text-foreground h-auto w-full justify-start gap-4 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal"
+                className="text-foreground h-auto w-full justify-start px-2.5 py-2 text-left whitespace-normal"
                 disabled={!connected || play.isPending}
                 onClick={() => play.mutate(station)}
               >
@@ -208,7 +206,7 @@ function OwnName() {
     return (
       <Button
         variant="ghost"
-        className="text-muted-foreground -ml-4.5 h-auto max-w-[calc(100%+1.125rem)] gap-2 py-1.5 text-left text-sm font-normal whitespace-normal"
+        className="text-muted-foreground -ml-4.5 h-auto max-w-[calc(100%+1.125rem)] py-1.5 text-left whitespace-normal"
         disabled={!name}
         onClick={() => setDraft(name)}
       >
@@ -255,9 +253,7 @@ function LetOthersPlay() {
   return (
     <Field orientation="horizontal" data-tv-local-only className="gap-4">
       <FieldContent>
-        <FieldLabel htmlFor="let-others-play" className="text-sm">
-          Let others play here
-        </FieldLabel>
+        <FieldLabel htmlFor="let-others-play">Let others play here</FieldLabel>
         <FieldDescription>
           {othersPlayHere(isOn, thisDevice())}
         </FieldDescription>

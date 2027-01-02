@@ -51,7 +51,7 @@ function CouchName({
       <Field orientation="horizontal" className="flex-wrap gap-3">
         <FieldLabel
           htmlFor="couch-name"
-          className="text-muted-foreground flex-none! text-sm font-normal"
+          className="text-muted-foreground flex-none!"
         >
           This Couch is called
         </FieldLabel>
