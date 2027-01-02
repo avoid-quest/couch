@@ -20,6 +20,7 @@ const KeyboardShortcutsDialog = lazyPart(
 
 const digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
+// oxlint-disable-next-line complexity -- A plain list: each key, when it counts and what it does.
 export function KeyboardShortcuts({
   open,
   onOpenChange,
