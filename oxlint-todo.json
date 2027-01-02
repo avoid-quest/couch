@@ -41,8 +41,7 @@
   "eqeqeq": [
     "src/client/session/live-player.ts",
     "src/server/hub.ts",
-    "src/server/session.ts",
-    "src/server/sound-routing.ts"
+    "src/server/session.ts"
   ],
   "no-case-declarations": [
     "src/server/session.ts"
@@ -73,7 +72,6 @@
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
     "src/server/session.ts",
-    "src/server/sound-routing.ts",
     "src/server/source-preparation.ts"
   ],
   "no-param-reassign": [
@@ -320,7 +318,6 @@
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
     "src/server/session.ts",
-    "src/server/sound-routing.ts",
     "src/server/source-preparation.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
@@ -406,7 +403,6 @@
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/pass-through.ts",
-    "src/server/sound-routing.ts",
     "src/server/source-preparation.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
