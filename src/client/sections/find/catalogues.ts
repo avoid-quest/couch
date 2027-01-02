@@ -60,6 +60,9 @@ export function nounFor(catalogue: Catalogue, hits: SearchHit[]) {
   return hits.some((hit) => hit.collection) ? "releases" : "tracks";
 }
 
+export const countOf = (count: number, noun: string, isOnePage: boolean) =>
+  `${count} ${count === 1 ? noun.slice(0, -1) : noun}${isOnePage ? " on this page" : ""}`;
+
 export const isTrackList = ({ provider, url }: Catalogue, hits: SearchHit[]) =>
   (provider === "bandcamp" || provider === "soundcloud") &&
   !!url &&

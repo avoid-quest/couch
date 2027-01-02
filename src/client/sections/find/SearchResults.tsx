@@ -337,21 +337,15 @@ function MoreOf({ summaries }: { summaries: SearchResultSummary[] }) {
   );
 }
 
-const StillSearching = ({ children }: { children?: string }) =>
-  children && (
-    <p className="text-muted-foreground flex items-center gap-2 text-sm">
-      <Spinner aria-hidden="true" className="size-3.5" />
-      {children}
-    </p>
-  );
-
 const isOfTheHouse = ({ id }: Group) => id in groupSources;
 const placeOf = ({ id }: Group, { query, source }: SearchRouteState) =>
   id === "shared" || id === "house"
     ? searchLocation({ query, source: groupSources[id] })
     : searchLocation({ query, source, kind: id });
 const searchingIn = (sources: string[]) =>
-  `Searching ${sources.length > 2 ? `${sources.length} sources` : names(sources)}`;
+  sources.length > 0
+    ? `Searching ${sources.length > 2 ? `${sources.length} sources` : names(sources)}`
+    : undefined;
 
 function useShown({
   best,
@@ -425,7 +419,7 @@ export function SearchResults({
   useFirstVerb(panel, !!best && !best.primary.disabled, query);
   const keepsFocus = useFocusKept(panel, query, active, { groups, best });
   const isAsking = asking.length > 0;
-  const searching = connected && isAsking ? searchingIn(asking) : undefined;
+  const searching = connected ? searchingIn(asking) : undefined;
   const others = [...asking, ...loose, ...devices.found, ...settings.found];
   const hasNothing =
     connected &&
@@ -476,7 +470,12 @@ export function SearchResults({
       )}
       {loose.length > 0 && <Loose key={query} hits={loose} query={query} />}
       <div className="grid min-h-11 content-start gap-2">
-        {!awaitsBest && <StillSearching>{searching}</StillSearching>}
+        {searching && !awaitsBest && (
+          <p className="text-muted-foreground flex items-center gap-2 text-sm">
+            <Spinner aria-hidden="true" className="size-3.5" />
+            {searching}
+          </p>
+        )}
         <SourcesUnanswered summaries={summaries} />
       </div>
     </section>
