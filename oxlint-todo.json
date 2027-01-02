@@ -36,7 +36,6 @@
     "src/server/scheduled-audio.ts"
   ],
   "no-empty-function": [
-    "src/client/session/live.ts",
     "src/client/session/renderer.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
@@ -101,7 +100,6 @@
   ],
   "typescript/no-non-null-assertion": [
     "src/client/session/live-video.ts",
-    "src/client/session/live.ts",
     "src/client/session/renderer.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
@@ -116,20 +114,17 @@
     "src/server/hub.ts"
   ],
   "typescript/no-unsafe-argument": [
-    "src/client/session/live.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-unsafe-assignment": [
-    "src/client/session/live.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-unsafe-member-access": [
-    "src/client/session/live.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts"
@@ -145,7 +140,6 @@
     "src/server/hub.ts"
   ],
   "unicorn/consistent-function-scoping": [
-    "src/client/session/live.ts",
     "src/server/audio-packets.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
@@ -156,7 +150,6 @@
     "src/server/live-relay.ts"
   ],
   "unicorn/no-array-for-each": [
-    "src/client/session/live.ts",
     "src/server/scheduled-capture.ts"
   ],
   "unicorn/no-array-reduce": [
