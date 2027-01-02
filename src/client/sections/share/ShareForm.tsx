@@ -95,15 +95,16 @@ function InputChoice({
       </p>
     ) : null;
   return (
-    <ChoiceGroup
-      label="Audio input"
-      orientation="vertical"
-      value={value}
-      disabled={disabled}
-      onValueChange={onValueChange}
-      options={options}
-      className="max-h-56 overflow-y-auto rounded-none"
-    />
+    <div className="max-h-56 overflow-y-auto">
+      <ChoiceGroup
+        label="Audio input"
+        orientation="vertical"
+        value={value}
+        disabled={disabled}
+        onValueChange={onValueChange}
+        options={options}
+      />
+    </div>
   );
 }
 
