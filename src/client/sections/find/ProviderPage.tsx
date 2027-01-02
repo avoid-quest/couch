@@ -44,17 +44,26 @@ import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 
 import type { CollectionLink } from "../../../shared/media";
-import { movies123Origin } from "../../../shared/movies123";
 import type { ProviderId } from "../../../shared/providers";
+import {
+  catalogueLinks,
+  filtered,
+  hasPosters,
+  isTrackList,
+  isTwitchChannel,
+  nounFor,
+  partsIn,
+  type Catalogue,
+} from "./catalogues";
 import { HitList, HitTile, SourceProblems } from "./Hits";
 import { filterAfter, NoItems } from "./NoItems";
 import { Parts } from "./Parts";
 import {
   providerNames,
-  useSourceHeader,
   useSourceList,
-  type SourceHeader,
+  type SearchHit,
 } from "./SearchOnlineResults";
+import { useSourceHeader, type SourceHeader } from "./source-header";
 
 function CollectionHeader({
   collection: c,
@@ -175,80 +184,41 @@ function EmptyRoot({ provider }: { provider: ProviderId }) {
   );
 }
 
-function CollectionPage({
-  provider,
-  url,
-  search,
-}: {
-  provider: ProviderId;
-  url: string;
-  search: ReturnType<typeof readCollectionSearch>;
-}) {
-  const { available, openProvider, current, section } = useShell();
-  const { connected } = useSessionGate();
-  const navigate = useNavigate();
-  const cursor = search.cursors.at(-1);
-  const list = useSourceList({ provider, url, cursor, isPaged: true });
-  const { summary } = list;
-  const { page } = summary;
-  const found = useSourceHeader(list, {
-    provider,
-    url,
-    context: search.context,
-  }) ?? {
-    title: providerNames[provider],
-    source: providerNames[provider],
-    description: page?.description,
-  };
-  const tab = provider === "youtube" && isChannelTab(found.title);
-  const collection = {
-    ...found,
-    title: tab ? pageTitle(found.title) : found.title,
-  };
-  const holder = search.context ?? page?.item?.collection ?? page?.parent;
-  const trail =
-    holder &&
+type Search = ReturnType<typeof readCollectionSearch>;
+type Summary = ReturnType<typeof useSourceList>["summary"];
+
+function useCollection(
+  list: ReturnType<typeof useSourceList>,
+  catalogue: Catalogue,
+  context: Search["context"]
+) {
+  const { provider, url, page } = catalogue;
+  const found = useSourceHeader(list, { provider, url, context });
+  const isTab = provider === "youtube" && isChannelTab(found.title);
+  const title = isTab ? pageTitle(found.title) : found.title;
+  const within = context ?? page?.item?.collection;
+  const holder = within ?? page?.parent;
+  const isNamedAlike =
+    !!holder &&
     !("parent" in holder && holder.parent) &&
-    holder.title === collection.title
-      ? undefined
-      : holder;
-  const channel =
-    page?.item?.kind === "channel" ||
-    tab ||
-    (provider === "twitch" &&
-      !!url &&
-      !new URL(url).pathname.startsWith("/directory"));
-  const shape = artShape(
-    providerNames[provider],
-    channel
-      ? "channel"
-      : collection.single
-        ? (search.context ?? page?.item?.collection)
-          ? "episode"
-          : "media"
-        : "collection"
-  );
-  const cold = connected && summary.loading && !page;
-  const path = url ? new URL(page?.item?.url ?? url).pathname : "";
-  const posterCatalogue =
-    (provider === "streamingcommunity" &&
-      (!url ||
-        /^\/(?:[a-z]{2}\/)?(?:archive|browse\/genre)\/?$/u.test(path))) ||
-    (provider === "movies123" &&
-      (!url ||
-        path === "/" ||
-        /^\/(?:(?:movies|tv-series)(?:\/{1,2}[1-9]\d{0,3})?|home)\/?$/u.test(
-          path
-        ))) ||
-    (provider === "animesaturn" &&
-      (!url ||
-        path === "/" ||
-        /^\/anime(?:\/page\/[1-9]\d*)?\/?$/u.test(path))) ||
-    (provider === "animeunity" &&
-      (!url || path === "/" || /^\/archivio\/?$/u.test(path)));
+    holder.title === title;
+  const isChannel =
+    page?.item?.kind === "channel" || isTab || isTwitchChannel(catalogue);
+  const single = within ? "episode" : "media";
+  const kind = found.single ? single : "collection";
+  return {
+    collection: { ...found, title },
+    within,
+    holder,
+    trail: isNamedAlike ? undefined : holder,
+    shape: artShape(providerNames[provider], isChannel ? "channel" : kind),
+  };
+}
+
+function useFocusedPosterInSight(isWall: boolean, hits: Summary["hits"]) {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A poster that has the focus stays in sight when more come.
   useEffect(() => {
-    if (!posterCatalogue) return;
+    if (!isWall) return;
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
       if (active instanceof HTMLElement && active.matches("[data-media-tile]"))
@@ -256,70 +226,15 @@ function CollectionPage({
     });
     return () => cancelAnimationFrame(frame);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Posters that come move the one that has the focus.
-  }, [posterCatalogue, summary.hits]);
-  const source = current?.source.replace(/^web:/u, "");
-  const hits = (summary.hits ?? []).filter((hit) =>
-    `${hit.title} ${hit.meta}`
-      .toLocaleLowerCase()
-      .includes(search.filter.trim().toLocaleLowerCase())
-  );
-  const paging = collectionPagination(
-    hits.length,
-    search.page,
-    search.cursors,
-    page?.nextCursor
-  );
-  const currentId = hits.find((hit) => hit.url === source)?.id;
-  const emptyRoot =
-    !url &&
-    connected &&
-    !summary.loading &&
-    !summary.error &&
-    !summary.hits?.length;
-  const episodeList =
-    (provider === "movies123" && /^\/season\/[\w-]+-\d+\/?$/u.test(path)) ||
-    /\/season-\d+|\/ContentSet-/u.test(url) ||
-    (["streamingcommunity", "animesaturn", "animeunity"].includes(provider) &&
-      page?.item?.kind === "collection" &&
-      !!page.items.length &&
-      page.items.every((item) => item.kind === "media"));
-  const seasonList =
-    provider === "streamingcommunity" &&
-    /\/titles\/\d+/u.test(url) &&
-    !!page?.items.length &&
-    page.items.every((item) => item.kind === "collection");
-  const channelParts =
-    provider === "youtube" &&
-    !!page?.items.length &&
-    page.items.every((item) => item.kind === "collection") &&
-    page.items.some((item) => /\/videos\/?$/u.test(item.url));
-  const parts = page && (channelParts || seasonList) ? page.items : undefined;
-  const filterable =
-    !parts &&
-    ((summary.hits?.length ?? 0) > filterAfter ||
-      paging.previous ||
-      paging.next ||
-      !!search.filter);
-  const tracks =
-    (provider === "bandcamp" || provider === "soundcloud") &&
-    !!url &&
-    !!hits.length &&
-    hits.every((hit) => !hit.collection);
-  let noun = "Items";
-  if (provider === "bandcamp")
-    noun = !url
-      ? "Albums"
-      : hits.some((hit) => hit.collection)
-        ? "Releases"
-        : "Tracks";
-  else if (episodeList) noun = "Episodes";
-  else if (seasonList) noun = "Seasons";
-  const locationFor = (changes: {
-    cursors?: string[];
-    page?: number;
-    filter?: string;
-    part?: string;
-  }) =>
+  }, [isWall, hits]);
+}
+
+function useMoves({ provider, url }: Catalogue, search: Search) {
+  const { section } = useShell();
+  const navigate = useNavigate();
+  const addressWith = (
+    changes: Partial<Pick<Search, "cursors" | "page" | "filter" | "part">>
+  ) =>
     keepSection(
       collectionLocation(
         { provider, url, collection: search.context },
@@ -327,70 +242,326 @@ function CollectionPage({
       ),
       search.from ? section : undefined
     );
-  const href = (direction: "previous" | "next") =>
-    locationFor({
-      ...(paging.remote
-        ? {
-            cursors:
-              direction === "previous"
-                ? search.cursors.slice(0, -1)
-                : [...search.cursors, page?.nextCursor ?? ""].filter(Boolean),
-            page: 1,
-          }
-        : { page: paging.page + (direction === "previous" ? -1 : 1) }),
-    });
   const refine = (changes: { filter: string; part?: string }) =>
     void navigate({
-      href: locationFor({ page: 1, ...changes }),
+      href: addressWith({ page: 1, ...changes }),
       replace: true,
       resetScroll: false,
       state: (previous) => previous,
     });
-  const goToPage = (address: string) => {
+  const goTo = (address: string) => {
     void navigate({ href: address, resetScroll: false }).then(() => {
       const heading = document.getElementById("collection-items");
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: "start" });
     });
   };
-  const pager = (
+  return { addressWith, refine, goTo };
+}
+type Paging = ReturnType<typeof collectionPagination>;
+
+function Pager({
+  paging,
+  cursors,
+  nextCursor,
+  disabled,
+  moves: { addressWith, goTo },
+}: {
+  paging: Paging;
+  cursors: string[];
+  nextCursor?: string;
+  disabled: boolean;
+  moves: ReturnType<typeof useMoves>;
+}) {
+  const { page, remote } = paging;
+  const previous = remote
+    ? { cursors: cursors.slice(0, -1), page: 1 }
+    : { page: page - 1 };
+  const next = remote
+    ? { cursors: [...cursors, nextCursor ?? ""].filter(Boolean), page: 1 }
+    : { page: page + 1 };
+  return (
     <BrowsePagination
-      page={paging.page}
+      page={page}
       pages={paging.pages}
-      previous={paging.previous ? href("previous") : undefined}
-      next={paging.next ? href("next") : undefined}
-      disabled={!connected || summary.loading}
-      onNavigate={goToPage}
-      onSelectPage={(to) => goToPage(locationFor({ page: to }))}
+      previous={paging.previous ? addressWith(previous) : undefined}
+      next={paging.next ? addressWith(next) : undefined}
+      disabled={disabled}
+      onNavigate={goTo}
+      onSelectPage={(to) => goTo(addressWith({ page: to }))}
     />
   );
+}
+
+function CatalogueLinks({ catalogue }: { catalogue: Catalogue }) {
+  const { section } = useShell();
+  const { provider } = catalogue;
+  const links = catalogueLinks(catalogue);
+  if (!links.length) return null;
   return (
-    <section data-page="Collection" className="min-w-0 space-y-6">
-      {cold && url ? (
-        <BigPictureSkeleton
-          low
-          above={
-            <ContentBreadcrumb
-              title={collection.title}
-              provider={provider}
-              collection={trail}
+    <Strip label="Collection filters">
+      {links.map(({ label, url }) => (
+        <ButtonLink
+          key={url}
+          variant="ghost"
+          render={
+            <Link
+              to={keepSection(collectionLocation({ provider, url }), section)}
             />
           }
+        >
+          {label}
+        </ButtonLink>
+      ))}
+    </Strip>
+  );
+}
+
+function PosterWall({
+  label,
+  hits,
+  page,
+  isCold,
+}: {
+  label: string;
+  hits: SearchHit[];
+  page: Catalogue["page"];
+  isCold: boolean;
+}) {
+  const { openProvider } = useShell();
+  return (
+    <Wall label={label}>
+      {isCold && <MediaTilesSkeleton shape="poster" />}
+      {hits.map((hit, index) => {
+        const item = page?.items.find((other) => other.url === hit.url);
+        return (
+          item && (
+            <MediaTile
+              key={hit.id}
+              data-page-first={index === 0 || undefined}
+              title={hit.title}
+              meta={metaLine(mediaSubtitle(item))}
+              thumbnail={hit.thumbnail}
+              images={hit.images}
+              source={hit.url}
+              shape="poster"
+              aria-label={`Open ${hit.title}`}
+              data-hit-id={hit.id}
+              menu={hit.actions}
+              href={collectionLocation(item)}
+              onClick={() => openProvider(item)}
+            />
+          )
+        );
+      })}
+    </Wall>
+  );
+}
+
+function ShownHits({
+  catalogue,
+  label,
+  hits,
+  paging,
+  all,
+  pageLinks,
+  isCold,
+}: {
+  catalogue: Catalogue;
+  label: string;
+  hits: SearchHit[];
+  paging: Paging;
+  all: SearchHit[];
+  pageLinks: (string | undefined)[];
+  isCold: boolean;
+}) {
+  const { current } = useShell();
+  const shown = hits.slice(paging.start, paging.end);
+  if (hasPosters(catalogue))
+    return (
+      <PosterWall
+        label={label}
+        hits={shown}
+        page={catalogue.page}
+        isCold={isCold}
+      />
+    );
+  const isNumbered = isTrackList(catalogue, hits);
+  if (!isNumbered && hits.length)
+    return (
+      <Wall even label={label}>
+        {shown.map((hit, index) => (
+          <HitTile
+            key={hit.id}
+            hit={hit}
+            showSource={false}
+            pageFirst={index === 0}
+          />
+        ))}
+      </Wall>
+    );
+  const source = current?.source.replace(/^web:/u, "");
+  return (
+    <HitList
+      showSource={false}
+      pageFirst
+      hits={shown}
+      currentId={hits.find((hit) => hit.url === source)?.id}
+      numberOf={isNumbered ? (hit) => all.indexOf(hit) + 1 : undefined}
+      pageLinks={pageLinks}
+      label={label}
+    />
+  );
+}
+
+function ItemsHeading({ children }: { children: ReactNode }) {
+  return (
+    <h2 id="collection-items" tabIndex={-1} className="sr-only">
+      <output>{children}</output>
+    </h2>
+  );
+}
+
+function CollectionItems({
+  catalogue,
+  summary,
+  title,
+  pageLinks,
+  search,
+  isCold,
+  isSettled,
+}: {
+  catalogue: Catalogue;
+  summary: Summary;
+  title: string;
+  pageLinks: (string | undefined)[];
+  search: Search;
+  isCold: boolean;
+  isSettled: boolean;
+}) {
+  const { connected } = useSessionGate();
+  const moves = useMoves(catalogue, search);
+  const { provider, page } = catalogue;
+  const nextCursor = page?.nextCursor;
+  const { filter, cursors } = search;
+  const all = summary.hits ?? [];
+  const hits = filtered(all, filter);
+  const paging = collectionPagination(
+    hits.length,
+    search.page,
+    cursors,
+    nextCursor
+  );
+  const parts = partsIn(catalogue);
+  const noun = nounFor(catalogue, hits);
+  const counted = hits.length === 1 ? noun.slice(0, -1) : noun;
+  const count = `${hits.length} ${counted}${paging.remote ? " on this page" : ""}`;
+  const isLong = all.length > filterAfter || paging.previous || paging.next;
+  return (
+    <>
+      {!parts && (isLong || filter) && (
+        <SearchHere
+          label={paging.remote ? "This page" : title}
+          value={filter}
+          onChange={(next) => moves.refine({ filter: next })}
         />
+      )}
+      <CatalogueLinks catalogue={catalogue} />
+      <ItemsHeading>{!isCold && !parts && count}</ItemsHeading>
+      {isCold && !hasPosters(catalogue) && <MediaRowsSkeleton />}
+      {parts ? (
+        <Parts
+          provider={provider}
+          parts={parts.items}
+          label={parts.label}
+          title={title}
+          chosen={search.part}
+          filter={filter}
+          onChange={moves.refine}
+        />
+      ) : (
+        <ShownHits
+          catalogue={catalogue}
+          label={`${title} ${noun}`}
+          hits={hits}
+          paging={paging}
+          all={all}
+          pageLinks={pageLinks}
+          isCold={isCold}
+        />
+      )}
+      {isSettled && !parts && !hits.length && (
+        <NoItems filter={filter} onClear={() => moves.refine({ filter: "" })} />
+      )}
+      <Pager
+        paging={paging}
+        cursors={cursors}
+        nextCursor={nextCursor}
+        disabled={!connected || summary.loading}
+        moves={moves}
+      />
+    </>
+  );
+}
+
+function CollectionProblem({
+  provider,
+  summary,
+}: {
+  provider: ProviderId;
+  summary: Summary;
+}) {
+  const name = providerNames[provider];
+  const { error, errorMessage, retry } = summary;
+  return error && errorMessage && moved.test(errorMessage) ? (
+    <MovedSource
+      name={name}
+      message={errorMessage.replace(moved, "")}
+      retry={retry}
+    />
+  ) : (
+    <SourceProblems summaries={[[name, summary]]} />
+  );
+}
+
+function CollectionPage({
+  provider,
+  url,
+  search,
+}: {
+  provider: ProviderId;
+  url: string;
+  search: Search;
+}) {
+  const { available } = useShell();
+  const { connected } = useSessionGate();
+  const cursor = search.cursors.at(-1);
+  const list = useSourceList({ provider, url, cursor, isPaged: true });
+  const { summary } = list;
+  const { page } = summary;
+  const catalogue = { provider, url, page };
+  const { collection, within, holder, trail, shape } = useCollection(
+    list,
+    catalogue,
+    search.context
+  );
+  useFocusedPosterInSight(hasPosters(catalogue), summary.hits);
+  const item = page?.item;
+  const isCold = connected && summary.loading && !page;
+  const isSettled = connected && !summary.loading && !summary.error;
+  const isEmptyRoot = !url && isSettled && !summary.hits?.length;
+  const crumb = { title: collection.title, provider, collection: trail };
+  return (
+    <section data-page="Collection" className="min-w-0 space-y-6">
+      {isCold && url ? (
+        <BigPictureSkeleton low above={<ContentBreadcrumb {...crumb} />} />
       ) : (
         <CollectionHeader
           collection={collection}
           canPlay={available}
           shape={shape}
           within={trail}
-          trail={
-            <ContentBreadcrumb
-              title={collection.title}
-              url={url}
-              provider={provider}
-              collection={trail}
-            />
-          }
+          trail={<ContentBreadcrumb {...crumb} url={url} />}
         />
       )}
       {!connected && (
@@ -398,181 +569,28 @@ function CollectionPage({
           Connect to Couch to load this collection.
         </output>
       )}
-      {emptyRoot && <EmptyRoot provider={provider} />}
-      {!collection.single && !emptyRoot && (
-        <>
-          {filterable && (
-            <SearchHere
-              label={paging.remote ? "This page" : collection.title}
-              value={search.filter}
-              onChange={(filter) => refine({ filter })}
-            />
-          )}
-          {((provider === "twitch" && !url) ||
-            (provider === "movies123" && posterCatalogue)) && (
-            <Strip label="Collection filters">
-              {provider === "twitch" && !url && (
-                <ButtonLink
-                  variant="ghost"
-                  render={
-                    <Link
-                      to={keepSection(
-                        collectionLocation({
-                          provider,
-                          url: "https://www.twitch.tv/directory",
-                        }),
-                        section
-                      )}
-                    />
-                  }
-                >
-                  Categories
-                </ButtonLink>
-              )}
-              {provider === "movies123" && posterCatalogue && (
-                <>
-                  <ButtonLink
-                    variant="ghost"
-                    render={
-                      <Link
-                        to={keepSection(
-                          collectionLocation({
-                            provider,
-                            url: `${url ? new URL(url).origin : movies123Origin}/movies/`,
-                          }),
-                          section
-                        )}
-                      />
-                    }
-                  >
-                    Movies
-                  </ButtonLink>
-                  <ButtonLink
-                    variant="ghost"
-                    render={
-                      <Link
-                        to={keepSection(
-                          collectionLocation({
-                            provider,
-                            url: `${url ? new URL(url).origin : movies123Origin}/tv-series/`,
-                          }),
-                          section
-                        )}
-                      />
-                    }
-                  >
-                    TV series
-                  </ButtonLink>
-                </>
-              )}
-            </Strip>
-          )}
-          <h2 id="collection-items" tabIndex={-1} className="sr-only">
-            <output>
-              {cold || parts
-                ? ""
-                : `${hits.length} ${noun.toLocaleLowerCase().replace(/s$/u, hits.length === 1 ? "" : "s")}${paging.remote ? " on this page" : ""}`}
-            </output>
-          </h2>
-          {cold && !posterCatalogue && <MediaRowsSkeleton />}
-          {parts ? (
-            <Parts
-              provider={provider}
-              parts={parts}
-              label={seasonList ? "Seasons" : "What the channel has"}
-              title={collection.title}
-              chosen={search.part}
-              filter={search.filter}
-              onChange={refine}
-            />
-          ) : posterCatalogue ? (
-            <Wall label={`${collection.title} ${noun.toLocaleLowerCase()}`}>
-              {cold && <MediaTilesSkeleton shape="poster" />}
-              {hits.slice(paging.start, paging.end).map((hit, index) => {
-                const item = page?.items.find((other) => other.url === hit.url);
-                return (
-                  item && (
-                    <MediaTile
-                      key={hit.id}
-                      data-page-first={index === 0 || undefined}
-                      title={hit.title}
-                      meta={metaLine(mediaSubtitle(item))}
-                      thumbnail={hit.thumbnail}
-                      images={hit.images}
-                      source={hit.url}
-                      shape="poster"
-                      aria-label={`Open ${hit.title}`}
-                      data-hit-id={hit.id}
-                      menu={hit.actions}
-                      href={collectionLocation(item)}
-                      onClick={() => openProvider(item)}
-                    />
-                  )
-                );
-              })}
-            </Wall>
-          ) : !tracks && !!hits.length ? (
-            <Wall
-              even
-              label={`${collection.title} ${noun.toLocaleLowerCase()}`}
-            >
-              {hits.slice(paging.start, paging.end).map((hit, index) => (
-                <HitTile
-                  key={hit.id}
-                  hit={hit}
-                  showSource={false}
-                  pageFirst={index === 0}
-                />
-              ))}
-            </Wall>
-          ) : (
-            <HitList
-              showSource={false}
-              pageFirst
-              hits={hits.slice(paging.start, paging.end)}
-              currentId={currentId}
-              numberOf={
-                tracks
-                  ? (hit) => (summary.hits ?? []).indexOf(hit) + 1
-                  : undefined
-              }
-              pageLinks={[
-                url,
-                collection.creator?.url,
-                ...collectionLinks(holder).map((link) => link.url),
-              ]}
-              label={`${collection.title} ${noun.toLocaleLowerCase()}`}
-            />
-          )}
-          {connected &&
-            !parts &&
-            !summary.loading &&
-            !summary.error &&
-            !hits.length && (
-              <NoItems
-                filter={search.filter}
-                onClear={() => refine({ filter: "" })}
-              />
-            )}
-          {pager}
-        </>
-      )}
-      {summary.error &&
-      summary.errorMessage &&
-      moved.test(summary.errorMessage) ? (
-        <MovedSource
-          name={providerNames[provider]}
-          message={summary.errorMessage.replace(moved, "")}
-          retry={summary.retry}
+      {isEmptyRoot && <EmptyRoot provider={provider} />}
+      {!collection.single && !isEmptyRoot && (
+        <CollectionItems
+          catalogue={catalogue}
+          summary={summary}
+          title={collection.title}
+          pageLinks={[
+            url,
+            collection.creator?.url,
+            ...collectionLinks(holder).map((link) => link.url),
+          ]}
+          search={search}
+          isCold={isCold}
+          isSettled={isSettled}
         />
-      ) : (
-        <SourceProblems summaries={[[providerNames[provider], summary]]} />
       )}
+      <CollectionProblem provider={provider} summary={summary} />
       {collection.single && (
         <RelatedCollection
-          collection={search.context ?? page?.item?.collection}
-          creator={page?.item?.creator}
-          currentUrl={page?.item?.url ?? url}
+          collection={within}
+          creator={item?.creator}
+          currentUrl={item?.url ?? url}
         />
       )}
     </section>

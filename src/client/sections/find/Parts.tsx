@@ -17,6 +17,7 @@ import {
   type ProviderItem,
 } from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
+import { filtered } from "./catalogues";
 import { HitTile, SourceProblems } from "./Hits";
 import { filterAfter, NoItems } from "./NoItems";
 import { useSourceList } from "./SearchOnlineResults";
@@ -31,6 +32,19 @@ export function partToOpen(
     .flatMap((item) => collectionLinks(item.collection))
     .find((link) => paths.has(pathOf(link.url)));
   return (last && paths.get(pathOf(last.url))) ?? parts[0]?.url;
+}
+
+function usePartShown(parts: ProviderItem[], chosen: string) {
+  const { credentials } = useShell();
+  const { connected } = useSessionGate();
+  const history = useQuery({
+    ...historyQuery(credentials),
+    enabled: connected,
+  });
+  const [opened, setOpened] = useState<string>();
+  if (!opened && !history.isPending)
+    setOpened(partToOpen(parts, history.data?.items ?? []));
+  return parts.find((part) => pathOf(part.url) === chosen)?.url ?? opened;
 }
 
 export function Parts({
@@ -50,22 +64,11 @@ export function Parts({
   filter: string;
   onChange: (change: { part?: string; filter: string }) => void;
 }) {
-  const { credentials } = useShell();
   const { connected } = useSessionGate();
-  const history = useQuery({
-    ...historyQuery(credentials),
-    enabled: connected,
-  });
-  const [opened, setOpened] = useState<string>();
-  if (!opened && !history.isPending)
-    setOpened(partToOpen(parts, history.data?.items ?? []));
-  const url = parts.find((part) => pathOf(part.url) === chosen)?.url ?? opened;
+  const url = usePartShown(parts, chosen);
   const { summary } = useSourceList({ provider, url, isWanted: !!url });
   const all = summary.hits ?? [];
-  const wanted = filter.trim().toLocaleLowerCase();
-  const hits = all.filter((hit) =>
-    `${hit.title} ${hit.meta}`.toLocaleLowerCase().includes(wanted)
-  );
+  const hits = filtered(all, filter);
   const isLoading = !url || summary.loading;
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">

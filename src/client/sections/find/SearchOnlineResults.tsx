@@ -4,29 +4,23 @@ import {
   type InfiniteData,
   type InfiniteQueryObserverResult,
   useQuery,
-  useQueryClient,
 } from "@tanstack/react-query";
 import { Predicate } from "effect";
 import type { LucideIcon } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 
 import { useHidden } from "@/api/hidden";
-import { historyQuery } from "@/api/progress";
 import {
   providerBrowseQuery,
   type ProviderSearchPage,
   providerPageQuery,
-  providerFavoritesQuery,
 } from "@/api/providers";
-import { collectionLinks } from "@/collection-target";
 import type { MenuAction } from "@/components/RowMenu";
 import { collectionLocation } from "@/detail-navigation";
 import { errorText } from "@/error-text";
 import { useLatest } from "@/latest";
 import { useLifetime } from "@/lifetime";
-import { episodeLabel } from "@/media-caption";
 import { browserActions } from "@/original-page";
-import { linkPlays } from "@/pasted-link";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { type Save, useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
@@ -49,18 +43,8 @@ import {
   pageSection,
   providerShape,
   providerNames,
-  linkTarget,
-  mediaIdentity,
-  providerMediaPage,
 } from "../../../shared/providers";
-import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLabel } from "./collection-label";
-import {
-  listsPlaying,
-  nextEpisode,
-  progressFor,
-  seriesResumeFor,
-} from "./provider-progress";
 
 export type SearchHit = {
   kind: "Video" | "Music" | "Stream" | "Radio" | "Channels";
@@ -187,7 +171,7 @@ export function useSearchAction(
 export { collectionLabel };
 const emptyItems: ProviderItem[] = [];
 const emptyHits: SearchHit[] = [];
-const isMusicProvider = (provider: ProviderId) =>
+export const isMusicProvider = (provider: ProviderId) =>
   ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"].includes(
     provider
   );
@@ -745,309 +729,4 @@ export function useSourceList({
     hits,
   };
   return { summary, play, save, actions };
-}
-
-export type SourceHeader = {
-  context?: MediaCollection;
-  creator?: CollectionLink;
-  url?: string;
-  title: string;
-  source: string;
-  thumbnail?: string;
-  images?: CoverSizes;
-  description?: string;
-  subtitle?: string;
-  single?: boolean;
-  playLabel?: string;
-  position?: number;
-  duration?: number | null;
-  fromStart?: () => void;
-  playAll?: () => void;
-  playOn?: (on: PlayOutput[]) => void;
-  playNext?: () => void;
-  queueAll?: () => void;
-  save?: ReturnType<Save>;
-  disabled?: boolean;
-};
-
-const pathOf = (url: string) => {
-  try {
-    return new URL(url).pathname.replace(/\/$/u, "");
-  } catch {
-    return undefined;
-  }
-};
-const isIn = (progress: HistoryItem, url: string) => {
-  const path = pathOf(url);
-  return (
-    path !== undefined &&
-    collectionLinks(progress.collection).some(
-      (link) => pathOf(link.url) === path
-    )
-  );
-};
-
-function useProviderMediaPlaying() {
-  const { state } = useSessionGate();
-  const current = state?.queue.find(
-    (entry) => entry.id === state.currentEntryId
-  );
-  if (
-    !state ||
-    !current?.source.startsWith("web:") ||
-    !["loading", "playing", "paused"].includes(state.player.status)
-  )
-    return undefined;
-  const url = current.source.slice(4);
-  return mediaIdentity(providerMediaPage(url) ?? url);
-}
-
-export function useSourceHeader(
-  { summary: { page }, play, save, actions }: ReturnType<typeof useSourceList>,
-  {
-    provider,
-    url,
-    context,
-  }: { provider: ProviderId; url: string; context?: MediaCollection }
-): SourceHeader | undefined {
-  const { credentials, playHistory } = useShell();
-  const { connected, run, videoQualityPreference } = useSessionGate();
-  const { quality } = videoQualityPreference;
-  const { action } = actions;
-  const client = useQueryClient();
-  const playingHere = useProviderMediaPlaying();
-  const kept = useQuery({
-    ...providerFavoritesQuery(credentials),
-    enabled: connected,
-    retry: false,
-  });
-  const favorites = kept.error ? null : (kept.data?.favorites ?? null);
-  const history = useQuery({
-    ...historyQuery(credentials, provider),
-    enabled: connected && !!url,
-  });
-  const seasons =
-    url &&
-    page?.items.length &&
-    page.items.every(
-      (item) =>
-        item.kind === "collection" &&
-        /\b(?:season|stagione)\b/iu.test(`${item.title} ${item.url}`)
-    )
-      ? page.items
-      : undefined;
-  const latest =
-    seasons &&
-    history.data?.items
-      .filter((progress) =>
-        seasons.some((season) => isIn(progress, season.url))
-      )
-      .toSorted((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))[0];
-  const season =
-    seasons &&
-    (seasons.find((each) => latest && isIn(latest, each.url)) ?? seasons[0]);
-  const seasonPage = useQuery({
-    ...providerPageQuery(credentials, provider, { url: season?.url ?? "" }),
-    enabled: connected && !!season,
-  });
-  const music = isMusicProvider(provider);
-  if (!url) return undefined;
-  const known = [
-    ...(favorites ?? []),
-    ...client
-      .getQueriesData<InfiniteData<ProviderSearchPage>>({
-        queryKey: ["search", "providers", provider],
-      })
-      .flatMap(([, data]) => data?.pages.flatMap((part) => part.items) ?? []),
-  ].filter((item) => item.provider === provider && item.url === url);
-  const canonical = page?.item ?? known[0];
-  const selected = canonical && {
-    ...canonical,
-    collection: context ?? canonical.collection,
-    thumbnail:
-      canonical.thumbnail ?? known.find((item) => item.thumbnail)?.thumbnail,
-    images: canonical.images ?? known.find((item) => item.thumbnail)?.images,
-    description:
-      canonical.description ??
-      known.find((item) => item.description)?.description,
-    subtitle:
-      canonical.subtitle ?? known.find((item) => item.subtitle)?.subtitle,
-  };
-  const episodeList =
-    selected?.kind === "collection" &&
-    !!page?.items.length &&
-    page.items.every((item) => item.kind === "media") &&
-    ((provider === "streamingcommunity" &&
-      /\/titles\/\d+(?:-[\w-]+)?$/u.test(new URL(selected.url).pathname)) ||
-      (provider === "movies123" &&
-        /^\/season\/[\w-]+-\d+\/?$/u.test(new URL(selected.url).pathname)) ||
-      provider === "animesaturn" ||
-      provider === "animeunity");
-  const historyItems = history.data?.items ?? [];
-  const seasonEpisodes =
-    seasonPage.data?.items.filter((item) => item.kind === "media") ?? [];
-  const episodes = episodeList && page ? page.items : seasonEpisodes;
-  const afterPlaying =
-    selected?.kind !== "media" && listsPlaying(episodes, playingHere);
-  const liveNow =
-    provider === "twitch" &&
-    selected?.kind === "channel" &&
-    page?.items[0]?.live
-      ? page.items[0]
-      : undefined;
-  const start =
-    selected?.kind === "media"
-      ? selected
-      : liveNow
-        ? liveNow
-        : episodes.length
-          ? nextEpisode(episodes, historyItems, playingHere)
-          : undefined;
-  const animeResume =
-    selected &&
-    !afterPlaying &&
-    ["animesaturn", "animeunity"].includes(provider)
-      ? seriesResumeFor(selected, historyItems)
-      : undefined;
-  const progress =
-    animeResume ??
-    (start
-      ? progressFor(start, historyItems)
-      : selected && !afterPlaying
-        ? seriesResumeFor(selected, historyItems)
-        : undefined);
-  const resume =
-    progress?.playable && !progress.watched && progress.position > 0
-      ? progress
-      : undefined;
-  const resumeSelection =
-    resume &&
-    selected?.kind === "media" &&
-    start?.collection &&
-    (start.collection.url !== resume.collection?.url ||
-      (Predicate.isNotNullish(start.collection.index) &&
-        start.collection.index !== resume.collection?.index))
-      ? {
-          collection: start.collection,
-          ...(!music ? { quality: quality } : {}),
-        }
-      : undefined;
-  const startItem = (fromStart = false, on?: PlayOutput[]) => {
-    if (resume)
-      void action("Couldn't play", () =>
-        playHistory(resume, {
-          fromStart,
-          on,
-          ...(resumeSelection ? { selection: resumeSelection } : {}),
-        })
-      );
-    else if (start) play(start, true, undefined, on, fromStart);
-  };
-  const selectedSave = selected && save({ kind: "found", item: selected });
-  const playSeason =
-    season && !start && !afterPlaying
-      ? (on?: PlayOutput[]) =>
-          void action("Couldn't play", () =>
-            run({
-              type: "enqueueProvider",
-              provider,
-              url: season.url,
-              shape: "playlist",
-              ...(season.collection ? { collection: season.collection } : {}),
-              playNow: true,
-              quality: quality,
-              ...(on ? { outputs: on } : {}),
-            })
-          )
-      : undefined;
-  const episode =
-    selected?.kind === "media"
-      ? undefined
-      : resume
-        ? episodeLabel(resume)
-        : start
-          ? episodeLabel(start)
-          : playSeason && season
-            ? episodeLabel({
-                title: "",
-                collection: { ...season, index: 0 },
-              })
-            : undefined;
-  const list = (playNow: boolean, on?: PlayOutput[], placement?: "next") =>
-    linkPlays(linkTarget(url)) &&
-    page?.items.some((item) => item.kind === "media")
-      ? () =>
-          void action(playNow ? "Couldn't play" : "Couldn't queue", () =>
-            run({
-              type: "enqueueProvider",
-              provider,
-              url: url,
-              shape: selected?.kind === "media" ? "atom" : "playlist",
-              ...(!playNow
-                ? {
-                    title:
-                      page.title || selected?.title || providerNames[provider],
-                  }
-                : {}),
-              ...(selected?.collection
-                ? { collection: selected.collection }
-                : {}),
-              playNow,
-              quality: quality,
-              ...(on ? { outputs: on } : {}),
-              ...(placement ? { placement } : {}),
-            })
-          )
-      : undefined;
-
-  return {
-    context: context ?? selected?.collection,
-    creator: selected?.creator,
-    url: selected?.url ?? url,
-    title: page?.title || selected?.title || providerNames[provider],
-    thumbnail: page?.thumbnail ?? selected?.thumbnail,
-    images: page?.images ?? selected?.images,
-    description:
-      page?.description ?? selected?.description ?? progress?.description,
-    subtitle: page?.subtitle ?? selected?.subtitle,
-    source: providerNames[provider],
-    disabled: actions.busy || !connected || history.isLoading,
-    single: selected?.kind === "media",
-    playAll:
-      start || resume
-        ? () => startItem()
-        : playSeason
-          ? () => playSeason()
-          : afterPlaying
-            ? undefined
-            : list(true),
-    playOn:
-      start || resume
-        ? (on) => startItem(false, on)
-        : (playSeason ??
-          (!afterPlaying && list(true)
-            ? (on) => list(true, on)?.()
-            : undefined)),
-    queueAll:
-      selected?.kind === "media" ? () => play(selected, false) : list(false),
-    playNext:
-      selected?.kind === "media"
-        ? () => play(selected, false, "next")
-        : list(false, undefined, "next"),
-    playLabel:
-      [resume ? "Continue" : start || playSeason ? "Play" : undefined, episode]
-        .filter(Boolean)
-        .join(" ") || undefined,
-    position: resume?.position,
-    duration:
-      resume?.duration ??
-      (selected?.kind === "media" && !selected.live
-        ? selected.duration
-        : undefined),
-    fromStart: resume ? () => startItem(true) : undefined,
-    save:
-      selected && pageSection(selected) && !selectedSave?.saved
-        ? undefined
-        : selectedSave,
-  };
 }
