@@ -1,6 +1,3 @@
-import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
-import { Predicate } from "effect";
-import { Hex } from "effect/encoding";
 import {
   startTransition,
   useCallback,
@@ -14,12 +11,6 @@ import {
 import { buildKey, loadedBuild } from "../../shared/build";
 import type { DeviceSharing } from "../../shared/device-sharing";
 import type { DeviceIdentity } from "../../shared/devices";
-import {
-  heldOutOf,
-  type LiveSelection,
-  type LiveVideoFrameRate,
-  type LiveVideoQuality,
-} from "../../shared/live-input";
 import { messageOf } from "../../shared/message-of";
 import {
   aliveMessage,
@@ -34,8 +25,8 @@ import {
   createMessageReader,
   createSessionParts,
 } from "../../shared/session-parts";
-import { answerOf, forgetCoreAnswers, thisTab } from "../api/client";
-import { coreNow, setCoreTime } from "../core-clock";
+import { answerOf, forgetCoreAnswers } from "../api/client";
+import { setCoreTime } from "../core-clock";
 import { errorText } from "../error-text";
 import { ignore } from "../ignore";
 import { useLatest } from "../latest";
@@ -55,6 +46,7 @@ import {
   localDeviceSharing,
   subscribeDeviceIdentity,
 } from "./device-id";
+import { useIdentityCheck } from "./identity-check";
 import type { createLiveSession } from "./live";
 import { couchApp } from "./native-context";
 import { hearLive, loseLive } from "./now-playing";
@@ -68,9 +60,21 @@ import {
 import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { connectPlayer, connectSharing } from "./player-connection";
 import { isAndroid, isTvPresentation } from "./presentation";
-import { replyDeadline } from "./reply-deadline";
+import { createId, createRequests } from "./requests";
 import { createRetry } from "./retry";
-import { UnansweredError } from "./what-failed";
+import { sameClock, sameCredentials, sameSessionState } from "./same-session";
+import { useSharingHere } from "./sharing-here";
+import { socketUrl, uploadUrls } from "./socket-url";
+import {
+  hasLiveToJoin,
+  isClock,
+  mayPlayHere,
+  newsForHere,
+  statusHeardHere,
+  withoutClock,
+} from "./whole-state";
+
+export { createId } from "./requests";
 
 export type ClientPlayerState = Omit<
   SessionState["player"],
@@ -94,82 +98,24 @@ export type ConnectionStatus =
   | "pairing-required"
   | "connection-rejected"
   | "build-mismatch";
+const answering = new Set<ConnectionStatus>([
+  "connected",
+  "pairing-required",
+  "connection-rejected",
+]);
 type LiveSession = ReturnType<typeof createLiveSession>;
-type Removal = SessionState["queueRemoval"];
-type Pending = {
-  resolve: (removal: Removal) => void;
-  reject: (error: Error) => void;
-  timer?: ReturnType<typeof setTimeout>;
-};
-const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
-  a?.origin === b?.origin &&
-  a?.token === b?.token &&
-  a?.installationId === b?.installationId;
+type Message<Type extends ServerMessage["type"]> = Extract<
+  ServerMessage,
+  { type: Type }
+>;
 
-const ignoredSessionFields = new Set(["versions", "positionAt"]);
-
-function sameValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
-      return false;
-    for (let i = 0; i < a.length; i++) if (!sameValue(a[i], b[i])) return false;
-    return true;
-  }
-  // oxlint-disable-next-line no-use-before-define -- The two call each other.
-  if (Predicate.isObject(a) && Predicate.isObject(b)) return sameRecord(a, b);
-  return false;
-}
-
-function sameRecord(
-  a: Record<string, unknown>,
-  b: Record<string, unknown>,
-  skip?: ReadonlySet<string>
-): boolean {
-  let aCount = 0;
-  for (const key in a) {
-    if (!Object.hasOwn(a, key) || skip?.has(key)) continue;
-    aCount++;
-    if (!Object.hasOwn(b, key) || !sameValue(a[key], b[key])) return false;
-  }
-  let bCount = 0;
-  for (const key in b) {
-    if (!Object.hasOwn(b, key) || skip?.has(key)) continue;
-    bCount++;
-  }
-  return aCount === bCount;
-}
-
-function sameSessionState(
-  previous: ClientSessionState | null,
-  next: ClientSessionState
-): boolean {
-  if (!previous) return false;
-  return (
-    Predicate.isObject(previous) &&
-    Predicate.isObject(next) &&
-    sameRecord(previous, next, ignoredSessionFields)
+function useSteadyCredentials(given: Credentials | null) {
+  const isGiven = !!given;
+  const { origin: couch = "", token = "", installationId } = given ?? {};
+  return useMemo<Credentials | null>(
+    () => (isGiven ? { origin: couch, token, installationId } : null),
+    [isGiven, couch, token, installationId]
   );
-}
-
-const sameClock = (a: PlaybackClock, b: PlaybackClock) =>
-  a.playbackId === b.playbackId &&
-  a.position === b.position &&
-  a.duration === b.duration &&
-  a.at === b.at &&
-  a.rate === b.rate;
-
-const mayPlayHere = (state: SessionState) => {
-  const { audio, video } = localDeviceSharing();
-  return state.playsOn?.deviceId === deviceId() || audio || video;
-};
-const playsVp9 = () => {
-  const video = document.createElement("video");
-  return probeVp9((type) => video.canPlayType(type));
-};
-
-export function createId() {
-  return Hex.encode(crypto.getRandomValues(new Uint8Array(16)));
 }
 
 export function useSession(
@@ -177,12 +123,7 @@ export function useSession(
   onNavigation?: (key: NavigationKey) => void,
   onVersions?: (versions: SessionState["versions"]) => void
 ) {
-  const isGiven = !!given;
-  const { origin: couch = "", token = "", installationId } = given ?? {};
-  const credentials = useMemo<Credentials | null>(
-    () => (isGiven ? { origin: couch, token, installationId } : null),
-    [isGiven, couch, token, installationId]
-  );
+  const credentials = useSteadyCredentials(given);
   const navigate = useEffectEvent((key: NavigationKey) => onNavigation?.(key));
   const reportVersions = useEffectEvent((versions: SessionState["versions"]) =>
     onVersions?.(versions)
@@ -202,7 +143,7 @@ export function useSession(
   const socket = useRef<WebSocket | null>(null);
   const socketCredentials = useRef<Credentials | null>(null);
   const ready = useRef(false);
-  const pending = useRef(new Map<string, Pending>());
+  const requests = useRef(createRequests());
   const retryNow = useRef<() => void>(undefined);
   const live = useRef<LiveSession | null>(null);
   const sharing = useRef<ReturnType<typeof connectSharing> | null>(null);
@@ -223,39 +164,7 @@ export function useSession(
           new Error("Couch isn't connected. Try again when it's back.")
         );
       }
-      const { promise, resolve, reject } = Promise.withResolvers<Removal>();
-      const requestId = createId();
-      const deadline = replyDeadline(action);
-      const timer =
-        deadline === undefined
-          ? undefined
-          : setTimeout(() => {
-              pending.current.delete(requestId);
-              reject(
-                new UnansweredError(
-                  "Couch didn't answer. Look before you try again."
-                )
-              );
-            }, deadline);
-      pending.current.set(requestId, { resolve, reject, timer });
-      const message: ClientMessage = {
-        type: "command",
-        requestId,
-        action,
-        ...(targetDeviceId ? { targetDeviceId } : {}),
-      };
-      try {
-        connection.send(JSON.stringify(message));
-      } catch (error) {
-        clearTimeout(timer);
-        pending.current.delete(requestId);
-        reject(
-          new Error("Couch isn't connected. Try again when it's back.", {
-            cause: error,
-          })
-        );
-      }
-      return promise;
+      return requests.current.ask(connection, action, targetDeviceId);
     },
     [credentials, currentCredentials]
   );
@@ -332,14 +241,6 @@ export function useSession(
       reportPlayback();
     };
 
-    const rejectPending = () => {
-      for (const request of pending.current.values()) {
-        clearTimeout(request.timer);
-        request.reject(new UnansweredError("The connection was lost."));
-      }
-      pending.current.clear();
-    };
-
     const retryLater = () => {
       retry.later();
     };
@@ -354,9 +255,254 @@ export function useSession(
       setCredentialRejected(true);
       hearLive(false);
       setStatus("pairing-required");
-      rejectPending();
+      requests.current.lose();
       void connect();
     };
+    const open = (origin: string, bearer: string) => {
+      advertised = localDeviceSharing();
+      const connection = new WebSocket(socketUrl(origin, bearer, advertised));
+      const read = createMessageReader();
+      const uploadUrl = uploadUrls(origin, bearer);
+      const parts = createSessionParts();
+      let baseline = false;
+      let iceServers: RTCIceServer[] = [];
+      socket.current = connection;
+      socketCredentials.current = credentials;
+      const isCurrent = () =>
+        !disposed &&
+        socket.current === connection &&
+        sameCredentials(credentials, currentCredentials.current);
+      const lose = () => {
+        socket.current = null;
+        socketCredentials.current = null;
+        clearTimeout(handshake);
+        stopPlayback();
+        ready.current = false;
+        observation.current = null;
+        setClock(emptyPlaybackClock);
+        requests.current.lose();
+      };
+      const tell = (message: object) => {
+        if (isCurrent() && connection.readyState === WebSocket.OPEN)
+          connection.send(JSON.stringify(message));
+      };
+      handshake = setTimeout(() => connection.close(), 8_000);
+
+      connection.addEventListener("open", () => {
+        if (!isCurrent()) return;
+        setStatus("syncing");
+        advertiseSharing();
+        if (isTvPresentation())
+          void import("../remote-text")
+            .then(({ connectRemoteText }) => {
+              if (!isCurrent() || connection.readyState !== WebSocket.OPEN)
+                return;
+              textInput = connectRemoteText((field) =>
+                tell({ type: "textFocus", field })
+              );
+            })
+            .catch(ignore);
+        stopBehind = connectBehind((message) => {
+          if (connection.readyState === WebSocket.OPEN)
+            connection.send(JSON.stringify(message));
+        });
+        const openLive = async () => {
+          const { createLiveSession } = await loadLive();
+          if (!isCurrent())
+            throw new Error("The connection was lost. Try again.");
+          return (live.current ??= createLiveSession({
+            iceServers,
+            send: tell,
+            command: async (action) => {
+              await command(action);
+            },
+            upload: (sourceId, key) => new WebSocket(uploadUrl(sourceId, key)),
+            uploadUrl,
+            failed: (error) => {
+              if (!isCurrent()) return;
+              const said = errorText(error);
+              const { what, then } =
+                /^(?<what>.+?)\.\s+(?<then>.+)$/su.exec(said)?.groups ?? {};
+              failed(what ?? "Sharing stopped", then ?? said);
+            },
+            published: (source) => {
+              if (isCurrent()) {
+                publishing = !!source;
+                setLocalLiveSourceId(source?.id ?? null);
+                reportPlayback();
+              }
+            },
+          }));
+        };
+        sharing.current = connectSharing({
+          live: () => live.current,
+          openLive,
+        });
+        player = connectPlayer({
+          report: (playing) => {
+            rendererStatus = playing.status;
+            reportPlayback();
+            if (connection.readyState === WebSocket.OPEN)
+              connection.send(
+                JSON.stringify({
+                  type: "player",
+                  state: playing,
+                } satisfies PlayerMessage)
+              );
+          },
+          live: () => live.current,
+          openLive,
+        });
+      });
+      const take = (whole: SessionState) => {
+        const news = newsForHere(whole, observation.current);
+        endUndo(whole);
+        if (news) notice(news);
+        baseline = true;
+        clearTimeout(handshake);
+        retry.worked();
+        ready.current = true;
+        observation.current = whole;
+        live.current?.observe(whole.liveSources ?? []);
+        liveToJoin(hasLiveToJoin(whole));
+        if (mayPlayHere(whole)) preparePlayer();
+        syncedStatus = statusHeardHere(whole);
+        reportPlayback();
+        reportVersions(whole.versions);
+        const next = withoutClock(whole);
+        startTransition(() => {
+          setDevicesVersion(whole.versions?.devices);
+          setState((shown) =>
+            sameSessionState(shown, next.state) ? shown : next.state
+          );
+          setClock((shown) =>
+            sameClock(shown, next.clock) ? shown : next.clock
+          );
+          setStatus("connected");
+        });
+        alive ??= connectAlive({
+          ask: () => connection.send(aliveMessage),
+          silent: () => {
+            loseLive();
+            setStatus("reconnecting");
+            retry.silent(() => {
+              lose();
+              connection.close();
+            });
+          },
+          back: () => {
+            retry.back();
+            hearLive(hearsLive);
+            setStatus("connected");
+          },
+          hearsLive: () => hearsLive,
+        });
+      };
+      const takeClock = (message: Message<"clock">) => {
+        const { playbackId, position, duration, at, rate } = message;
+        const previous = observation.current;
+        if (!baseline || previous?.player.playbackId !== playbackId) return;
+        observation.current = {
+          ...previous,
+          player: { ...previous.player, position, duration },
+        };
+        const next = { playbackId, position, duration, at, rate };
+        setClock((shown) => (sameClock(shown, next) ? shown : next));
+      };
+      const updateApp = ({ type, requestId, action }: Message<"updates">) =>
+        void couchApp?.update?.(action).then(
+          (update) => tell({ type, requestId, state: update }),
+          (reason: unknown) =>
+            tell({ type, requestId, error: messageOf(reason) })
+        );
+      const hear = (wanted: Message<"sendspin">) => {
+        hearsLive = isAndroid() && wanted.listen && !!wanted.live;
+        hearLive(hearsLive);
+        const own = observation.current?.devices?.find(
+          (device) => device.id === deviceId()
+        );
+        listen(
+          wanted.listen,
+          wanted.watch,
+          credentials,
+          own?.name ?? "Couch",
+          wanted.live,
+          syncedStatus === "playing",
+          wanted.tone
+        );
+      };
+      const typeText = (message: Message<"text">) => {
+        const ok = textInput?.receive(message) ?? false;
+        tell({ type: "textResult", requestId: message.requestId, ok });
+      };
+      const refuse = () => connection.close(4002, "Invalid response");
+      const follow = (message: ServerMessage) => {
+        switch (message.type) {
+          case "clock":
+            if (isClock(message)) takeClock(message);
+            else refuse();
+            break;
+          case "time":
+            if (Number.isFinite(message.now)) setCoreTime(message.now);
+            else refuse();
+            break;
+          case "updates":
+            updateApp(message);
+            break;
+          case "player":
+            player?.play(message.command);
+            break;
+          case "liveIceServers":
+            iceServers = message.iceServers;
+            live.current?.receive(message);
+            break;
+          case "livePeers":
+          case "liveSignal":
+            player?.receive(message);
+            break;
+          case "sendspin":
+            hear(message);
+            break;
+          case "text":
+            typeText(message);
+            break;
+          case "navigation":
+            navigate(message.key);
+            break;
+          case "result":
+            requests.current.answer(message);
+            break;
+          default:
+        }
+      };
+      connection.addEventListener("message", (event: MessageEvent<string>) => {
+        if (!isCurrent()) return;
+        alive?.heard();
+        let message: ServerMessage;
+        try {
+          message = read(event.data);
+        } catch {
+          refuse();
+          return;
+        }
+        const whole = parts(message);
+        if (whole) take(whole);
+        else follow(message);
+      });
+      connection.addEventListener("error", () => connection.close());
+      connection.addEventListener("close", (event) => {
+        if (!isCurrent()) return;
+        lose();
+        if (event.code === 4001) {
+          pairingRequired();
+          return;
+        }
+        loseLive();
+        setStatus("reconnecting");
+        retryLater();
+      });
+    };
+    // oxlint-disable-next-line complexity -- Each answer from Core decides the next step, and leaving can end it after any of them.
     const connect = async () => {
       if (disposed) return;
       retry.clear();
@@ -450,333 +596,7 @@ export function useSession(
       }
       await loadLocalDeviceSharing().catch(ignore);
       if (disposed) return;
-      const url = new URL("/api/ws", origin);
-      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      url.searchParams.set("token", credentials.token);
-      url.searchParams.set("device", deviceId());
-      advertised = localDeviceSharing();
-      for (const capability of ["audio", "video"] as const)
-        if (advertised[capability]) url.searchParams.set(capability, "1");
-      url.searchParams.set("tab", thisTab);
-      url.searchParams.set("edits", "1");
-      if (playsVp9()) url.searchParams.set("vp9", "1");
-      if (couchApp?.update) url.searchParams.set("updates", "1");
-      if (isTvPresentation()) url.searchParams.set("tv", "1");
-      const asset = buildKey(loadedBuild);
-      if (asset) url.searchParams.set("build", asset);
-      const connection = new WebSocket(url);
-      const read = createMessageReader();
-      const parts = createSessionParts();
-      let baseline = false;
-      let iceServers: RTCIceServer[] = [];
-      socket.current = connection;
-      socketCredentials.current = credentials;
-      const isCurrent = () =>
-        !disposed &&
-        socket.current === connection &&
-        sameCredentials(credentials, currentCredentials.current);
-      const lose = () => {
-        socket.current = null;
-        socketCredentials.current = null;
-        clearTimeout(handshake);
-        stopPlayback();
-        ready.current = false;
-        observation.current = null;
-        setClock(emptyPlaybackClock);
-        rejectPending();
-      };
-      handshake = setTimeout(() => connection.close(), 8_000);
-
-      const uploadUrl = (sourceId: string, key: string, uploadId?: string) => {
-        const upload = new URL("/api/live/upload", origin);
-        upload.protocol = upload.protocol === "https:" ? "wss:" : "ws:";
-        upload.searchParams.set("sourceId", sourceId);
-        upload.searchParams.set("token", credentials.token);
-        upload.searchParams.set("key", key);
-        if (uploadId) upload.searchParams.set("uploadId", uploadId);
-        return upload.href;
-      };
-      connection.addEventListener("open", () => {
-        if (!isCurrent()) return;
-        setStatus("syncing");
-        advertiseSharing();
-        if (isTvPresentation())
-          void import("../remote-text")
-            .then(({ connectRemoteText }) => {
-              if (!isCurrent() || connection.readyState !== WebSocket.OPEN)
-                return;
-              textInput = connectRemoteText((field) => {
-                if (isCurrent() && connection.readyState === WebSocket.OPEN)
-                  connection.send(JSON.stringify({ type: "textFocus", field }));
-              });
-            })
-            .catch(ignore);
-        stopBehind = connectBehind((message) => {
-          if (connection.readyState === WebSocket.OPEN)
-            connection.send(JSON.stringify(message));
-        });
-        const openLive = async () => {
-          const { createLiveSession } = await loadLive();
-          if (!isCurrent())
-            throw new Error("The connection was lost. Try again.");
-          return (live.current ??= createLiveSession({
-            iceServers,
-            send: (message) => {
-              if (isCurrent() && connection.readyState === WebSocket.OPEN)
-                connection.send(JSON.stringify(message));
-            },
-            command: async (action) => {
-              await command(action);
-            },
-            upload: (sourceId, key) => new WebSocket(uploadUrl(sourceId, key)),
-            uploadUrl,
-            failed: (error) => {
-              if (!isCurrent()) return;
-              const said = errorText(error);
-              const { what, then } =
-                /^(?<what>.+?)\.\s+(?<then>.+)$/su.exec(said)?.groups ?? {};
-              failed(what ?? "Sharing stopped", then ?? said);
-            },
-            published: (source) => {
-              if (isCurrent()) {
-                publishing = !!source;
-                setLocalLiveSourceId(source?.id ?? null);
-                reportPlayback();
-              }
-            },
-          }));
-        };
-        sharing.current = connectSharing({
-          live: () => live.current,
-          openLive,
-        });
-        player = connectPlayer({
-          report: (playing) => {
-            rendererStatus = playing.status;
-            reportPlayback();
-            if (connection.readyState === WebSocket.OPEN)
-              connection.send(
-                JSON.stringify({
-                  type: "player",
-                  state: playing,
-                } satisfies PlayerMessage)
-              );
-          },
-          live: () => live.current,
-          openLive,
-        });
-      });
-      connection.addEventListener("message", (event: MessageEvent<string>) => {
-        if (!isCurrent()) return;
-        alive?.heard();
-        let message: ServerMessage;
-        try {
-          message = read(event.data);
-        } catch {
-          connection.close(4002, "Invalid response");
-          return;
-        }
-        const whole = parts(message);
-        if (whole) {
-          const previous = observation.current;
-          endUndo(whole);
-          const activity = whole.activity;
-          if (
-            activity &&
-            activity.id !== previous?.activity?.id &&
-            ((activity.kind === "sharing-stopped" &&
-              activity.actor.deviceId !== deviceId()) ||
-              (activity.target === deviceId() &&
-                (activity.kind === "listener-removed" ||
-                  activity.kind === "list-short")))
-          )
-            notice(activity.text);
-          baseline = true;
-          clearTimeout(handshake);
-          retry.worked();
-          ready.current = true;
-          observation.current = whole;
-          live.current?.observe(whole.liveSources ?? []);
-          liveToJoin(
-            !!whole.liveSources?.some(
-              (source) =>
-                source.intent === "live" &&
-                source.audio &&
-                heldOutOf(source) !== deviceId()
-            )
-          );
-          if (mayPlayHere(whole)) preparePlayer();
-          syncedStatus =
-            whole.playbacks?.find((playback) =>
-              playback.outputs.some(
-                (output) => output.deviceId === deviceId() && output.sound
-              )
-            )?.status ?? "idle";
-          reportPlayback();
-          reportVersions(whole.versions);
-          const { position, duration, ...steady } = whole.player;
-          const nextState: ClientSessionState = { ...whole, player: steady };
-          const nextClock: PlaybackClock = {
-            playbackId: steady.playbackId,
-            position,
-            duration,
-            at: whole.positionAt ?? coreNow(),
-            rate:
-              steady.status === "playing" && !steady.buffering
-                ? (steady.speed ?? 1)
-                : 0,
-          };
-          startTransition(() => {
-            setDevicesVersion(whole.versions?.devices);
-            setState((shown) =>
-              sameSessionState(shown, nextState) ? shown : nextState
-            );
-            setClock((shown) =>
-              sameClock(shown, nextClock) ? shown : nextClock
-            );
-            setStatus("connected");
-          });
-          alive ??= connectAlive({
-            ask: () => connection.send(aliveMessage),
-            silent: () => {
-              loseLive();
-              setStatus("reconnecting");
-              retry.silent(() => {
-                lose();
-                connection.close();
-              });
-            },
-            back: () => {
-              retry.back();
-              hearLive(hearsLive);
-              setStatus("connected");
-            },
-            hearsLive: () => hearsLive,
-          });
-        } else if (message.type === "clock") {
-          if (
-            !(
-              message.playbackId === null ||
-              typeof message.playbackId === "string"
-            ) ||
-            typeof message.position !== "number" ||
-            !Number.isFinite(message.position) ||
-            !(
-              message.duration === null ||
-              (typeof message.duration === "number" &&
-                Number.isFinite(message.duration))
-            ) ||
-            !Number.isFinite(message.at) ||
-            !Number.isFinite(message.rate)
-          ) {
-            connection.close(4002, "Invalid response");
-            return;
-          }
-          if (!baseline) return;
-          const previous = observation.current;
-          if (previous?.player.playbackId !== message.playbackId) return;
-          observation.current = {
-            ...previous,
-            player: {
-              ...previous.player,
-              position: message.position,
-              duration: message.duration,
-            },
-          };
-          const nextClock: PlaybackClock = {
-            playbackId: message.playbackId,
-            position: message.position,
-            duration: message.duration,
-            at: message.at,
-            rate: message.rate,
-          };
-          setClock((shown) =>
-            sameClock(shown, nextClock) ? shown : nextClock
-          );
-        } else if (message.type === "time") {
-          if (
-            typeof message.now !== "number" ||
-            !Number.isFinite(message.now)
-          ) {
-            connection.close(4002, "Invalid response");
-            return;
-          }
-          setCoreTime(message.now);
-        } else if (message.type === "updates" && couchApp?.update) {
-          const reply = (value: object) => {
-            if (isCurrent() && connection.readyState === WebSocket.OPEN)
-              connection.send(
-                JSON.stringify({
-                  type: "updates",
-                  requestId: message.requestId,
-                  ...value,
-                })
-              );
-          };
-          void couchApp.update(message.action).then(
-            (update) => reply({ state: update }),
-            (reason: unknown) => reply({ error: messageOf(reason) })
-          );
-        } else if (message.type === "player") {
-          player?.play(message.command);
-        } else if (message.type === "liveIceServers") {
-          iceServers = message.iceServers;
-          live.current?.receive(message);
-        } else if (
-          message.type === "livePeers" ||
-          message.type === "liveSignal"
-        ) {
-          player?.receive(message);
-        } else if (message.type === "sendspin") {
-          hearsLive = isAndroid() && message.listen && !!message.live;
-          hearLive(hearsLive);
-          listen(
-            message.listen,
-            message.watch,
-            credentials,
-            observation.current?.devices?.find(
-              (device) => device.id === deviceId()
-            )?.name ?? "Couch",
-            message.live,
-            syncedStatus === "playing",
-            message.tone
-          );
-        } else if (message.type === "text") {
-          const ok = textInput?.receive(message) ?? false;
-          if (isCurrent() && connection.readyState === WebSocket.OPEN)
-            connection.send(
-              JSON.stringify({
-                type: "textResult",
-                requestId: message.requestId,
-                ok,
-              })
-            );
-        } else if (message.type === "navigation") {
-          navigate(message.key);
-        } else if (message.type === "result") {
-          const request = pending.current.get(message.requestId);
-          if (!request) return;
-          clearTimeout(request.timer);
-          pending.current.delete(message.requestId);
-          if (message.ok) request.resolve(message.removal);
-          else
-            request.reject(
-              new Error(message.error || "Couch couldn't do that.")
-            );
-        }
-      });
-      connection.addEventListener("error", () => connection.close());
-      connection.addEventListener("close", (event) => {
-        if (!isCurrent()) return;
-        lose();
-        if (event.code === 4001) {
-          pairingRequired();
-          return;
-        }
-        loseLive();
-        setStatus("reconnecting");
-        retryLater();
-      });
+      open(origin, credentials.token);
     };
 
     const wake = (event: Event) => {
@@ -809,7 +629,7 @@ export function useSession(
       retry.clear();
       retryNow.current = undefined;
       clearTimeout(handshake);
-      rejectPending();
+      requests.current.lose();
       stopPlayback();
       hearLive(false);
       socket.current?.close();
@@ -825,6 +645,7 @@ export function useSession(
     : credentials
       ? "connecting"
       : "pairing-required";
+  const isGiven = !!credentials;
   const origin = credentials?.origin ?? location.origin;
   const publicDetails =
     connectionDetails?.origin === origin ? connectionDetails.details : null;
@@ -847,55 +668,15 @@ export function useSession(
     if (isGiven && details) rememberConnection(origin, details);
   }, [origin, details, isGiven]);
 
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says who this device is, and again once a device was changed.
-  useEffect(() => {
-    if (!current || status !== "connected" || !credentials) return;
-    const controller = new AbortController();
-    void (async () => {
-      const signal = AbortSignal.any([
-        controller.signal,
-        AbortSignal.timeout(4_000),
-      ]);
-      const discovery = await fetch(`${credentials.origin}/api/connection`, {
-        signal,
-        redirect: "error",
-      });
-      if (!discovery.ok) return;
-      const next: unknown = await discovery.json();
-      if (
-        controller.signal.aborted ||
-        !isConnectionDetails(next) ||
-        !sameCredentials(credentials, currentCredentials.current)
-      )
-        return;
-      setConnectionDetails({ origin: credentials.origin, details: next });
-      if (
-        credentials.installationId &&
-        next.installationId !== credentials.installationId
-      ) {
-        socket.current?.close(4001, "Pair again");
-        return;
-      }
-      const response = await fetch(`${credentials.origin}/api/devices/me`, {
-        headers: { Authorization: `Bearer ${credentials.token}` },
-        signal,
-      });
-      if (controller.signal.aborted) return;
-      if (response.status === 401) {
-        socket.current?.close(4001, "Pair again");
-        return;
-      }
-      if (!response.ok) return;
-      const caller = await answerOf<DeviceIdentity>(response);
-      if (
-        !controller.signal.aborted &&
-        sameCredentials(credentials, currentCredentials.current)
-      )
-        setIdentity(caller);
-    })().catch(ignore);
-    return () => controller.abort();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each change of a device counts up this version.
-  }, [credentials, currentCredentials, current, status, devicesVersion]);
+  useIdentityCheck({
+    credentials,
+    currentCredentials,
+    socket,
+    isConnected: current && status === "connected",
+    devicesVersion,
+    setConnectionDetails,
+    setIdentity,
+  });
 
   const readObservation = useCallback(
     () =>
@@ -909,62 +690,27 @@ export function useSession(
 
   const reconnect = useCallback(() => retryNow.current?.(), []);
 
-  const startLive = useCallback(async (selection: LiveSelection) => {
-    if (!ready.current || !sharing.current)
-      throw new Error("Couch isn't connected. Try again when it's back.");
-    return sharing.current.start(selection);
-  }, []);
-  const liveAudioInputs = useCallback(async (native = false) => {
-    if (!ready.current || !sharing.current)
-      throw new Error("Couch isn't connected. Try again when it's back.");
-    return sharing.current.audioInputs(native);
-  }, []);
-  const endLive = useCallback(
-    () => sharing.current?.end() ?? Promise.resolve(),
-    []
-  );
-  const liveSharing = useMemo(
-    () => ({
-      current: () => live.current?.sharing() ?? null,
-      setQuality: (quality: LiveVideoQuality) =>
-        live.current?.setQuality(quality) ?? Promise.resolve(),
-      setFrameRate: (frameRate: LiveVideoFrameRate) =>
-        live.current?.setFrameRate(frameRate) ?? Promise.resolve(),
-      setMuted: (muted: boolean) => live.current?.setMuted(muted),
-      setCaptureInput: (
-        action: Parameters<LiveSession["setCaptureInput"]>[0]
-      ) => live.current?.setCaptureInput(action) ?? Promise.resolve(),
-      routes: () => live.current?.routes() ?? Promise.resolve({}),
-    }),
-    []
-  );
+  const sharingHere = useSharingHere({ ready, sharing, live });
 
+  const isConnected = connectionStatus === "connected";
   return {
-    clock:
-      current && connectionStatus === "connected" ? clock : emptyPlaybackClock,
+    clock: isConnected ? clock : emptyPlaybackClock,
     readObservation,
     state: snapshot,
     status: connectionStatus,
     details,
     identity: current ? identity : null,
-    playerStatus:
-      connectionStatus === "connected"
-        ? snapshot?.player.status
-        : connectionStatus === "pairing-required"
-          ? publicDetails?.player
-          : undefined,
+    playerStatus: isConnected
+      ? player
+      : connectionStatus === "pairing-required"
+        ? publicDetails?.player
+        : undefined,
     pairingRequired: !credentials || (current && credentialRejected),
-    reachable:
-      connectionStatus === "connected" ||
-      connectionStatus === "pairing-required" ||
-      connectionStatus === "connection-rejected",
-    connected: connectionStatus === "connected" && !!credentials,
+    reachable: answering.has(connectionStatus),
+    connected: isConnected && !!credentials,
     command,
     reconnect,
-    startLive,
-    endLive,
-    liveAudioInputs,
-    liveSharing,
+    ...sharingHere,
     localLiveSourceId: current ? localLiveSourceId : null,
   };
 }
