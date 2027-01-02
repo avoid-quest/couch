@@ -25,7 +25,6 @@
     "src/client/sections/share/ShareForm.tsx",
     "src/client/sections/shell/AppShell.tsx",
     "src/client/sections/shell/FirstRun.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
     "src/client/sections/shell/KeyboardShortcuts.tsx",
     "src/client/sections/shell/PairingPage.tsx",
     "src/client/sections/shell/PaletteLink.tsx",

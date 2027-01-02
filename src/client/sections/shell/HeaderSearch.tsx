@@ -25,7 +25,7 @@ import { LoadBoundary } from "@/components/LoadBoundary";
 import { useDetailNavigation } from "@/detail-navigation";
 import { ignore } from "@/ignore";
 import { cn } from "@/lib/utils";
-import { focusPageControl, openLayer } from "@/navigation";
+import { openLayer } from "@/navigation";
 import { usePageField } from "@/page-field";
 import {
   isLink,
@@ -33,11 +33,11 @@ import {
   readSearchState,
   searchLocation,
   typedRow,
+  type SearchRouteState,
 } from "@/search-route";
 import {
   chooseScope,
   completeScope,
-  dropScope,
   hasScope,
   isChosen,
   scopeLabels,
@@ -51,6 +51,7 @@ import { useStateFor } from "@/state-for";
 
 import type { RowKeys } from "./HeaderSearchPalette";
 import { HereSearch } from "./HereSearch";
+import { pressInField } from "./search-field-keys";
 import {
   forgetSearch,
   readSearchRecents,
@@ -101,25 +102,6 @@ function useHasFetchingProviders(enabled: boolean) {
 const paletteSurface =
   "glass absolute top-full right-0 z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4.75rem)-1rem))] w-[max(100%,36rem)] scroll-pb-11 overflow-y-auto p-2 **:[[cmdk-item]]:min-h-(--control-height) touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:w-auto touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 touch:backdrop-filter-none tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:w-auto tv:scroll-pb-16 tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150";
 
-function scrollSelected(item: HTMLElement) {
-  if (item.parentElement?.firstChild === item) {
-    item
-      .closest('[cmdk-group=""]')
-      ?.querySelector('[cmdk-group-heading=""]')
-      ?.scrollIntoView({ block: "nearest" });
-  }
-  item.scrollIntoView({ block: "nearest" });
-}
-
-const itemsOf = (column?: HTMLElement) => [
-  ...(column?.querySelectorAll<HTMLElement>(
-    '[cmdk-item]:not([aria-disabled="true"])'
-  ) ?? []),
-];
-
-const lineOf = (itemValue?: string) =>
-  ["chip:", "top:"].find((prefix) => itemValue?.startsWith(prefix));
-
 function PaletteInput({
   open,
   ariaIds,
@@ -143,6 +125,36 @@ function PaletteInput({
   );
 }
 
+function useRecents(installationId = "") {
+  const [recents, setRecents] = useStateFor(installationId, () =>
+    installationId ? readSearchRecents(installationId) : []
+  );
+  return {
+    recents,
+    remember: (query: string) => {
+      if (query && !isLink(query) && installationId)
+        setRecents(rememberSearch(installationId, query));
+    },
+    forget: (query?: string) => {
+      if (installationId) setRecents(forgetSearch(installationId, query));
+    },
+  };
+}
+
+function searchPlace(
+  route: SearchRouteState | null,
+  { searchScope, changeSearch, setSearchScope }: ReturnType<typeof useShell>
+) {
+  const scope: SearchScope = route
+    ? { kind: route.kind, source: route.source }
+    : (searchScope ?? { source: "All" });
+  const rescope = (next: SearchScope) => {
+    if (route) changeSearch({ ...route, kind: next.kind, source: next.source });
+    else setSearchScope(hasScope(next) ? next : null);
+  };
+  return { scope, rescope };
+}
+
 function SearchEverywhere({
   className,
   typed,
@@ -156,9 +168,9 @@ function SearchEverywhere({
   const shell = useShell();
   const { searchScope } = shell;
   const details = useDetailNavigation();
-  const installationId = credentials?.installationId ?? "";
   const results = pathname === "/search";
   const route = results ? readSearchState(searchStr) : null;
+  const { scope, rescope } = searchPlace(route, shell);
   const routeQuery = route?.query ?? "";
   const routeKey = `${pathname}?${routeQuery}`;
   const first = (next: string) => typedRow(next, connected) ?? none;
@@ -208,13 +220,6 @@ function SearchEverywhere({
   useEffect(() => {
     if (typed !== undefined) input.current?.focus();
   }, [typed]);
-  const scope: SearchScope = route
-    ? { kind: route.kind, source: route.source }
-    : (searchScope ?? { source: "All" });
-  const rescope = (next: SearchScope) =>
-    route
-      ? shell.changeSearch({ ...route, kind: next.kind, source: next.source })
-      : shell.setSearchScope(hasScope(next) ? next : null);
   const showForScope = useEffectEvent(() => {
     if (!open && document.activeElement === input.current) show();
   });
@@ -229,16 +234,7 @@ function SearchEverywhere({
     if (pathname === "/now" || document.activeElement !== input.current)
       setOpen(false);
   }, [pathname]);
-  const [recents, setRecents] = useStateFor(installationId, () =>
-    installationId ? readSearchRecents(installationId) : []
-  );
-  const remember = (query: string) => {
-    if (query && !isLink(query) && installationId)
-      setRecents(rememberSearch(installationId, query));
-  };
-  const forget = (query?: string) => {
-    if (installationId) setRecents(forgetSearch(installationId, query));
-  };
+  const { recents, remember, forget } = useRecents(credentials?.installationId);
   const search = (
     query: string,
     action: "clear" | "submit" | "enter" = "clear"
@@ -331,99 +327,15 @@ function SearchEverywhere({
     input.current?.blur();
   };
   const list = useRef<HTMLDivElement>(null);
-  const across = (step: number) => {
-    const columns = [
-      ...(list.current?.querySelectorAll<HTMLElement>(
-        "[data-palette-column]"
-      ) ?? []),
-    ].filter((column) => column.querySelector("[cmdk-item]"));
-    const at = columns.findIndex((column) =>
-      column.querySelector('[cmdk-item][aria-selected="true"]')
-    );
-    const row = itemsOf(columns[at]).findIndex(
-      (item) => item.getAttribute("aria-selected") === "true"
-    );
-    const next = itemsOf(columns[at + step]).at(
-      Math.min(row, itemsOf(columns[at + step]).length - 1)
-    );
-    const nextValue = next?.getAttribute("data-value");
-    if (at < 0 || !next || !nextValue) return false;
-    setSelected(nextValue);
-    scrollSelected(next);
-    return true;
-  };
-  const line = (key: string) => {
-    const items = [
-      ...(list.current?.querySelectorAll<HTMLElement>(
-        '[cmdk-item]:not([aria-disabled="true"])'
-      ) ?? []),
-    ];
-    const values = items.map((item) => item.dataset.value ?? "");
-    const enter = (itemValue?: string) => {
-      const prefix = lineOf(itemValue);
-      const members = items.filter(
-        (item) => prefix && (item.dataset.value ?? "").startsWith(prefix)
-      );
-      const landing =
-        members.find((item) => item.dataset.checked === "true") ?? members[0];
-      return landing ? landing.dataset.value : itemValue;
-    };
-    const at = values.indexOf(selected);
-    const own = lineOf(selected);
-    const members = own
-      ? values.filter((itemValue) => itemValue.startsWith(own))
-      : [];
-    let next: string | undefined;
-    if (own && (key === "ArrowLeft" || key === "ArrowRight"))
-      next =
-        members[members.indexOf(selected) + (key === "ArrowLeft" ? -1 : 1)] ??
-        selected;
-    else if (own && key === "ArrowDown")
-      next =
-        enter(
-          values.slice(at + 1).find((itemValue) => !itemValue.startsWith(own))
-        ) ?? selected;
-    else if (own && key === "ArrowUp")
-      next =
-        enter(
-          values
-            .slice(0, at)
-            .findLast((itemValue) => !itemValue.startsWith(own))
-        ) ?? selected;
-    else if (key === "ArrowUp" && lineOf(values[at - 1]))
-      next = enter(values[at - 1]);
-    else if (key === "ArrowDown" && lineOf(values[at + 1]))
-      next = enter(values[at + 1]);
-    if (!next) return false;
-    setSelected(next);
-    const nextItem = items.find((item) => item.dataset.value === next);
-    if (nextItem) scrollSelected(nextItem);
-    return true;
-  };
-  const stepSelection = (delta: 1 | -1) => {
-    const items = [
-      ...(list.current?.querySelectorAll<HTMLElement>(
-        '[cmdk-item]:not([aria-disabled="true"])'
-      ) ?? []),
-    ];
-    if (!items.length) return;
-    const at = items.findIndex(
-      (item) => item.getAttribute("aria-selected") === "true"
-    );
-    const next = items[at + delta];
-    const nextValue = next?.getAttribute("data-value");
-    if (!next || !nextValue) return;
-    setSelected(nextValue);
-    scrollSelected(next);
-  };
   const labels = link ? [] : scopeLabels(scope);
+  const isEmpty = !value && !labels.length;
   const tokens = useId();
   return (
     <search
       aria-label="Search"
       aria-busy={busy}
       data-search-open={open || undefined}
-      data-search-filled={!!(value || labels.length) || undefined}
+      data-search-filled={!isEmpty || undefined}
       className={cn("min-w-0", className)}
       onPointerEnter={HeaderSearchPalette.preload}
       onFocus={(event) => {
@@ -462,8 +374,7 @@ function SearchEverywhere({
               {busy ? (
                 <Spinner aria-hidden="true" className="size-5" />
               ) : (
-                !value &&
-                !labels.length && (
+                isEmpty && (
                   <Search aria-hidden="true" className="size-5 shrink-0" />
                 )
               )}
@@ -526,123 +437,32 @@ function SearchEverywhere({
                   return;
                 }
                 list.current?.removeAttribute("data-pointer");
-                const plain =
-                  !event.shiftKey &&
-                  !event.ctrlKey &&
-                  !event.metaKey &&
-                  !event.altKey;
                 if (event.key.startsWith("Arrow")) setMoved(true);
-                const rows = open && text && !link ? rowKeys.current : null;
-                const atEnd =
-                  event.currentTarget.selectionStart === value.length;
-                const onHero = selected.startsWith("top:");
-                if (
-                  (rows &&
-                    ((event.key === "Enter" &&
-                      event.shiftKey &&
-                      rows.queue(selected)) ||
-                      (plain &&
-                        event.key === "ArrowRight" &&
-                        atEnd &&
-                        !onHero &&
-                        rows.menu(selected, true)) ||
-                      (plain &&
-                        ((event.key === "ArrowLeft" && !onHero) ||
-                          event.key === "Escape") &&
-                        rows.menu(selected, false)))) ||
-                  (open &&
-                    !link &&
-                    plain &&
-                    event.key.startsWith("Arrow") &&
-                    line(event.key))
-                ) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  return;
-                }
-                if (!plain && event.key.startsWith("Arrow")) {
-                  event.stopPropagation();
-                  return;
-                }
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  if (!open) {
-                    if (isTvPresentation()) show();
-                    else event.currentTarget.form?.requestSubmit();
-                  } else if (selected !== none) {
-                    const chosen = list.current?.querySelector<HTMLElement>(
-                      '[cmdk-item][aria-selected="true"]'
-                    );
-                    if (chosen) chosen.click();
-                    else event.currentTarget.form?.requestSubmit();
-                  } else {
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                } else if (
-                  open &&
-                  plain &&
-                  (event.key === "ArrowDown" || event.key === "ArrowUp")
-                ) {
-                  event.preventDefault();
-                  stepSelection(event.key === "ArrowDown" ? 1 : -1);
-                } else if (event.key === "Escape") {
-                  if (!isTvPresentation()) {
-                    event.preventDefault();
-                    if (open && value) clear();
-                    else {
-                      if (!results) shell.setSearchScope(null);
-                      close();
-                    }
-                  } else if (open) {
-                    event.preventDefault();
-                    setOpen(false);
-                  }
-                } else if (
-                  event.key === "Tab" &&
-                  plain &&
-                  open &&
-                  !link &&
-                  completed
-                ) {
-                  event.preventDefault();
-                  choose(completed, true);
-                } else if (
-                  event.key === "Backspace" &&
-                  !value &&
-                  hasScope(scope)
-                ) {
-                  event.preventDefault();
-                  rescope(dropScope(scope));
-                } else if (
-                  event.key === "Delete" &&
-                  open &&
-                  !value &&
-                  selected.startsWith("recent:")
-                ) {
-                  event.preventDefault();
-                  forget(selected.slice("recent:".length));
-                } else if (event.key === "Home" || event.key === "End")
-                  event.stopPropagation();
-                else if (
-                  open &&
-                  !value &&
-                  plain &&
-                  isTvPresentation() &&
-                  (event.key === "ArrowLeft" || event.key === "ArrowRight")
-                ) {
-                  if (across(event.key === "ArrowLeft" ? -1 : 1))
-                    event.preventDefault();
-                } else if (event.key === "ArrowDown" && plain && !open) {
-                  const page =
-                    document.querySelector<HTMLElement>("[data-page]");
-                  if (page) {
-                    event.preventDefault();
-                    focusPageControl(page);
-                  }
-                }
+                pressInField(event, {
+                  open,
+                  value,
+                  text,
+                  link,
+                  selected,
+                  completed,
+                  scope,
+                  list,
+                  rowKeys,
+                  onSelect: setSelected,
+                  onShow: show,
+                  onHide: () => setOpen(false),
+                  onLeave: () => {
+                    if (!results) shell.setSearchScope(null);
+                    close();
+                  },
+                  onClear: clear,
+                  onComplete: (next) => choose(next, true),
+                  onRescope: rescope,
+                  onForget: forget,
+                });
               }}
             />
-            {!value && !labels.length && (
+            {isEmpty && (
               <InputGroupAddon
                 align="inline-end"
                 className="touch:hidden tv:hidden hidden pr-3 group-has-[input:focus]/input-group:invisible pointer-fine:flex"
@@ -650,7 +470,7 @@ function SearchEverywhere({
                 <Kbd aria-hidden="true">/</Kbd>
               </InputGroupAddon>
             )}
-            {(value || labels.length > 0) && <ClearField onClear={clear} />}
+            {!isEmpty && <ClearField onClear={clear} />}
           </InputGroup>
           {open && (
             <LoadBoundary
