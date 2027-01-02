@@ -111,7 +111,8 @@ export class LiveFeed {
     stored: [string, string][],
     pageMs: number,
     private isLive: boolean,
-    private post: (message: FromFeed) => void
+    private post: (message: FromFeed) => void,
+    loadDecoder: () => Promise<OpusDecoder>
   ) {
     this.page.saw(pageMs);
     const values = new Map(stored);
@@ -135,9 +136,10 @@ export class LiveFeed {
       isLive ? this.pass(chunk) : this.play(chunk);
     if (isLive) {
       core.onLive = (chunk) => this.pass(chunk);
-      loadOpusDecoder().then(
+      loadDecoder().then(
         (decoder) => (core.opus = decoder),
         (reason: unknown) => {
+          // oxlint-disable-next-line no-console -- Only the browser's console gets it, and the sound goes on with the library's decoder.
           console.error("Couch live feed: libopus didn't load.", reason);
           core.opus = null;
         }
@@ -166,7 +168,7 @@ export class LiveFeed {
     this.report();
   }
 
-  handle(message: ToFeed) {
+  handle(message: Exclude<ToFeed, { type: "ready" | "start" }>) {
     this.page.saw(message.pageMs);
     switch (message.type) {
       case "connect":
@@ -204,7 +206,6 @@ export class LiveFeed {
         this.core.disconnect("user_request");
         this.restart();
         this.port?.close();
-        return;
     }
   }
 
@@ -335,4 +336,26 @@ export class LiveFeed {
       if (!this.send({ type: "chunk", chunk: sound, offset })) return;
     }
   }
+}
+
+export function createFeedWorker(
+  post: (message: FromFeed) => void,
+  close: () => void,
+  loadDecoder = loadOpusDecoder
+) {
+  let feed: LiveFeed | undefined;
+  return (message: ToFeed) => {
+    if (message.type === "start")
+      feed = new LiveFeed(
+        message.config,
+        message.stored,
+        message.pageMs,
+        message.isLive,
+        post,
+        loadDecoder
+      );
+    else if (message.type === "ready") void loadDecoder().catch(reportError);
+    else feed?.handle(message);
+    if (message.type === "destroy") close();
+  };
 }

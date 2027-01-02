@@ -12,16 +12,17 @@ const mostBytes = 4000;
 const mostFrames = 0.12 * rate;
 const resetState = 4028;
 
-let loading: Promise<OpusDecoder> | undefined;
-export const loadOpusDecoder = () => (loading ??= load());
 async function load(): Promise<OpusDecoder> {
   Object.assign(globalThis, {
     OPUS_SCRIPT_LOCATION: { "libopus-decoder.wasm.min.wasm": wasmUrl },
   });
   const script = await import("opus-encdec/dist/libopus-decoder.wasm.min.js"),
     libopus = script.default;
-  if (!libopus.isReady)
-    await new Promise<void>((resolve) => (libopus.onready = resolve));
+  if (!libopus.isReady) {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    libopus.onready = resolve;
+    await promise;
+  }
   const input = libopus._malloc(mostBytes),
     output = libopus._malloc(mostFrames * channels * 4),
     error = libopus._malloc(4),
@@ -50,3 +51,6 @@ async function load(): Promise<OpusDecoder> {
     reset: () => void libopus._opus_decoder_ctl(decoder, resetState, 0),
   };
 }
+
+let loading: Promise<OpusDecoder> | undefined;
+export const loadOpusDecoder = () => (loading ??= load());

@@ -17,7 +17,8 @@ import type {
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
 import { sendspinVolume } from "../src/shared/volume";
-import { present, never } from "./values.fixture";
+import { encodeOpus, noteAt } from "./opus.fixture";
+import { present, never, replaced, standIn } from "./values.fixture";
 
 class FixtureCore {
   config!: { onStateChange(state: unknown): void };
@@ -58,6 +59,7 @@ class FixtureCore {
   }
 }
 let cores: FixtureCore[] = [];
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- LiveCore extends the library's class, so a test can't hand in another.
 void mock.module("@sendspin/sendspin-js", () => ({
   SendspinCore: class extends FixtureCore {
     constructor(config: FixtureCore["config"]) {
@@ -68,9 +70,6 @@ void mock.module("@sendspin/sendspin-js", () => ({
   },
 }));
 let opus: Promise<OpusDecoder> = never();
-void mock.module("../src/client/session/live-opus", () => ({
-  loadOpusDecoder: () => opus,
-}));
 let liveOutput: ((open: boolean) => Promise<boolean>) | undefined;
 const couchApp = {
   get liveOutput() {
@@ -89,6 +88,9 @@ class FixturePort {
   }
   close() {}
 }
+type WorkletPort = Omit<FixturePort, "onmessage"> & {
+  onmessage: (event: { data: WorkletMessage }) => void;
+};
 class FixtureChannel {
   port1 = new FixturePort();
   port2 = new FixturePort();
@@ -120,9 +122,10 @@ class FixtureWorker {
         message.stored,
         message.pageMs,
         message.isLive,
-        (data) => this.onmessage({ data })
+        (data) => this.onmessage({ data }),
+        () => opus
       );
-    else this.feed?.handle(message);
+    else if (message.type !== "ready") this.feed?.handle(message);
   }
 }
 class FixtureNode {
@@ -130,14 +133,14 @@ class FixtureNode {
   chunks = 0;
   frames: number[] = [];
   lengths: number[] = [];
-  feed: FixturePort | undefined;
+  feed: WorkletPort | undefined;
   ring: LiveRing | undefined;
   port = {
-    postMessage: ({ port, ring }: { port: FixturePort; ring?: LiveRing }) => {
+    postMessage: ({ port, ring }: { port: WorkletPort; ring?: LiveRing }) => {
       this.feed = port;
       this.ring = ring;
-      port.onmessage = ({ data }) => {
-        const message = data as WorkletMessage;
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The fixture's port has this one listener, as Couch sets it.
+      port.onmessage = ({ data: message }) => {
         if (message.type === "reset") {
           this.epoch = message.epoch;
           this.frames = [];
@@ -234,7 +237,8 @@ Object.assign(globalThis, {
   Worker: FixtureWorker,
   window: { couchApp },
 });
-const { LiveFeed } = await import("../src/client/session/live-feed");
+const { createFeedWorker, LiveFeed } =
+  await import("../src/client/session/live-feed");
 const { endReady, getReady, LivePlayer } =
   await import("../src/client/session/live-player");
 const live = () => new LivePlayer({ minBufferMs: 0 }, true);
@@ -244,6 +248,11 @@ const readsMs = 150;
 let nowMs = 0;
 let timers: { run: () => void; everyMs: number; dueMs: number }[] = [];
 let spies: { mockRestore(): void }[] = [];
+const clocks: {
+  setInterval: (run: () => void, everyMs: number) => unknown;
+  clearInterval: (timer?: number) => void;
+  setTimeout: (run: () => void) => unknown;
+} = globalThis;
 const passes = (ms: number) => {
   const endMs = nowMs + ms;
   for (;;) {
@@ -268,12 +277,8 @@ beforeEach(() => {
   };
   spies = [
     spyOn(performance, "now").mockImplementation(() => nowMs),
-    spyOn(globalThis, "setInterval").mockImplementation(
-      every as unknown as typeof setInterval
-    ),
-    spyOn(globalThis, "clearInterval").mockImplementation(
-      clear as typeof clearInterval
-    ),
+    spyOn(clocks, "setInterval").mockImplementation(every),
+    spyOn(clocks, "clearInterval").mockImplementation(clear),
   ];
 });
 
@@ -303,7 +308,7 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
   getReady();
   getReady();
   expect(workers).toHaveLength(1);
-  const [ready] = workers as [FixtureWorker];
+  const ready = present(workers[0]);
   new LivePlayer({}, false).destroy();
   expect(ready.feed).toBeUndefined();
   live().destroy();
@@ -322,19 +327,43 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
 });
 
 test("a Worker that waits loads the decoder, and tells the page where that fails", async () => {
-  const { reportError } = globalThis,
-    before = opus,
-    told = mock((_error: unknown) => {}),
+  const told = mock((_error: unknown) => {}),
     failure = new Error("offline");
-  await import("../src/client/session/live-feed-worker");
-  globalThis.reportError = told;
-  opus = Promise.reject(failure);
-  self.dispatchEvent(new MessageEvent("message", { data: { type: "ready" } }));
+  using _report = replaced(globalThis, "reportError", told);
+  createFeedWorker(
+    () => {},
+    () => {},
+    () => Promise.reject(failure)
+  )({ type: "ready", pageMs: 0 });
   await Bun.sleep(0);
   expect(told.mock.calls).toEqual([[failure]]);
-  globalThis.reportError = reportError;
-  self.onmessage = null;
-  opus = before;
+});
+
+test("a Worker turns Opus into sound with Couch's own decoder", async () => {
+  const [, second] = await encodeOpus(2, noteAt),
+    { loadOpusDecoder } = await import("../src/client/session/live-opus"),
+    heard: Float32Array[] = [],
+    port = standIn<MessagePort>({
+      postMessage: (message: WorkletMessage) => {
+        if (message.type === "chunk")
+          heard.push(present(message.chunk.channels[0]));
+      },
+      close: () => {},
+    });
+  const handle = createFeedWorker(
+    () => {},
+    () => {}
+  );
+  handle({ type: "start", config: {}, stored: [], isLive: true, pageMs: 0 });
+  handle({ type: "port", port, pageMs: 0 });
+  await loadOpusDecoder();
+  const core = present(cores[0]);
+  core.currentFormat.codec = "opus";
+  core.handleBinaryMessage(packet(200_000, second));
+  handle({ type: "destroy", pageMs: 0 });
+  expect(core.decodes).toBe(0);
+  expect(heard).toHaveLength(1);
+  expect(Math.max(...present(heard[0]))).toBeGreaterThan(0.1);
 });
 
 test("an error in a running Worker doesn't stop its player", () => {
@@ -372,7 +401,7 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
 const turn = () => Bun.sleep(1);
 const linuxApp = () => {
   const app = {
-    said: [] as (boolean | number)[],
+    said: new Array<boolean | number>(),
     answer: (_stays: boolean) => {},
   };
   liveOutput = (open) => {
@@ -403,9 +432,7 @@ test.each([
   ],
 ])("Live in the Linux app %s", async (_, stays, outputs) => {
   using app = linuxApp();
-  using _fades = spyOn(globalThis, "setTimeout").mockImplementation(((
-    run: () => void
-  ) => run()) as unknown as typeof setTimeout);
+  using _fades = spyOn(clocks, "setTimeout").mockImplementation((run) => run());
   const player = live();
   try {
     const unlocked = player.unlock();
@@ -540,10 +567,11 @@ test("a Live listener plays the volume Core sends as loud as a lone Device, and 
   }
 });
 
-const packet = (atUs: number) => {
-  const data = new DataView(new ArrayBuffer(14));
+const packet = (atUs: number, sound = new Uint8Array(1)) => {
+  const data = new DataView(new ArrayBuffer(13 + sound.length));
   data.setUint8(0, 4);
   data.setBigInt64(1, BigInt(atUs));
+  new Uint8Array(data.buffer, 13).set(sound);
   return data.buffer;
 };
 const sent = (atUs: number) => ({
@@ -560,15 +588,11 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
     await unlocked;
     for (const atUs of [200_000, 205_400, 209_700, 220_000, 225_000])
       present(cores[0]).onAudioData(sent(atUs));
-    expect(present(nodes[0]).frames).toEqual([
-      0,
-      240,
-      480,
-      expect.any(Number),
-      expect.any(Number),
-    ]);
+    const { frames } = present(nodes[0]);
+    expect(frames).toHaveLength(5);
+    expect(frames.slice(0, 3)).toEqual([0, 240, 480]);
     const [third = Number.NaN, fourth = Number.NaN, fifth = Number.NaN] =
-      present(nodes[0]).frames.slice(2);
+      frames.slice(2);
     expect((fourth - third) / 48).toBeCloseTo(10.3, 1);
     expect(fifth - fourth).toBe(240);
     present(cores[0]).onStreamClear();
@@ -669,7 +693,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     player = new LivePlayer({ minBufferMs: 0 }, true, false);
   try {
     await player.unlock();
-    const [context] = contexts as [FixtureContext],
+    const context = present(contexts[0]),
       send = (count: number) => {
         for (let i = 0; i < count; i++) {
           passes(5);
@@ -1046,18 +1070,16 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       player = new LivePlayer({ minBufferMs: 0 }, true, false);
     try {
       await player.unlock();
-      const [context] = contexts as [FixtureContext],
-        [written, taken] = [0, 1].map(
-          (at) => () => present(present(present(workers.at(-1)).ring).state[at])
-        ) as [() => number, () => number],
+      const context = present(contexts[0]),
+        state = (at: number) =>
+          present(present(present(workers.at(-1)).ring).state[at]),
         comes = () => {
           passes(5);
           present(cores[0]).onAudioData(sent(nowMs * 1000));
         },
-        soon = () => Bun.sleep(1),
         send = async (count: number) => {
           for (let i = 0; i < count; i++) comes();
-          while (taken() !== written()) await soon();
+          while (state(1) !== state(0)) await turn();
         };
       held = [];
       context.state = "suspended";
@@ -1091,8 +1113,8 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       context.state = "closed";
       context.stateChanged();
       comes();
-      for (let i = 0; i < 5; i++) await soon();
-      expect(taken()).not.toBe(written());
+      for (let i = 0; i < 5; i++) await turn();
+      expect(state(1)).not.toBe(state(0));
       expect(seers.size).toBe(0);
     } finally {
       held = undefined;
