@@ -11,7 +11,6 @@ import { dirname, join } from "node:path";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import { positionAt } from "@avoid.quest/media/sync";
 import { pickImage } from "@avoid.quest/sources";
-import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import type {
@@ -74,6 +73,7 @@ import { savedDomains } from "../shared/saved";
 import { editOf, type SessionPart } from "../shared/session-parts";
 import { heldBack, type Tone } from "../shared/tone";
 import { TOO_LATE } from "../shared/undo";
+import { isUpdateState } from "../shared/updates";
 import type { WatchingProfile } from "../shared/viewing";
 import { createAirPlay } from "./airplay";
 import { createAppearance } from "./appearance";
@@ -122,6 +122,7 @@ import { createLiveInputs } from "./live-input";
 import { createLocalRelay } from "./live-relay";
 import { createLiveStreams, type LiveRendition } from "./live-stream";
 import { serveLiveStun } from "./live-stun";
+import { logFailure, logLine } from "./log";
 import { logMediaDiagnostic, mediaAddress } from "./media-diagnostics";
 import { UnavailableError } from "./media-errors";
 import {
@@ -228,21 +229,304 @@ const originDomainUrl = (value: string, port: number, legacy = false) => {
     /^(?:http:\/\/)?(?<host>[a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(?<port>\d{1,5}))?\/?$/i.exec(
       value
     );
+  const host = match?.[1]?.toLowerCase();
+  const matchPort = match?.[2];
   if (
-    !match ||
-    !validOriginDomain(match[1]!.toLowerCase()) ||
-    (match[2] && ![80, port].includes(Number(match[2])))
+    !host ||
+    !validOriginDomain(host) ||
+    (matchPort && ![80, port].includes(Number(matchPort)))
   )
     throw new ControllerError(
       "Enter an HTTP hostname, optionally with Couch's port, without a path."
     );
   const url = new URL(
-    `http://${match[1]!.toLowerCase()}${match[2] ? `:${match[2]}` : legacy ? `:${port}` : ""}`
+    `http://${host}${matchPort ? `:${matchPort}` : legacy ? `:${port}` : ""}`
   );
-  if (url.hostname !== match[1]!.toLowerCase())
+  if (url.hostname !== host)
     throw new ControllerError("Enter a DNS hostname for this computer.");
   return url.origin;
 };
+const urlFor = (address: string, port: number) =>
+  `${address === "localhost" || loopbackPeer(address) ? "http" : "https"}://${address.includes(":") ? `[${address}]` : address}:${port}`;
+const coversOutput = (
+  available: { picture: boolean; sound: boolean } | undefined,
+  wanted: { picture: boolean; sound: boolean }
+) =>
+  (!wanted.picture || available?.picture !== false) &&
+  (!wanted.sound || available?.sound !== false);
+const liveRendition = (picture: boolean, hasSound: boolean): LiveRendition =>
+  picture ? (hasSound ? "av" : "video") : "audio";
+const parseLiveRendition = (value: string): LiveRendition | undefined =>
+  value === "av" || value === "audio" || value === "video" ? value : undefined;
+const playerCommand = (command: PlaybackCommand) =>
+  JSON.stringify({ type: "player", command } satisfies ServerMessage);
+const active = (status: string) =>
+  ["loading", "playing", "paused"].includes(status);
+const webAudioLoad = (
+  load: Extract<PlaybackCommand, { type: "load" }> | undefined
+) => !!load?.compressor?.enabled || fxActive(load?.fx) || !!load?.tone;
+const splitOf = (on: PlayOutput[]) =>
+  new Set(
+    on
+      .filter(
+        ({ picture, sound: hasSound }) =>
+          picture === false || hasSound === false
+      )
+      .map((output) => output.deviceId)
+  );
+const isMusic = (entry: QueueEntry, { audioOnly }: MediaSource) => {
+  const url = entry.source.replace(/^web:/u, "");
+  return (
+    audioOnly ||
+    ["youtube", "spotify"].includes(providerForUrl(url) ?? "") ||
+    audioExtensions.has(
+      new URL(url).pathname.split(".").at(-1)?.toLowerCase() ?? ""
+    )
+  );
+};
+const cors = (request: Request, response: Response) => {
+  response.headers.set("Cache-Control", "no-store");
+  const origin = request.headers.get("origin");
+  if (origin) {
+    response.headers.set("Access-Control-Allow-Origin", origin);
+    response.headers.set("Vary", "Origin");
+  }
+  return response;
+};
+const apiPreflight = (request: Request, pathname: string) =>
+  cors(
+    request,
+    new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Methods": "GET, POST, DELETE",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Max-Age": "600",
+        ...(pathname === "/api/audio/session"
+          ? { "Access-Control-Allow-Credentials": "true" }
+          : {}),
+      },
+    })
+  );
+const audioSendspinToken = (request: Request, pathname: string) =>
+  /^\/api\/audio\/(?<token>[^/]+)\/sendspin$/u.exec(pathname)?.[1] ??
+  (pathname === "/sendspin"
+    ? /(?:^|;\s*)couch_audio=(?<token>[^;]*)/u.exec(
+        request.headers.get("cookie") ?? ""
+      )?.[1]
+    : undefined);
+const buildNextOutput = (
+  current: Output | undefined,
+  deviceId: string,
+  change: { picture?: boolean; sound?: boolean },
+  actor: string
+): Output => ({
+  deviceId,
+  picture: change.picture ?? current?.picture ?? false,
+  sound: change.sound ?? current?.sound ?? false,
+  local: current?.local || deviceId === actor,
+});
+const playbackPlaysKind = (
+  source: LiveSource | undefined
+): PlaybackSummary["plays"] => {
+  if (!source) return "media";
+  if (source.kind === "airplay") return "airplay";
+  return source.video ? "screen" : "sound";
+};
+const playbackMediaFlags = (
+  sourceId: string | undefined,
+  source: LiveSource | undefined,
+  loaded: Extract<PlaybackCommand, { type: "load" }> | undefined,
+  audioOnly: boolean | undefined
+) => {
+  if (sourceId) return { liveSourceId: sourceId, audioOnly: !source?.video };
+  if (loaded && (loaded.radio || audioOnly)) return { audioOnly: true };
+  return {};
+};
+const playbackSummaryTitle = (
+  source: LiveSource | undefined,
+  current: QueueEntry | undefined,
+  shown: QueueEntry | undefined
+) =>
+  source && (current || source.intent === "live")
+    ? liveTitle(source)
+    : (shown?.title ?? null);
+const getSocketCouchMessage = (
+  forEveryone: {
+    playbacks: PlaybackSummary[];
+  } & Record<string, unknown>,
+  privateIds: Set<string>,
+  ownShares: Set<string>,
+  couchView: string,
+  couchViews: Map<string, string>
+) => {
+  let couchMessage = couchViews.get(couchView);
+  if (!couchMessage) {
+    const summaries = forEveryone.playbacks.map((summary): PlaybackSummary =>
+      privateIds.has(summary.id)
+        ? {
+            ...summary,
+            title: undefined,
+            series: undefined,
+            thumbnail: undefined,
+            mediaId: undefined,
+            playing: undefined,
+            liveSourceId: ownShares.has(summary.id)
+              ? summary.liveSourceId
+              : undefined,
+            private: true,
+          }
+        : summary
+    );
+    couchMessage = JSON.stringify({
+      type: "couch",
+      couch: { ...forEveryone, playbacks: summaries },
+    });
+    couchViews.set(couchView, couchMessage);
+  }
+  return couchMessage;
+};
+const buildPendingMedia = (
+  playbackId: string,
+  media: MediaSource,
+  core: { source: string; audioSource?: string },
+  coreHeaders: Record<string, string> | undefined,
+  isLiveMedia: boolean,
+  entry: QueueEntry | undefined
+) => ({
+  playbackId,
+  source: core.source,
+  audioSource: core.audioSource,
+  headers: coreHeaders,
+  publicNetwork: media.publicNetwork,
+  live: isLiveMedia,
+  mpegts: media.mpegts,
+  audioOnly: media.audioOnly,
+  hasAudio: media.hasAudio,
+  duration: media.metadata?.duration ?? entry?.duration,
+  ...(entry?.liveSourceId ? { liveSourceId: entry.liveSourceId } : {}),
+});
+const initHubConfig = async (options: HubOptions) => {
+  if (options.hostToken.length < 32)
+    throw new Error(
+      "The private host token must contain at least 32 characters."
+    );
+  if (options.allowLanHttp && !options.managedLan)
+    throw new Error("HTTP compatibility requires the managed LAN listener.");
+  const suggestedNames =
+    options.managedLan && options.advertisedUrls === undefined
+      ? await systemLanNames()
+      : [];
+  const advertised = parseAdvertisedOrigins(options);
+  const hostname = options.managedLan
+    ? "127.0.0.1"
+    : (options.hostname ?? "0.0.0.0");
+  const systemAudio = !!options.native && process.platform === "linux";
+  const tvAppliance =
+    (process.env.COUCH_TV_APPLIANCE ?? process.env.COUCH_TV_PRESENTATION) ===
+    "1";
+  return { suggestedNames, advertised, hostname, systemAudio, tvAppliance };
+};
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+const parseUpdateReply = (
+  message: string
+): { requestId: string; state?: UpdateState; error?: string } | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(message);
+  } catch {
+    return undefined;
+  }
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("type" in parsed) ||
+    parsed.type !== "updates" ||
+    !("requestId" in parsed) ||
+    typeof parsed.requestId !== "string"
+  )
+    return undefined;
+  const state =
+    "state" in parsed && isUpdateState(parsed.state) ? parsed.state : undefined;
+  const error =
+    "error" in parsed && typeof parsed.error === "string"
+      ? parsed.error
+      : undefined;
+  return { requestId: parsed.requestId, state, error };
+};
+const parseAdvertisedOrigins = (options: HubOptions) =>
+  options.managedLan
+    ? []
+    : (options.advertisedUrls ?? []).map((value) => {
+        const url = new URL(value);
+        if (
+          !["http:", "https:"].includes(url.protocol) ||
+          url.username ||
+          url.password ||
+          url.pathname !== "/" ||
+          url.search ||
+          url.hash ||
+          /[\s\\]/u.test(value)
+        )
+          throw new Error(
+            "Advertised LAN addresses must be HTTP or HTTPS origins without credentials or paths."
+          );
+        return url.origin;
+      });
+const collectNetworkAddresses = () => {
+  const addresses = new Set(["localhost", "127.0.0.1", "::1"]);
+  const lanAddresses = new Set<string>();
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.address.includes("%")) continue;
+      addresses.add(entry.address);
+      if (!entry.internal) lanAddresses.add(entry.address);
+    }
+  }
+  return { addresses, lanAddresses };
+};
+const buildInitialOrigins = (
+  hostname: string,
+  port: number,
+  origin: string,
+  managedLan: boolean,
+  addresses: Set<string>,
+  lanAddresses: Set<string>,
+  advertised: string[]
+) => {
+  const local = [origin, urlFor("localhost", port)];
+  const secureAdvertised = advertised.map((url) => secureOrigin(url, port));
+  const allowedHosts = new Set(
+    managedLan
+      ? local.map((url) => new URL(url).host)
+      : [...addresses]
+          .map((address) => new URL(urlFor(address, port)).host)
+          .concat(secureAdvertised.map((url) => new URL(url).host))
+  );
+  const allowedOrigins = new Set(
+    managedLan
+      ? local
+      : [...addresses]
+          .map((address) => new URL(urlFor(address, port)).origin)
+          .concat(secureAdvertised)
+  );
+  const directLanUrls =
+    hostname === "0.0.0.0" || hostname === "::"
+      ? [...lanAddresses]
+          .filter((address) => hostname === "::" || !address.includes(":"))
+          .map((address) => urlFor(address, port))
+      : [origin];
+  const urls = secureAdvertised.length
+    ? [...new Set(secureAdvertised)]
+    : [...directLanUrls];
+  if (urls.length === 0) urls.push(origin);
+  const connectionUrls = [...new Set([...urls, ...directLanUrls])];
+  return { local, allowedHosts, allowedOrigins, urls, connectionUrls };
+};
+type ResolvedEntry = Promise<
+  MediaSource & { headers?: Record<string, string> }
+>;
 const LEAVING_MS = 5_000;
 type SocketData = {
   trusted: boolean;
@@ -286,34 +570,8 @@ const providerListEntries = (
   }));
 
 export async function createHub(options: HubOptions) {
-  if (options.hostToken.length < 32)
-    throw new Error(
-      "The private host token must contain at least 32 characters."
-    );
-  if (options.allowLanHttp && !options.managedLan)
-    throw new Error("HTTP compatibility requires the managed LAN listener.");
-  const suggestedNames =
-    options.managedLan && options.advertisedUrls === undefined
-      ? await systemLanNames()
-      : [];
-  const advertised = options.managedLan
-    ? []
-    : (options.advertisedUrls ?? []).map((value) => {
-        const url = new URL(value);
-        if (
-          !["http:", "https:"].includes(url.protocol) ||
-          url.username ||
-          url.password ||
-          url.pathname !== "/" ||
-          url.search ||
-          url.hash ||
-          /[\s\\]/u.test(value)
-        )
-          throw new Error(
-            "Advertised LAN addresses must be HTTP or HTTPS origins without credentials or paths."
-          );
-        return url.origin;
-      });
+  const { suggestedNames, advertised, hostname, systemAudio, tvAppliance } =
+    await initHubConfig(options);
   const store = openStore(
     options.databasePath,
     options.remoteControlEnabled ?? true
@@ -338,12 +596,15 @@ export async function createHub(options: HubOptions) {
           : "none"
         : "saved",
   });
-  const iceServers = () => [
-    ...(lan?.server?.stun && lan.network
-      ? [{ urls: `stun:${lan.network.address}:${port}` }]
-      : []),
-    ...(liveRelay() ? [liveRelay()!] : []),
-  ];
+  const iceServers = () => {
+    const relay = liveRelay();
+    return [
+      ...(lan?.server?.stun && lan.network
+        ? [{ urls: `stun:${lan.network.address}:${port}` }]
+        : []),
+      ...(relay ? [relay] : []),
+    ];
+  };
   const pairingCode = options.pairingCode ?? String(randomInt(100000, 1000000));
   const sendspin = createSendspin({
     serverId: store.installationId(),
@@ -368,9 +629,6 @@ export async function createHub(options: HubOptions) {
       broadcast();
     },
   });
-  const hostname = options.managedLan
-    ? "127.0.0.1"
-    : (options.hostname ?? "0.0.0.0");
   let lan:
     | ReturnType<typeof createLanListener<Listener & { stun?: boolean }>>
     | undefined;
@@ -380,17 +638,7 @@ export async function createHub(options: HubOptions) {
     domain: store.originDomain(),
     suggested: suggestedDomain,
   });
-  const addresses = new Set(["localhost", "127.0.0.1", "::1"]);
-  const lanAddresses = new Set<string>();
-  for (const entries of Object.values(networkInterfaces())) {
-    for (const entry of entries ?? []) {
-      if (entry.address.includes("%")) continue;
-      addresses.add(entry.address);
-      if (!entry.internal) lanAddresses.add(entry.address);
-    }
-  }
-  const urlFor = (address: string, port: number) =>
-    `${address === "localhost" || loopbackPeer(address) ? "http" : "https"}://${address.includes(":") ? `[${address}]` : address}:${port}`;
+  const { addresses, lanAddresses } = collectNetworkAddresses();
   const tls = () => {
     const name = machineName().toLowerCase();
     const aliases = [
@@ -458,11 +706,12 @@ export async function createHub(options: HubOptions) {
     if (id === "host" && options.nativeUpdates)
       return options.nativeUpdates(action);
     const socket = updateSocket(id);
-    if (!socket)
+    const updater = socket ? clientUpdates.get(socket) : undefined;
+    if (!updater)
       return Promise.reject(
         new Error("That device is offline. Try again when it's back.")
       );
-    return clientUpdates.get(socket)!.request(action);
+    return updater.request(action);
   };
   const send = (socket: Socket<SocketData>, message: string) => {
     if (pending) flush();
@@ -496,20 +745,18 @@ export async function createHub(options: HubOptions) {
   const startupOrigin = healStreamingCommunity();
   void startupOrigin.catch((reason: unknown) => {
     if (reason !== shutdown.signal.reason)
-      console.error("Couch: StreamingCommunity address check failed.", reason);
+      logFailure("Couch: StreamingCommunity address check failed.", reason);
   });
   const streamingCommunityOrigin = async (url: string) =>
     providerForUrl(url) === "streamingcommunity"
       ? healStreamingCommunity()
       : undefined;
-  const startup = createStartup(async () => null);
+  const startup = createStartup(() => Promise.resolve(null));
   let soundRouting: ReturnType<typeof createSoundRouting> | undefined;
-  const systemAudio = !!options.native && process.platform === "linux";
-  const tvAppliance =
-    (process.env.COUCH_TV_APPLIANCE ?? process.env.COUCH_TV_PRESENTATION) ===
-    "1";
-  let sound: ReturnType<typeof createSound> | undefined;
-  let radioProgramme: ReturnType<typeof createRadioProgramme> | undefined;
+  const late: {
+    sound?: ReturnType<typeof createSound>;
+    radioProgramme?: ReturnType<typeof createRadioProgramme>;
+  } = {};
   type TransportIntent = {
     paused?: boolean;
     position?: number;
@@ -553,12 +800,12 @@ export async function createHub(options: HubOptions) {
       playbackId: string;
       vp9: boolean;
       output?: { picture: boolean; sound: boolean };
-      media: ReturnType<typeof resolveEntry>;
+      media: ResolvedEntry;
     };
     ahead?: {
       key: string;
       until: number;
-      media: ReturnType<typeof resolveEntry>;
+      media: ResolvedEntry;
       next?: {
         playbackId: string;
         media?: MediaSource;
@@ -624,12 +871,26 @@ export async function createHub(options: HubOptions) {
       (playback.outputs.find((output) => output.picture) ?? playback.outputs[0])
         ?.deviceId ?? ""
     );
-  const coversOutput = (
-    available: { picture: boolean; sound: boolean } | undefined,
-    wanted: { picture: boolean; sound: boolean }
-  ) =>
-    (!wanted.picture || available?.picture !== false) &&
-    (!wanted.sound || available?.sound !== false);
+  const entryResolver: {
+    resolve: (
+      entry: QueueEntry,
+      playbackId: string,
+      signal: AbortSignal,
+      tab: Socket<SocketData> | null | undefined,
+      playback: Playback,
+      output?: { picture: boolean; sound: boolean }
+    ) => ResolvedEntry;
+  } = {
+    resolve: () => Promise.reject(new Error("Hub is starting.")),
+  };
+  const resolveEntry = (
+    entry: QueueEntry,
+    playbackId: string,
+    signal: AbortSignal,
+    tab: Socket<SocketData> | null | undefined,
+    playback: Playback,
+    output?: { picture: boolean; sound: boolean }
+  ) => entryResolver.resolve(entry, playbackId, signal, tab, playback, output);
   const renewals = new WeakMap<
     Promise<unknown>,
     NonNullable<MediaSource["renewal"]>
@@ -704,20 +965,21 @@ export async function createHub(options: HubOptions) {
   const liveStreams = createLiveStreams({
     failed: (sourceId, error) => {
       live.upload(sourceId, false);
-      log(`live ${sourceId.slice(0, 8)} buffered stream stopped: ${error}`);
+      logLine(`live ${sourceId.slice(0, 8)} buffered stream stopped: ${error}`);
       for (const playback of all()) {
         const { player } = stateOf(playback);
+        const { playbackId } = player;
         const relayed =
           sourceOf(playback) === sourceId &&
           !playback.synced &&
-          player.playbackId &&
+          playbackId &&
           active(player.status)
             ? playback.outputs.filter((output) =>
                 live.relayed(sourceId, output.deviceId)
               )
             : [];
-        if (!relayed.length) continue;
-        playback.bufferFailure = { playbackId: player.playbackId!, error };
+        if (!relayed.length || !playbackId) continue;
+        playback.bufferFailure = { playbackId, error };
         for (const output of relayed) {
           logPlaybackError(
             playback.id,
@@ -736,8 +998,10 @@ export async function createHub(options: HubOptions) {
   });
   const forwarder = createForwarder({
     executable: options.relayExecutable,
-    iceServers: () =>
-      localRelay.state().enabled || !externalRelay() ? [] : [externalRelay()!],
+    iceServers: () => {
+      const relay = externalRelay();
+      return localRelay.state().enabled || !relay ? [] : [relay];
+    },
     signal: (peerId, signal) => live.forwarded(peerId, signal),
     failed: (peerId, error) =>
       liveFailed(live.unreachable(undefined, peerId), error),
@@ -747,7 +1011,7 @@ export async function createHub(options: HubOptions) {
     nameOf,
     forwarder,
     reroute: (sourceId) => {
-      log(
+      logLine(
         `live ${sourceId.slice(0, 8)}: the share couldn't reach Couch's forwarding relay; viewers connect to the sharer.`
       );
       for (const playback of all())
@@ -790,7 +1054,7 @@ export async function createHub(options: HubOptions) {
     network: () => store.remoteControlEnabled(),
     name: () => store.installationName(),
     identity: () => store.airplayIdentity(),
-    log: (line) => log(line),
+    log: (line) => logLine(line),
     changed: () => broadcast(),
     sessions: {
       started: (id, sender, timed) => {
@@ -827,7 +1091,7 @@ export async function createHub(options: HubOptions) {
           });
           reconcile(playback);
         } catch (error) {
-          log(
+          logLine(
             `airplay ${id.slice(0, 8)} automatic playback failed: ${error instanceof Error ? error.message : String(error)}`
           );
           playback.session.endSource(id);
@@ -844,8 +1108,6 @@ export async function createHub(options: HubOptions) {
     },
   });
   const liveKey = randomBytes(32);
-  const liveRendition = (picture: boolean, hasSound: boolean): LiveRendition =>
-    picture ? (hasSound ? "av" : "video") : "audio";
   const liveSignature = (
     sourceId: string,
     playbackId: string,
@@ -863,8 +1125,6 @@ export async function createHub(options: HubOptions) {
     target = origin
   ) =>
     `${target}/api/live/media/${sourceId}/${playbackId}/${principal}/${rendition}/${liveSignature(sourceId, playbackId, principal, rendition)}/stream.m3u8`;
-  const log = (line: string) =>
-    console.log(`${new Date().toISOString()} ${line}`);
   const failures = new WeakMap<Socket<SocketData>, Set<string>>();
   const sentStates = new WeakMap<
     Socket<SocketData>,
@@ -1121,7 +1381,7 @@ export async function createHub(options: HubOptions) {
     output.sound &&
     source?.audio !== false &&
     (!source || heldOutOf(source) !== output.deviceId)
-      ? soundRouting!.prepare()
+      ? (soundRouting?.prepare() ?? "")
       : "";
   const sharingSource = (deviceId: string) =>
     `${nameOf(deviceId)} shares this. Choose another device to play it.`;
@@ -1278,8 +1538,6 @@ export async function createHub(options: HubOptions) {
         403
       );
   };
-  const playerCommand = (command: PlaybackCommand) =>
-    JSON.stringify({ type: "player", command } satisfies ServerMessage);
   const soundOf = (deviceId: string) =>
     systemAudio && deviceId === hostId()
       ? {
@@ -1440,7 +1698,7 @@ export async function createHub(options: HubOptions) {
             if (!buffered(source.id)) return liveStreams.end(source.id);
             live.upload(source.id, true);
           },
-          () => {}
+          () => undefined
         );
     return liveStreams.ready(source.id, signal);
   };
@@ -1515,8 +1773,6 @@ export async function createHub(options: HubOptions) {
     sounding(playback, selected(actor)).filter(
       (id) => id === actor || sharingOf(id).audio
     );
-  const active = (status: string) =>
-    ["loading", "playing", "paused"].includes(status);
   const deliver = (playback: Playback, command: PlaybackCommand) => {
     if (mpvPlayback === playback)
       mpv.send(
@@ -1548,7 +1804,8 @@ export async function createHub(options: HubOptions) {
           browserLoads.set(playback.renderer, transportLoad(load, command));
       }
       send(playback.renderer, playerCommand(command));
-      if (command.type === "load") void loadReadable(playback).catch(() => {});
+      if (command.type === "load")
+        void loadReadable(playback).catch(() => undefined);
     }
   };
   const transportLoad = <T extends Extract<PlaybackCommand, { type: "load" }>>(
@@ -1560,53 +1817,59 @@ export async function createHub(options: HubOptions) {
     ...(intent.position !== undefined
       ? { startPosition: intent.position }
       : {}),
-    ...(intent.speed !== undefined
-      ? { preferences: { ...command.preferences!, speed: intent.speed } }
+    ...(intent.speed !== undefined && command.preferences
+      ? { preferences: { ...command.preferences, speed: intent.speed } }
       : {}),
   });
-  const sendPlayer = (playback: Playback, command: PlaybackCommand) => {
-    if (command.type === "next") {
-      const { compressor, fx } = playback,
-        load = { ...command.load, compressor, fx, tone: toneIn(playback) };
-      if (playback.synced) {
-        playback.synced.send({
+  const sendNextCommand = (
+    playback: Playback,
+    command: Extract<PlaybackCommand, { type: "next" }>
+  ) => {
+    const { compressor, fx } = playback,
+      load = { ...command.load, compressor, fx, tone: toneIn(playback) };
+    if (playback.synced) {
+      const nextMedia = playback.ahead?.next?.pending.media;
+      playback.synced.send({
+        type: "next",
+        load: {
+          ...load,
+          ...nextMedia,
+          captureIntent: "relaxed",
+        },
+      });
+      showNext(playback, load);
+    } else if (playback.renderer && mpvPlayback !== playback) {
+      const firstOutput = playback.outputs[0];
+      if (!firstOutput) return;
+      const { picture, sound: hasSound } = firstOutput;
+      send(
+        playback.renderer,
+        playerCommand({
           type: "next",
           load: {
             ...load,
-            ...playback.ahead!.next!.pending.media,
-            captureIntent: "relaxed",
+            output: { picture, sound: hasSound },
+            ...(hasSound ? {} : { audioSource: undefined }),
           },
-        });
-        showNext(playback, load);
-      } else if (playback.renderer && mpvPlayback !== playback) {
-        const { picture, sound: hasSound } = playback.outputs[0]!;
-        send(
-          playback.renderer,
-          playerCommand({
-            type: "next",
-            load: {
-              ...load,
-              output: { picture, sound: hasSound },
-              ...(hasSound ? {} : { audioSource: undefined }),
-            },
-          })
-        );
-      }
-      return;
+        })
+      );
     }
-    forgetNext(playback);
-    playback.place = undefined;
-    if (command.type === "load") playback.asked = undefined;
-    playback.leaving?.end();
+  };
+  const updateGroupPreparation = (
+    playback: Playback,
+    command: Exclude<PlaybackCommand, { type: "next" }>
+  ) => {
     const preparing = playback.groupPreparation;
     if (command.type === "load" || command.type === "stop") {
-      if (
+      const updated =
         command.type === "load" &&
         preparing?.loaded.playbackId === command.playbackId
-      )
-        command = transportLoad(command, preparing.transport);
+          ? transportLoad(command, preparing.transport)
+          : command;
       playback.groupPreparation = undefined;
-    } else if (
+      return updated;
+    }
+    if (
       preparing &&
       preparing.loaded === playback.loaded &&
       "playbackId" in command &&
@@ -1619,6 +1882,13 @@ export async function createHub(options: HubOptions) {
       else if (command.type === "speed")
         preparing.transport.speed = command.speed;
     }
+    return command;
+  };
+  const applyLoadLifecycle = (
+    playback: Playback,
+    command: Exclude<PlaybackCommand, { type: "next" }>,
+    sourceId: string | undefined
+  ) => {
     if (
       command.type === "load" &&
       playback.pending?.resolved.playbackId === command.playbackId &&
@@ -1643,102 +1913,121 @@ export async function createHub(options: HubOptions) {
     if (command.type === "stop") {
       playback.preview?.controller.abort();
       playback.preview = undefined;
+      playback.loaded = undefined;
     }
-    const sourceId = sourceOf(playback);
-    if (command.type === "load")
-      command = {
-        ...command,
-        compressor: sourceId ? undefined : playback.compressor,
-        fx: sourceId ? undefined : playback.fx,
-        tone: toneIn(playback),
-      };
     if (
       command.type === "stop" ||
       (command.type === "load" && (!sourceId || grouped(playback)))
     )
       live.closePlayback(playback.id);
-    if (command.type === "stop") playback.loaded = undefined;
-    if (command.type === "load") {
-      const source = sourceId ? live.source(sourceId) : undefined;
-      const kept = source
-        ? [
-            ...playback.outputs,
-            ...(playback.held && playback.held.deviceId !== heldOutOf(source)
-              ? [playback.held]
-              : []),
-          ]
-        : [];
-      if (source?.audioDelivery === "pcm" && !sendspin.hasSource(source.id))
-        throw new Error("That sound is gone. Start sharing again.");
-      if (
-        source &&
-        kept.length &&
-        !kept.some(
-          (output) =>
-            output.deviceId === heldOutOf(source) ||
-            (output.picture && source.video) ||
-            (output.sound && source.audio)
-        )
-      ) {
-        playback.loaded = command;
-        if (playback.choosing)
-          playback.session.wait(
-            stateOf(playback).player.error ?? sharingSource(source.deviceId)
-          );
-        else choose(playback, source.deviceId);
-        return;
-      }
-      transition(playback, source);
-      if (!source) playback.choosing = undefined;
-      if (source && !playback.outputs.length) {
-        playback.loaded = command;
-        choose(playback, source.deviceId);
-        return;
-      }
-      if (
-        playback.hostMpv?.has(command.playbackId) &&
-        playback.outputs.some((output) => output.deviceId === hostId())
-      )
-        command = {
-          ...command,
-          mpv: true,
-          source:
-            playback.media?.playbackId === command.playbackId
-              ? playback.media.source
-              : command.source,
-        };
-      if (!playback.outputs.length)
-        throw new Error("Choose a device to play it.");
-      if (
-        command.mpv &&
-        !playback.outputs.some((output) => output.deviceId === hostId())
-      )
-        throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
-      for (const output of playback.outputs)
-        requireOutput(output, output.local ? output.deviceId : "");
-      if (command.mpv)
-        requireOutput(
-          {
-            deviceId: hostId(),
-            picture: true,
-            sound: playback.outputs[0]?.sound ?? true,
-          },
-          playback.outputs.some(
-            (output) => output.deviceId === hostId() && output.local
-          )
-            ? hostId()
-            : ""
-        );
-    }
-    if (command.type === "load") {
-      playback.loaded = command;
-      for (const [tab, screen] of playback.screens)
-        if (screen.error) playback.screens.delete(tab);
-    }
+  };
+  const validateLiveSourceLoad = (
+    playback: Playback,
+    command: Extract<PlaybackCommand, { type: "load" }>,
+    sourceId: string | undefined
+  ) => {
+    const source = sourceId ? live.source(sourceId) : undefined;
+    const kept = source
+      ? [
+          ...playback.outputs,
+          ...(playback.held && playback.held.deviceId !== heldOutOf(source)
+            ? [playback.held]
+            : []),
+        ]
+      : [];
+    if (source?.audioDelivery === "pcm" && !sendspin.hasSource(source.id))
+      throw new Error("That sound is gone. Start sharing again.");
     if (
-      command.type === "load" &&
-      !!command.mpv !== (mpvPlayback === playback)
+      source &&
+      kept.length &&
+      !kept.some(
+        (output) =>
+          output.deviceId === heldOutOf(source) ||
+          (output.picture && source.video) ||
+          (output.sound && source.audio)
+      )
     ) {
+      playback.loaded = command;
+      if (playback.choosing)
+        playback.session.wait(
+          stateOf(playback).player.error ?? sharingSource(source.deviceId)
+        );
+      else choose(playback, source.deviceId);
+      return false;
+    }
+    transition(playback, source);
+    if (!source) playback.choosing = undefined;
+    if (source && !playback.outputs.length) {
+      playback.loaded = command;
+      choose(playback, source.deviceId);
+      return false;
+    }
+    return true;
+  };
+  const applyHostMpvAndValidateOutputs = (
+    playback: Playback,
+    initial: Extract<PlaybackCommand, { type: "load" }>
+  ) => {
+    let command = initial;
+    if (
+      playback.hostMpv?.has(command.playbackId) &&
+      playback.outputs.some((output) => output.deviceId === hostId())
+    )
+      command = {
+        ...command,
+        mpv: true,
+        source:
+          playback.media?.playbackId === command.playbackId
+            ? playback.media.source
+            : command.source,
+      };
+    if (!playback.outputs.length)
+      throw new Error("Choose a device to play it.");
+    if (
+      command.mpv &&
+      !playback.outputs.some((output) => output.deviceId === hostId())
+    )
+      throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
+    for (const output of playback.outputs)
+      requireOutput(output, output.local ? output.deviceId : "");
+    if (command.mpv)
+      requireOutput(
+        {
+          deviceId: hostId(),
+          picture: true,
+          sound: playback.outputs[0]?.sound ?? true,
+        },
+        playback.outputs.some(
+          (output) => output.deviceId === hostId() && output.local
+        )
+          ? hostId()
+          : ""
+      );
+    return command;
+  };
+  const validateAndPrepareLoad = (
+    playback: Playback,
+    initialLoad: Extract<PlaybackCommand, { type: "load" }>,
+    sourceId: string | undefined
+  ): Extract<PlaybackCommand, { type: "load" }> | null => {
+    const initial: Extract<PlaybackCommand, { type: "load" }> = {
+      ...initialLoad,
+      compressor: sourceId ? undefined : playback.compressor,
+      fx: sourceId ? undefined : playback.fx,
+      tone: toneIn(playback),
+    };
+    if (!validateLiveSourceLoad(playback, initial, sourceId)) return null;
+    const command = applyHostMpvAndValidateOutputs(playback, initial);
+    playback.loaded = command;
+    for (const [tab, screen] of playback.screens)
+      if (screen.error) playback.screens.delete(tab);
+    return command;
+  };
+  const syncLoadDeliveryMode = (
+    playback: Playback,
+    command: Extract<PlaybackCommand, { type: "load" }>
+  ) => {
+    if (!!command.mpv !== (mpvPlayback === playback)) {
       if (command.mpv) {
         if (playback.renderer)
           send(playback.renderer, playerCommand({ type: "stop" }));
@@ -1758,7 +2047,7 @@ export async function createHub(options: HubOptions) {
         mpvPlayback = null;
       }
     }
-    if (command.type === "load" && grouped(playback) !== !!playback.synced) {
+    if (grouped(playback) !== !!playback.synced) {
       if (playback.synced) {
         relieve(playback);
         playback.synced.close();
@@ -1776,31 +2065,57 @@ export async function createHub(options: HubOptions) {
         }
       }
     }
+  };
+  const sendToSyncedGroup = (
+    playback: Playback,
+    synced: NonNullable<Playback["synced"]>,
+    command: Exclude<PlaybackCommand, { type: "next" }>
+  ) => {
+    relieve(playback);
+    synced.send(
+      command.type === "load"
+        ? {
+            ...command,
+            ...(playback.media?.playbackId === command.playbackId
+              ? playback.media
+              : {}),
+            ...groupSelection(playback),
+            captureIntent: intentOf(playback) ?? "relaxed",
+          }
+        : command
+    );
+    if (command.type === "load") {
+      syncMembers(playback);
+      show(playback);
+    } else if (command.type === "stop") hide(playback);
+    else if (
+      command.type === "addSubtitle" ||
+      command.type === "subtitleDelay" ||
+      (command.type === "track" && command.kind === "subtitle")
+    )
+      for (const tab of playback.screens.keys())
+        send(tab, playerCommand(command));
+  };
+  const sendPlayer = (playback: Playback, initialCommand: PlaybackCommand) => {
+    if (initialCommand.type === "next") {
+      sendNextCommand(playback, initialCommand);
+      return;
+    }
+    forgetNext(playback);
+    playback.place = undefined;
+    if (initialCommand.type === "load") playback.asked = undefined;
+    playback.leaving?.end();
+    let command = updateGroupPreparation(playback, initialCommand);
+    const sourceId = sourceOf(playback);
+    applyLoadLifecycle(playback, command, sourceId);
+    if (command.type === "load") {
+      const prepared = validateAndPrepareLoad(playback, command, sourceId);
+      if (!prepared) return;
+      command = prepared;
+      syncLoadDeliveryMode(playback, command);
+    }
     if (playback.synced) {
-      relieve(playback);
-      playback.synced.send(
-        command.type === "load"
-          ? {
-              ...command,
-              ...(playback.media?.playbackId === command.playbackId
-                ? playback.media
-                : {}),
-              ...groupSelection(playback),
-              captureIntent: intentOf(playback) ?? "relaxed",
-            }
-          : command
-      );
-      if (command.type === "load") {
-        syncMembers(playback);
-        show(playback);
-      } else if (command.type === "stop") hide(playback);
-      else if (
-        command.type === "addSubtitle" ||
-        command.type === "subtitleDelay" ||
-        (command.type === "track" && command.kind === "subtitle")
-      )
-        for (const tab of playback.screens.keys())
-          send(tab, playerCommand(command));
+      sendToSyncedGroup(playback, playback.synced, command);
       return;
     }
     if (mpvPlayback !== playback && !playback.renderer) {
@@ -1834,10 +2149,11 @@ export async function createHub(options: HubOptions) {
   };
   const assign = (
     playback: Playback,
-    outputs: Output[],
+    initialOutputs: Output[],
     source = live.source(sourceOf(playback) ?? "")
   ) => {
     playback.generation = (playback.generation ?? 0) + 1;
+    let outputs = initialOutputs;
     const publisher = source && heldOutOf(source);
     if (source) {
       playback.held =
@@ -1886,7 +2202,8 @@ export async function createHub(options: HubOptions) {
     playback: Playback,
     source = live.source(sourceOf(playback) ?? "")
   ) => {
-    const held = playback.held!;
+    const held = playback.held;
+    if (!held) return;
     playback.held = undefined;
     if (
       servedBy(held.deviceId) ||
@@ -2004,6 +2321,94 @@ export async function createHub(options: HubOptions) {
           hls: true,
         }
       : media;
+  const loadScreenTab = (
+    playback: Playback,
+    entry: QueueEntry,
+    loaded: NonNullable<Playback["loaded"]>,
+    tab: Socket<SocketData>
+  ) => {
+    const previous = playback.screens.get(tab),
+      generation = playback.generation,
+      group = playback.synced;
+    if (previous?.playbackId === loaded.playbackId && !previous.error) {
+      previous.generation = generation;
+      return;
+    }
+    if (
+      previous?.playbackId === loaded.playbackId &&
+      previous.generation === generation
+    )
+      return;
+    const screen: {
+      playbackId: string;
+      generation?: number;
+      error?: string;
+      started?: boolean;
+    } = {
+      playbackId: loaded.playbackId,
+      generation,
+    };
+    playback.screens.set(tab, screen);
+    const isCurrent = () => {
+      const output = playback.outputs.find(
+        (one) => one.deviceId === deviceOf(tab)
+      );
+      return (
+        playback.screens.get(tab) === screen &&
+        sockets.has(tab) &&
+        newest(deviceOf(tab)) === tab &&
+        generation === playback.generation &&
+        playback.synced === group &&
+        playback.loaded === loaded &&
+        stateOf(playback).player.playbackId === loaded.playbackId &&
+        !!output?.picture &&
+        allows(output, output.local ? output.deviceId : "")
+      );
+    };
+    const superseded = () => {
+      if (playback.screens.get(tab) !== screen) return;
+      playback.screens.delete(tab);
+      if (playbacks.has(playback.id)) show(playback);
+    };
+    const ready = nextLoads.get(tab);
+    nextLoads.delete(tab);
+    void (
+      ready?.playbackId === loaded.playbackId
+        ? Promise.resolve({ ...ready, preferences: loaded.preferences })
+        : screenLoad(playback, entry, loaded, tab)
+    ).then(
+      (command) => {
+        if (!isCurrent()) return superseded();
+        if (command.type === "load" && command.mpv) {
+          playback.session.reload();
+          return;
+        }
+        failures.delete(tab);
+        browserLoads.set(tab, command);
+        relaying.delete(tab);
+        send(tab, playerCommand(command));
+        send(tab, playerCommand({ type: "volume", volume: 0 }));
+        if (previous?.error) broadcast();
+      },
+      (reason: unknown) => {
+        if (!isCurrent()) return superseded();
+        screen.error =
+          safePlaybackError(
+            reason instanceof Error ? reason.message : ""
+          ).trim() || "The picture didn't load.";
+        send(tab, playerCommand({ type: "stop" }));
+        logPlaybackError(
+          playback.id,
+          `on ${nameOf(deviceOf(tab))}`,
+          entry.source,
+          screen.error,
+          !(reason instanceof UnavailableError) &&
+            !(reason instanceof Error && reported.has(reason))
+        );
+        broadcast();
+      }
+    );
+  };
   const show = (playback: Playback) => {
     const { player, queue, currentEntryId } = stateOf(playback);
     const loaded =
@@ -2028,88 +2433,7 @@ export async function createHub(options: HubOptions) {
     playback.synced?.screens([...wanted].map(deviceOf));
     const entry = queue.find((item) => item.id === currentEntryId);
     if (!loaded || !entry) return;
-    for (const tab of wanted) {
-      const previous = playback.screens.get(tab),
-        generation = playback.generation,
-        group = playback.synced;
-      if (previous?.playbackId === loaded.playbackId && !previous.error) {
-        previous.generation = generation;
-        continue;
-      }
-      if (
-        previous?.playbackId === loaded.playbackId &&
-        previous.generation === generation
-      )
-        continue;
-      const screen: {
-        playbackId: string;
-        generation?: number;
-        error?: string;
-        started?: boolean;
-      } = {
-        playbackId: loaded.playbackId,
-        generation,
-      };
-      playback.screens.set(tab, screen);
-      const isCurrent = () => {
-        const output = playback.outputs.find(
-          (one) => one.deviceId === deviceOf(tab)
-        );
-        return (
-          playback.screens.get(tab) === screen &&
-          sockets.has(tab) &&
-          newest(deviceOf(tab)) === tab &&
-          generation === playback.generation &&
-          playback.synced === group &&
-          playback.loaded === loaded &&
-          stateOf(playback).player.playbackId === loaded.playbackId &&
-          !!output?.picture &&
-          allows(output, output.local ? output.deviceId : "")
-        );
-      };
-      const superseded = () => {
-        if (playback.screens.get(tab) !== screen) return;
-        playback.screens.delete(tab);
-        if (playbacks.has(playback.id)) show(playback);
-      };
-      const ready = nextLoads.get(tab);
-      nextLoads.delete(tab);
-      void (
-        ready?.playbackId === loaded.playbackId
-          ? Promise.resolve({ ...ready, preferences: loaded.preferences })
-          : screenLoad(playback, entry, loaded, tab)
-      ).then(
-        (command) => {
-          if (!isCurrent()) return superseded();
-          if (command.type === "load" && command.mpv) {
-            playback.session.reload();
-            return;
-          }
-          failures.delete(tab);
-          browserLoads.set(tab, command);
-          relaying.delete(tab);
-          send(tab, playerCommand(command));
-          send(tab, playerCommand({ type: "volume", volume: 0 }));
-          if (previous?.error) broadcast();
-        },
-        (reason) => {
-          if (!isCurrent()) return superseded();
-          screen.error =
-            safePlaybackError(
-              reason instanceof Error ? reason.message : ""
-            ).trim() || "The picture didn't load.";
-          send(tab, playerCommand({ type: "stop" }));
-          logPlaybackError(
-            playback.id,
-            `on ${nameOf(deviceOf(tab))}`,
-            entry.source,
-            screen.error,
-            !(reason instanceof UnavailableError) && !reported.has(reason)
-          );
-          broadcast();
-        }
-      );
-    }
+    for (const tab of wanted) loadScreenTab(playback, entry, loaded, tab);
   };
   const hide = (playback: Playback, next?: string) => {
     for (const tab of playback.screens.keys()) {
@@ -2122,9 +2446,9 @@ export async function createHub(options: HubOptions) {
     playback: Playback,
     loaded: Extract<PlaybackCommand, { type: "load" }>
   ) => {
-    const { next } = playback.ahead!,
+    const next = playback.ahead?.next,
       entry = playback.session.upNext;
-    if (!entry || next!.pending.media?.audioOnly) return;
+    if (!next || !entry || next.pending.media?.audioOnly) return;
     for (const tab of playback.screens.keys())
       screenLoad(playback, entry, loaded, tab).then(
         (load) => {
@@ -2132,7 +2456,7 @@ export async function createHub(options: HubOptions) {
           nextLoads.set(tab, load);
           send(tab, playerCommand({ type: "next", load }));
         },
-        () => {}
+        () => undefined
       );
   };
   const screenLoad = async (
@@ -2212,9 +2536,6 @@ export async function createHub(options: HubOptions) {
     playback.compressor.enabled ||
     fxActive(playback.fx) ||
     !!toneIn(playback, deviceId);
-  const webAudioLoad = (
-    load: Extract<PlaybackCommand, { type: "load" }> | undefined
-  ) => !!load?.compressor?.enabled || fxActive(load?.fx) || !!load?.tone;
   const needsReadable = (tab: Socket<SocketData>, playbackId: string) => {
     const load = browserLoads.get(tab);
     return !load || !passThrough.readable(playbackId, load);
@@ -2283,15 +2604,20 @@ export async function createHub(options: HubOptions) {
     playback: Playback,
     tab: Socket<SocketData>,
     playbackId: string
-  ) => (await directMedia(playback, tab, playbackId, true)).prepared;
+  ) => {
+    const { prepared } = await directMedia(playback, tab, playbackId, true);
+    return prepared;
+  };
   const loadReadable = async (playback: Playback) => {
     const tab = playback.renderer,
       { playbackId } = stateOf(playback).player,
       load = tab && browserLoads.get(tab);
+    if (!tab?.data.origin || !playbackId || load?.playbackId !== playbackId)
+      return false;
     const isLoaded = () => {
-      const now = browserLoads.get(tab!);
+      const now = browserLoads.get(tab);
       return (
-        now?.source === load!.source && now.audioSource === load!.audioSource
+        now?.source === load.source && now.audioSource === load.audioSource
       );
     };
     const isNeeded = () =>
@@ -2302,14 +2628,10 @@ export async function createHub(options: HubOptions) {
       stateOf(playback).player.playbackId === playbackId &&
       isLoaded() &&
       webAudio(playback) &&
-      needsReadable(tab!, playbackId!);
-    if (!tab?.data.origin || load?.playbackId !== playbackId || !isNeeded())
-      return false;
-    const media = await compressionMedia(playback, tab, playbackId!);
-    if (
-      media.source === load!.source &&
-      media.audioSource === load!.audioSource
-    )
+      needsReadable(tab, playbackId);
+    if (!isNeeded()) return false;
+    const media = await compressionMedia(playback, tab, playbackId);
+    if (media.source === load.source && media.audioSource === load.audioSource)
       return false;
     if (!isNeeded()) return false;
     playback.session.reload(media);
@@ -2340,7 +2662,7 @@ export async function createHub(options: HubOptions) {
     )
       return false;
     relayedLoads.set(tab, playbackId);
-    log(
+    logLine(
       `relay fallback ${playback.id.slice(0, 8)}: ${nameOf(deviceOf(tab))} couldn't read its source directly (${safePlaybackError(report.error ?? "")}); loading it through Couch.`
     );
     if (playback.synced) {
@@ -2419,7 +2741,7 @@ export async function createHub(options: HubOptions) {
           if (stateOf(playback).player.playbackId === load.playbackId)
             playback.session.reload();
         })
-        .catch(() => {});
+        .catch(() => undefined);
     const receivers = playback.outputs.flatMap((output) => {
       const socket = newest(output.deviceId),
         picture = output.picture && !!source?.video,
@@ -2467,7 +2789,7 @@ export async function createHub(options: HubOptions) {
   ) => {
     const playback = peer && playbacks.get(peer.playbackId);
     if (!peer || !playback) return;
-    log(
+    logLine(
       `live fallback ${playback.id.slice(0, 8)}: ${safePlaybackError(`Direct connection to ${nameOf(peer.deviceId)} failed (${error}); trying Couch's buffered stream.`)}`
     );
     if (
@@ -2521,26 +2843,37 @@ export async function createHub(options: HubOptions) {
       broadcast();
     }, overlapMs);
   };
+  const loadCanContinue = (
+    playback: Playback,
+    tab: Socket<SocketData>,
+    load: Extract<PlaybackCommand, { type: "load" }>,
+    player: PlayerState
+  ) =>
+    sendspin.started(deviceOf(tab)) &&
+    webAudioLoad(load) === webAudio(playback) &&
+    (!webAudio(playback) || !needsReadable(tab, load.playbackId)) &&
+    (load.preferences?.speed ?? 1) === (player.speed ?? 1);
   const canGoOn = (playback: Playback, tab: Socket<SocketData>) => {
     const { player } = stateOf(playback),
       load = browserLoads.get(tab),
       screen = playback.screens.get(tab);
-    return (
-      !playback.carrying &&
-      !playback.session.pendingTransport &&
-      player.status === "playing" &&
-      !player.buffering &&
-      !!screen?.playing &&
-      !screen.error &&
-      screen.playbackId === player.playbackId &&
-      load?.playbackId === player.playbackId &&
-      !load.follow &&
-      !!load.output?.sound &&
-      sendspin.started(deviceOf(tab)) &&
-      webAudioLoad(load) === webAudio(playback) &&
-      (!webAudio(playback) || !needsReadable(tab, load.playbackId)) &&
-      (load.preferences?.speed ?? 1) === (player.speed ?? 1)
-    );
+    if (
+      playback.carrying ||
+      playback.session.pendingTransport ||
+      player.status !== "playing" ||
+      player.buffering
+    )
+      return false;
+    if (
+      !screen?.playing ||
+      screen.error ||
+      screen.playbackId !== player.playbackId ||
+      load?.playbackId !== player.playbackId ||
+      load.follow ||
+      !load.output?.sound
+    )
+      return false;
+    return loadCanContinue(playback, tab, load, player);
   };
   const playsInGroup = (playback: Playback, output: Output | undefined) => {
     const { player } = stateOf(playback),
@@ -2577,6 +2910,52 @@ export async function createHub(options: HubOptions) {
       routeLive(playback, sourceId);
     else deliver(playback, { type: "volume", volume: levelOf(playback) });
   };
+  const selectCoreGroupSound = async (
+    playback: Playback,
+    playbackId: string,
+    entry: QueueEntry | undefined,
+    media: MediaSource,
+    headers: Record<string, string>,
+    hasSound: boolean,
+    resolved: NonNullable<Playback["resolved"]>,
+    signal: AbortSignal,
+    isNext = false,
+    preparation?: ReturnType<typeof createSourcePreparation>
+  ) => {
+    const picked =
+      hasSound && !entry?.liveSourceId
+        ? await (
+            preparation ??
+            createSourcePreparation(signal, passThrough.reader(playbackId))
+          ).select(
+            { ...media, headers },
+            { picture: false, sound: true },
+            sourceSelection(playback, isNext)
+          )
+        : media;
+    if (hasSound && resolved.output)
+      resolved.output = { ...resolved.output, sound: true };
+    const relay =
+      hasSound &&
+      (media.publicNetwork ||
+        !!picked.audioManifest ||
+        (!entry?.liveSourceId && picked.hls));
+    const core = relay
+      ? await passThrough.prepare(
+          playbackId,
+          { ...picked, mpv: false },
+          headers,
+          {
+            origin: await passThrough.coreOrigin(),
+            userAgent: "Couch",
+            relay: true,
+          },
+          signal,
+          true
+        )
+      : picked;
+    return { core, coreHeaders: relay ? {} : headers };
+  };
   const groupMedia = async (playback: Playback, playbackId: string) => {
     const signal = AbortSignal.any([
       shutdown.signal,
@@ -2606,44 +2985,23 @@ export async function createHub(options: HubOptions) {
     const hasSound =
       (output.sound || (isLive && !media.radio && !media.mpegts)) &&
       media.hasAudio !== false;
-    const picked = hasSound
-      ? await createSourcePreparation(
-          signal,
-          passThrough.reader(playbackId)
-        ).select(
-          { ...media, headers },
-          { picture: false, sound: true },
-          sourceSelection(playback)
-        )
-      : media;
-    if (hasSound && resolved.output)
-      resolved.output = { ...resolved.output, sound: true };
-    const relay =
-      hasSound &&
-      (media.publicNetwork ||
-        !!picked.audioManifest ||
-        (!entry.liveSourceId && picked.hls));
-    const core = relay
-      ? await passThrough.prepare(
-          playbackId,
-          { ...picked, mpv: false },
-          headers,
-          {
-            origin: await passThrough.coreOrigin(),
-            userAgent: "Couch",
-            relay: true,
-          },
-          signal,
-          true
-        )
-      : picked;
+    const { core, coreHeaders } = await selectCoreGroupSound(
+      playback,
+      playbackId,
+      entry,
+      media,
+      headers,
+      hasSound,
+      resolved,
+      signal
+    );
     return {
       resolved,
       media: {
         playbackId,
         source: core.source,
         audioSource: core.audioSource,
-        headers: relay ? {} : headers,
+        headers: coreHeaders,
         publicNetwork: media.publicNetwork,
         live: isLive,
         mpegts: media.mpegts,
@@ -2709,10 +3067,333 @@ export async function createHub(options: HubOptions) {
       0,
       Math.floor(session.clock ? positionAt(session.clock, Date.now()) : 0) - 8
     );
+  const startGroupedSourceBuffer = (
+    playback: Playback,
+    group: NonNullable<Playback["synced"]>,
+    source: LiveSource,
+    playbackId: string
+  ) => {
+    playback.loaded = undefined;
+    void buffer(source, shutdown.signal).then(
+      () => {
+        if (
+          playback.synced === group &&
+          live.source(source.id) === source &&
+          stateOf(playback).player.playbackId === playbackId &&
+          active(stateOf(playback).player.status)
+        )
+          playback.session.reload();
+      },
+      (reason: unknown) => {
+        if (
+          playback.synced === group &&
+          stateOf(playback).player.playbackId === playbackId
+        )
+          playback.session.observe({
+            ...stateOf(playback).player,
+            status: "error",
+            buffering: false,
+            error:
+              reason instanceof Error
+                ? reason.message
+                : "This isn't shared anymore.",
+          });
+      }
+    );
+  };
+  const startGroupedMediaLoad = (
+    playback: Playback,
+    group: NonNullable<Playback["synced"]>,
+    loaded: NonNullable<Playback["loaded"]>,
+    playbackId: string
+  ) => {
+    const generation = playback.generation;
+    const preparation: NonNullable<Playback["groupPreparation"]> = {
+      group,
+      generation,
+      loaded,
+      transport:
+        playback.groupPreparation?.loaded === loaded
+          ? { ...playback.groupPreparation.transport }
+          : {},
+    };
+    playback.groupPreparation = preparation;
+    const isCurrent = () =>
+      playback.synced === group &&
+      stateOf(playback).player.playbackId === playbackId &&
+      grouped(playback) &&
+      playback.loaded === loaded &&
+      playback.generation === generation &&
+      playback.groupPreparation === preparation;
+    void groupMedia(playback, playbackId)
+      .then(({ media, resolved }) => {
+        if (!isCurrent()) return;
+        for (const output of playback.outputs)
+          requireOutput(output, output.local ? output.deviceId : "");
+        if (media.playbackId !== loaded.playbackId)
+          throw new Error("What plays changed meanwhile. Try again.");
+        playback.resolved = resolved;
+        playback.media = media;
+        const current = stateOf(playback).player,
+          { asked, carrying, place } = playback;
+        const behindMs =
+          asked && place && place.at - asked - place.position * 1000;
+        const radioSince =
+          loaded.radio && carrying && behindMs !== undefined && behindMs > -1000
+            ? { since: Date.now() + behindMs }
+            : {};
+        const startOverride =
+          loaded.radio || media.live
+            ? {}
+            : carrying && place
+              ? { startPosition: place.position, since: place.at }
+              : { startPosition: current.position };
+        const preferences = loaded.preferences
+          ? {
+              ...loaded.preferences,
+              ...(current.speed ? { speed: current.speed } : {}),
+            }
+          : loaded.preferences;
+        group.send(
+          transportLoad(
+            {
+              ...loaded,
+              ...media,
+              ...groupSelection(playback),
+              ...radioSince,
+              ...startOverride,
+              paused: playback.session.isPaused,
+              preferences,
+            },
+            preparation.transport
+          )
+        );
+        syncMembers(playback);
+        playback.groupPreparation = undefined;
+      })
+      .catch((reason: unknown) => {
+        if (isCurrent()) {
+          playback.groupPreparation = undefined;
+          relieve(playback);
+          unavailable(
+            playback,
+            reason instanceof Error
+              ? reason.message
+              : "The sound didn't start. Try again."
+          );
+        }
+      });
+  };
+  const carryRendererIntoGroup = (
+    playback: Playback,
+    source: LiveSource | undefined,
+    loaded: Extract<PlaybackCommand, { type: "load" }>,
+    playbackId: string,
+    playerStatus: string
+  ) => {
+    const renderer = playback.renderer;
+    if (source || loaded.mpegts || !renderer) return;
+    if (
+      playback.outputs.some(
+        (output) => output.picture && output.deviceId === deviceOf(renderer)
+      )
+    )
+      playback.screens.set(renderer, {
+        playbackId,
+        generation: playback.generation,
+      });
+    playback.carrying = renderer;
+    playback.renderer = null;
+    if (playerStatus !== "playing" || !soundOutput(playback, renderer))
+      relieve(playback);
+  };
+  const needsGroupStart = (
+    playback: Playback,
+    group: NonNullable<Playback["synced"]>,
+    source: LiveSource | undefined,
+    playbackId: string | null,
+    fresh: boolean
+  ) => {
+    const missingSound =
+      !source &&
+      playback.outputs.some((output) => output.sound) &&
+      !!playbackId &&
+      !cachedResolution(playback, playbackId, {
+        picture: false,
+        sound: true,
+      });
+    const missingRepack =
+      pictureGroup(playback) &&
+      !!playback.media?.mpegts &&
+      playback.media.playbackId === playbackId;
+    const pending = playback.groupPreparation;
+    const preparing =
+      !!pending &&
+      pending.group === group &&
+      pending.loaded === playback.loaded &&
+      pending.generation === playback.generation;
+    return {
+      missingSound,
+      start:
+        !preparing && (fresh || missingSound || missingRepack || !!pending),
+    };
+  };
+  const reconcileGrouped = (
+    playback: Playback,
+    source: LiveSource | undefined
+  ) => {
+    const fresh = !playback.synced;
+    if (playback.carrying && !soundOutput(playback, playback.carrying))
+      relieve(playback);
+    live.closePlayback(playback.id);
+    const group = (playback.synced ??= newGroup(playback));
+    const { player } = stateOf(playback);
+    const { playbackId } = player;
+    const { missingSound, start } = needsGroupStart(
+      playback,
+      group,
+      source,
+      playbackId,
+      fresh
+    );
+    if (!missingSound) syncMembers(playback);
+    const loaded = playback.loaded;
+    if (
+      start &&
+      playbackId &&
+      loaded?.playbackId === playbackId &&
+      active(player.status)
+    ) {
+      carryRendererIntoGroup(
+        playback,
+        source,
+        loaded,
+        playbackId,
+        player.status
+      );
+      if (source) startGroupedSourceBuffer(playback, group, source, playbackId);
+      else startGroupedMediaLoad(playback, group, loaded, playbackId);
+    }
+    if (playback.renderer) {
+      send(playback.renderer, playerCommand({ type: "stop" }));
+      playback.renderer = null;
+    }
+    show(playback);
+  };
+  const reloadDirectAfterGroup = (
+    playback: Playback,
+    tab: Socket<SocketData>,
+    playbackId: string,
+    tabGoesOn: boolean,
+    held: { paused: boolean; pauses: number; position: number }
+  ) => {
+    const generation = playback.generation;
+    void directMedia(playback, tab, playbackId).then(
+      ({ prepared, resolved, media }) => {
+        const shown = playback.outputs.find(
+          (one) => one.deviceId === deviceOf(tab)
+        );
+        if (
+          !playback.synced &&
+          playback.renderer === tab &&
+          newest(deviceOf(tab)) === tab &&
+          playback.generation === generation &&
+          stateOf(playback).player.playbackId === playbackId &&
+          shown &&
+          allows(shown, shown.local ? shown.deviceId : "")
+        ) {
+          playback.resolved = resolved;
+          playback.media = media;
+          if (!tabGoesOn) playback.session.reload(prepared, false, held);
+        }
+      },
+      (reason: unknown) => {
+        if (
+          !tabGoesOn &&
+          !playback.synced &&
+          playback.renderer === tab &&
+          playback.generation === generation &&
+          stateOf(playback).player.playbackId === playbackId
+        )
+          unavailable(
+            playback,
+            reason instanceof Error
+              ? reason.message
+              : "The sound didn't start. Try again."
+          );
+      }
+    );
+  };
+  const restoreDirectRendererAfterGroup = (
+    playback: Playback,
+    tab: Socket<SocketData>,
+    playbackId: string | null,
+    tabGoesOn: boolean,
+    held: { paused: boolean; pauses: number; position: number }
+  ) => {
+    playback.renderer = tab;
+    if (tabGoesOn && playbackId) {
+      deliver(playback, {
+        type: "follow",
+        playbackId,
+        follow: null,
+        compressor: playback.compressor,
+        fx: playback.fx,
+        tone: toneIn(playback),
+      });
+      level(playback);
+    }
+    if (
+      playbackId &&
+      playback.loaded?.playbackId === playbackId &&
+      active(stateOf(playback).player.status)
+    )
+      reloadDirectAfterGroup(playback, tab, playbackId, tabGoesOn, held);
+  };
+  const reconcileLeavingGroup = (
+    playback: Playback,
+    synced: NonNullable<Playback["synced"]>,
+    source: LiveSource | undefined,
+    keepsGroup: boolean
+  ) => {
+    const held = {
+      paused: stateOf(playback).player.status === "paused",
+      pauses: playback.session.pauses,
+      position: playback.session.position,
+    };
+    const [output] = playback.outputs;
+    const tab = output && newest(output.deviceId);
+    const tabGoesOn = !!tab && !source && canGoOn(playback, tab);
+    const staysInGroup =
+      !tabGoesOn && keepsGroup && playsInGroup(playback, output);
+    if (tabGoesOn || staysInGroup) playback.groupPreparation = undefined;
+    if (staysInGroup) {
+      syncMembers(playback);
+      show(playback);
+      return true;
+    }
+    relieve(playback);
+    if (tabGoesOn) retire(playback, synced, tab);
+    else synced.close();
+    playback.synced = undefined;
+    const { playbackId } = stateOf(playback).player;
+    if (tab && !source && playback.screens.get(tab)?.playbackId === playbackId)
+      playback.screens.delete(tab);
+    show(playback);
+    if (tab && !source)
+      restoreDirectRendererAfterGroup(
+        playback,
+        tab,
+        playbackId,
+        tabGoesOn,
+        held
+      );
+    return false;
+  };
   const reconcile = (playback: Playback, keepsGroup = true) => {
     refreshTrims(playback);
     const sourceId = sourceOf(playback),
-      source = sourceId && live.source(sourceId);
+      source = sourceId ? live.source(sourceId) : undefined;
     const own =
       source &&
       playback.outputs.find((output) => output.deviceId === heldOutOf(source));
@@ -2721,251 +3402,12 @@ export async function createHub(options: HubOptions) {
       release(playback, own.deviceId, false);
       if (!playback.outputs.length) choose(playback, own.deviceId);
     }
-    if (grouped(playback)) {
-      const fresh = !playback.synced;
-      if (playback.carrying && !soundOutput(playback, playback.carrying))
-        relieve(playback);
-      live.closePlayback(playback.id);
-      playback.synced ??= newGroup(playback);
-      const { player } = stateOf(playback);
-      const missingSound =
-        !source &&
-        playback.outputs.some((output) => output.sound) &&
-        !!player.playbackId &&
-        !cachedResolution(playback, player.playbackId, {
-          picture: false,
-          sound: true,
-        });
-      const missingRepack =
-        pictureGroup(playback) &&
-        !!playback.media?.mpegts &&
-        playback.media.playbackId === player.playbackId;
-      const pending = playback.groupPreparation;
-      const preparing =
-        !!pending &&
-        pending.group === playback.synced &&
-        pending.loaded === playback.loaded &&
-        pending.generation === playback.generation;
-      if (!missingSound) syncMembers(playback);
-      if (
-        !preparing &&
-        (fresh || missingSound || missingRepack || !!pending) &&
-        playback.loaded?.playbackId === player.playbackId &&
-        active(player.status)
-      ) {
-        const renderer = playback.renderer;
-        if (!source && !playback.loaded?.mpegts && renderer) {
-          if (
-            playback.outputs.some(
-              (output) =>
-                output.picture && output.deviceId === deviceOf(renderer)
-            )
-          )
-            playback.screens.set(renderer, {
-              playbackId: player.playbackId!,
-              generation: playback.generation,
-            });
-          playback.carrying = renderer;
-          playback.renderer = null;
-          if (player.status !== "playing" || !soundOutput(playback, renderer))
-            relieve(playback);
-        }
-        if (source) {
-          const group = playback.synced;
-          playback.loaded = undefined;
-          void buffer(source, shutdown.signal).then(
-            () => {
-              if (
-                playback.synced === group &&
-                live.source(source.id) === source &&
-                stateOf(playback).player.playbackId === player.playbackId &&
-                active(stateOf(playback).player.status)
-              )
-                playback.session.reload();
-            },
-            (reason: unknown) => {
-              if (
-                playback.synced === group &&
-                stateOf(playback).player.playbackId === player.playbackId
-              )
-                playback.session.observe({
-                  ...stateOf(playback).player,
-                  status: "error",
-                  buffering: false,
-                  error:
-                    reason instanceof Error
-                      ? reason.message
-                      : "This isn't shared anymore.",
-                });
-            }
-          );
-        } else {
-          const group = playback.synced,
-            loaded = playback.loaded,
-            generation = playback.generation;
-          const preparation: NonNullable<Playback["groupPreparation"]> = {
-            group,
-            generation,
-            loaded,
-            transport:
-              playback.groupPreparation?.loaded === loaded
-                ? { ...playback.groupPreparation.transport }
-                : {},
-          };
-          playback.groupPreparation = preparation;
-          const isCurrent = () =>
-            playback.synced === group &&
-            stateOf(playback).player.playbackId === player.playbackId &&
-            grouped(playback) &&
-            playback.loaded === loaded &&
-            playback.generation === generation &&
-            playback.groupPreparation === preparation;
-          void groupMedia(playback, player.playbackId!)
-            .then(({ media, resolved }) => {
-              if (!isCurrent()) return;
-              for (const output of playback.outputs)
-                requireOutput(output, output.local ? output.deviceId : "");
-              if (media.playbackId !== loaded.playbackId)
-                throw new Error("What plays changed meanwhile. Try again.");
-              playback.resolved = resolved;
-              playback.media = media;
-              const current = stateOf(playback).player,
-                { asked, carrying, place } = playback;
-              const behindMs =
-                asked && place && place.at - asked - place.position * 1000;
-              group.send(
-                transportLoad(
-                  {
-                    ...loaded,
-                    ...media,
-                    ...groupSelection(playback),
-                    ...(loaded.radio &&
-                    carrying &&
-                    behindMs !== undefined &&
-                    behindMs > -1000
-                      ? { since: Date.now() + behindMs }
-                      : {}),
-                    ...(loaded.radio || media?.live
-                      ? {}
-                      : carrying && place
-                        ? { startPosition: place.position, since: place.at }
-                        : { startPosition: current.position }),
-                    paused: playback.session.isPaused,
-                    preferences: {
-                      ...loaded.preferences!,
-                      ...(current.speed ? { speed: current.speed } : {}),
-                    },
-                  },
-                  preparation.transport
-                )
-              );
-              syncMembers(playback);
-              playback.groupPreparation = undefined;
-            })
-            .catch((reason: unknown) => {
-              if (isCurrent()) {
-                playback.groupPreparation = undefined;
-                relieve(playback);
-                unavailable(
-                  playback,
-                  reason instanceof Error
-                    ? reason.message
-                    : "The sound didn't start. Try again."
-                );
-              }
-            });
-        }
-      }
-      if (playback.renderer) {
-        send(playback.renderer, playerCommand({ type: "stop" }));
-        playback.renderer = null;
-      }
-      show(playback);
-    } else if (playback.synced) {
-      const held = {
-        paused: stateOf(playback).player.status === "paused",
-        pauses: playback.session.pauses,
-        position: playback.session.position,
-      };
-      const [output] = playback.outputs;
-      const tab = output && newest(output.deviceId);
-      const tabGoesOn = !!tab && !source && canGoOn(playback, tab);
-      const staysInGroup =
-        !tabGoesOn && keepsGroup && playsInGroup(playback, output);
-      if (tabGoesOn || staysInGroup) playback.groupPreparation = undefined;
-      if (staysInGroup) {
-        syncMembers(playback);
-        show(playback);
-        return;
-      }
-      relieve(playback);
-      if (tabGoesOn) retire(playback, playback.synced, tab);
-      else playback.synced.close();
-      playback.synced = undefined;
-      const { playbackId } = stateOf(playback).player;
-      if (
-        tab &&
-        !source &&
-        playback.screens.get(tab)?.playbackId === playbackId
-      )
-        playback.screens.delete(tab);
-      show(playback);
-      if (tab && !source) {
-        playback.renderer = tab;
-        if (tabGoesOn) {
-          deliver(playback, {
-            type: "follow",
-            playbackId: playbackId!,
-            follow: null,
-            compressor: playback.compressor,
-            fx: playback.fx,
-            tone: toneIn(playback),
-          });
-          level(playback);
-        }
-        const generation = playback.generation;
-        if (
-          playbackId &&
-          playback.loaded?.playbackId === playbackId &&
-          active(stateOf(playback).player.status)
-        )
-          void directMedia(playback, tab, playbackId).then(
-            ({ prepared, resolved, media }) => {
-              const shown = playback.outputs.find(
-                (one) => one.deviceId === deviceOf(tab)
-              );
-              if (
-                !playback.synced &&
-                playback.renderer === tab &&
-                newest(deviceOf(tab)) === tab &&
-                playback.generation === generation &&
-                stateOf(playback).player.playbackId === playbackId &&
-                shown &&
-                allows(shown, shown.local ? shown.deviceId : "")
-              ) {
-                playback.resolved = resolved;
-                playback.media = media;
-                if (!tabGoesOn) playback.session.reload(prepared, false, held);
-              }
-            },
-            (reason: unknown) => {
-              if (
-                !tabGoesOn &&
-                !playback.synced &&
-                playback.renderer === tab &&
-                playback.generation === generation &&
-                stateOf(playback).player.playbackId === playbackId
-              )
-                unavailable(
-                  playback,
-                  reason instanceof Error
-                    ? reason.message
-                    : "The sound didn't start. Try again."
-                );
-            }
-          );
-      }
-    }
+    if (grouped(playback)) reconcileGrouped(playback, source);
+    else if (
+      playback.synced &&
+      reconcileLeavingGroup(playback, playback.synced, source, keepsGroup)
+    )
+      return;
     if (source && !grouped(playback)) {
       const failed = bufferFailed(playback);
       const output = playback.outputs.find(
@@ -3004,9 +3446,265 @@ export async function createHub(options: HubOptions) {
       playback.groupPreparation.transport.paused = true;
     playback.session.wait(`${nameOf(deviceId)} is offline.`, brokeOff);
   };
+  const prepareBrowserTarget = async (
+    playback: Playback,
+    playbackId: string,
+    picked: MediaSource,
+    headers: Record<string, string>,
+    tab: Socket<SocketData> | null | undefined,
+    entry: QueueEntry | undefined,
+    signal: AbortSignal
+  ) => {
+    if (entry?.liveSourceId) return picked;
+    const target = tab?.data.origin
+      ? deviceTarget(tab, playbackId)
+      : picked.publicNetwork
+        ? {
+            origin: await passThrough.coreOrigin(),
+            userAgent: "Couch",
+            relay: true,
+          }
+        : null;
+    return passThrough.prepare(
+      playbackId,
+      picked,
+      headers,
+      target,
+      signal,
+      webAudio(playback, tab ? deviceOf(tab) : undefined)
+    );
+  };
+  const selectPreparedSource = async (
+    playback: Playback,
+    playbackId: string,
+    resolved: MediaSource & { headers?: Record<string, string> },
+    media: MediaSource,
+    headers: Record<string, string>,
+    pending: NonNullable<Playback["pending"]>,
+    entry: QueueEntry | undefined,
+    signal: AbortSignal,
+    isNext: boolean
+  ) => {
+    let isLiveMedia = media.metadata?.endless ?? !!entry?.endless;
+    const output = pending.moving
+      ? (pending.resolved.output ?? { picture: true, sound: true })
+      : { ...sourceOutput(playback) };
+    const preparation = createSourcePreparation(
+      signal,
+      passThrough.reader(playbackId)
+    );
+    const picked = entry?.liveSourceId
+      ? media
+      : await preparation.select(
+          { ...media, headers },
+          output,
+          sourceSelection(playback, isNext)
+        );
+    let preview: ReturnType<typeof hlsPreview>;
+    if (!isLiveMedia && entry && /^https?:/u.test(entry.source))
+      isLiveMedia = await preparation
+        .live(picked.source, picked, (master, playlist) => {
+          preview = hlsPreview(master.url, master.lines.join("\n"), {
+            url: playlist.url,
+            text: playlist.lines.join("\n"),
+          });
+        })
+        .catch(() => false);
+    if (!isLiveMedia && preview) resolved.preview ??= preview;
+    return { picked, isLiveMedia, preparation };
+  };
+  const validatePrepareStillCurrent = (
+    playback: Playback,
+    pending: NonNullable<Playback["pending"]>,
+    playbackId: string,
+    next: QueueEntry | undefined
+  ) => {
+    if (
+      playback.generation !== pending.generation ||
+      (!next && playback.pending !== pending)
+    ) {
+      if (
+        !pending.moving &&
+        !playback.moving &&
+        playback.pending === pending &&
+        stateOf(playback).player.playbackId === playbackId &&
+        playback.outputs.length
+      )
+        return false;
+      throw new Error("The devices changed meanwhile. Try again.");
+    }
+    for (const wanted of playback.joining
+      ? [playback.joining]
+      : playback.outputs)
+      requireOutput(wanted, wanted.local ? wanted.deviceId : "");
+    return true;
+  };
+  const prepareMedia = async (
+    playback: Playback,
+    resolved: MediaSource & { headers?: Record<string, string> },
+    pending: NonNullable<Playback["pending"]>,
+    signal: AbortSignal,
+    next?: QueueEntry
+  ) => {
+    signal.throwIfAborted();
+    const { playbackId } = pending.resolved;
+    const { headers = {}, preview: _preview, ...original } = resolved;
+    const media = pending.moving
+      ? original
+      : await repackaged(playback, playbackId, original, signal);
+    const hasHost = playback.joining
+      ? playback.joining.deviceId === hostId()
+      : playback.outputs.some((output) => output.deviceId === hostId());
+    if (media.mpv && !hasHost)
+      throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
+    const entry =
+      next ??
+      stateOf(playback).queue.find(
+        (item) => item.id === stateOf(playback).currentEntryId
+      );
+    const { picked, isLiveMedia, preparation } = await selectPreparedSource(
+      playback,
+      playbackId,
+      resolved,
+      media,
+      headers,
+      pending,
+      entry,
+      signal,
+      !!next
+    );
+    const prepared = await prepareBrowserTarget(
+      playback,
+      playbackId,
+      picked,
+      headers,
+      pending.tab,
+      entry,
+      signal
+    );
+    const groupSound =
+      grouped(playback) &&
+      (playback.outputs.some((one) => one.sound) ||
+        (isLiveMedia && !media.radio && !media.mpegts)) &&
+      media.hasAudio !== false;
+    const { core, coreHeaders } = await selectCoreGroupSound(
+      playback,
+      playbackId,
+      entry,
+      media,
+      headers,
+      groupSound,
+      pending.resolved,
+      signal,
+      !!next,
+      preparation
+    );
+    signal.throwIfAborted();
+    if (!validatePrepareStillCurrent(playback, pending, playbackId, next))
+      return null;
+    pending.media = buildPendingMedia(
+      playbackId,
+      media,
+      core,
+      coreHeaders,
+      isLiveMedia,
+      entry
+    );
+    return isLiveMedia
+      ? { ...prepared, metadata: { ...prepared.metadata, endless: true } }
+      : prepared;
+  };
+  const prepareResolution = async (
+    playback: Playback,
+    resolved: NonNullable<Playback["resolved"]>,
+    tab: Socket<SocketData> | null | undefined,
+    signal: AbortSignal
+  ) => {
+    const pending: NonNullable<Playback["pending"]> = {
+      resolved,
+      tab,
+      generation: playback.generation,
+      moving: playback.moving,
+    };
+    playback.pending = pending;
+    try {
+      let media = await resolved.media;
+      while (true) {
+        while (
+          !pending.moving &&
+          playback.pending === pending &&
+          stateOf(playback).player.playbackId === pending.resolved.playbackId &&
+          playback.outputs.length
+        ) {
+          const output = { ...sourceOutput(playback) };
+          pending.tab = decidingTab(playback);
+          pending.generation = playback.generation;
+          if (
+            media.mpv ||
+            (coversOutput(pending.resolved.output, output) &&
+              (!pending.tab || pending.resolved.vp9 === pending.tab.data.vp9))
+          )
+            break;
+          const state = stateOf(playback),
+            entry = state.queue.find(
+              (item) => item.id === state.currentEntryId
+            );
+          if (!entry) throw new Error("This isn't playing anymore.");
+          pending.resolved = {
+            playbackId: resolved.playbackId,
+            vp9: pending.tab?.data.vp9 ?? true,
+            output,
+            media: resolveEntry(
+              entry,
+              resolved.playbackId,
+              signal,
+              pending.tab,
+              playback,
+              output
+            ),
+          };
+          // oxlint-disable-next-line no-await-in-loop -- begins anew only when the devices changed meanwhile
+          media = await pending.resolved.media;
+        }
+        // oxlint-disable-next-line no-await-in-loop -- begins anew only when the devices changed meanwhile
+        const prepared = await prepareMedia(playback, media, pending, signal);
+        if (prepared !== null) return prepared;
+      }
+    } catch (error) {
+      if (playback.pending === pending) playback.pending = undefined;
+      throw error;
+    }
+  };
+  const prepareNext = async (
+    playback: Playback,
+    entry: QueueEntry,
+    ahead: NonNullable<Playback["ahead"]>,
+    tab: Socket<SocketData> | null | undefined,
+    output: { picture: boolean; sound: boolean }
+  ) => {
+    const playbackId = SecureRandom.uuidV4Unsafe(),
+      vp9 = tab?.data.vp9 ?? true,
+      resolved = { playbackId, vp9, output, media: ahead.media },
+      pending = { resolved, tab, generation: playback.generation },
+      next: NonNullable<typeof ahead.next> = { playbackId, pending };
+    ahead.next = next;
+    const found = await ahead.media;
+    if (!isMusic(entry, found)) return;
+    const media = await prepareMedia(
+      playback,
+      found,
+      pending,
+      shutdown.signal,
+      entry
+    );
+    if (!media || media.metadata?.endless || playback.ahead?.next !== next)
+      return;
+    next.media = media;
+    playback.session.prepared(playbackId, media);
+  };
   const createPlayback = (id: string = SecureRandom.uuidV4Unsafe()) => {
     const saved = store.playback(id);
-    const playback = {
+    const playback: Playback = {
       id,
       outputs: [],
       mixTrim: saved.mixTrim(),
@@ -3016,349 +3714,135 @@ export async function createHub(options: HubOptions) {
       privateTrims: new Map(),
       renderer: null,
       screens: new Map(),
-    } as unknown as Playback;
-    const prepareMedia = async (
-      resolved: MediaSource & { headers?: Record<string, string> },
-      pending: NonNullable<Playback["pending"]>,
-      signal: AbortSignal,
-      next?: QueueEntry
-    ) => {
-      signal.throwIfAborted();
-      const { playbackId } = pending.resolved;
-      const { headers = {}, preview: _preview, ...original } = resolved;
-      const media = pending.moving
-        ? original
-        : await repackaged(playback, playbackId, original, signal);
-      const tab = pending.tab;
-      if (
-        media.mpv &&
-        !(playback.joining
-          ? playback.joining.deviceId === hostId()
-          : playback.outputs.some((output) => output.deviceId === hostId()))
-      )
-        throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
-      const entry =
-        next ??
-        stateOf(playback).queue.find(
-          (item) => item.id === stateOf(playback).currentEntryId
-        );
-      let isLiveMedia = media.metadata?.endless ?? !!entry?.endless;
-      const output = pending.moving
-        ? (pending.resolved.output ?? { picture: true, sound: true })
-        : { ...sourceOutput(playback) };
-      const preparation = createSourcePreparation(
-        signal,
-        passThrough.reader(playbackId)
-      );
-      const picked = entry?.liveSourceId
-        ? media
-        : await preparation.select(
-            { ...media, headers },
-            output,
-            sourceSelection(playback, !!next)
-          );
-      let preview: ReturnType<typeof hlsPreview>;
-      if (!isLiveMedia && entry && /^https?:/u.test(entry.source))
-        isLiveMedia = await preparation
-          .live(picked.source, picked, (master, playlist) => {
-            preview = hlsPreview(master.url, master.lines.join("\n"), {
-              url: playlist.url,
-              text: playlist.lines.join("\n"),
-            });
-          })
-          .catch(() => false);
-      if (!isLiveMedia && preview) resolved.preview ??= preview;
-      const prepared = entry?.liveSourceId
-        ? media
-        : await passThrough.prepare(
-            playbackId,
-            picked,
-            headers,
-            tab?.data.origin
-              ? deviceTarget(tab, playbackId)
-              : picked.publicNetwork
-                ? {
-                    origin: await passThrough.coreOrigin(),
-                    userAgent: "Couch",
-                    relay: true,
-                  }
-                : null,
-            signal,
-            webAudio(playback, tab ? deviceOf(tab) : undefined)
-          );
-      const groupSound =
-        grouped(playback) &&
-        (playback.outputs.some((one) => one.sound) ||
-          (isLiveMedia && !media.radio && !media.mpegts)) &&
-        media.hasAudio !== false;
-      const coreSelected =
-        groupSound && !entry?.liveSourceId
-          ? await preparation.select(
-              { ...media, headers },
-              { picture: false, sound: true },
-              sourceSelection(playback, !!next)
-            )
-          : media;
-      if (groupSound && pending.resolved.output)
-        pending.resolved.output = { ...pending.resolved.output, sound: true };
-      const coreRelay =
-        groupSound &&
-        (media.publicNetwork ||
-          !!coreSelected.audioManifest ||
-          (!entry?.liveSourceId && coreSelected.hls));
-      const core = coreRelay
-        ? await passThrough.prepare(
-            playbackId,
-            { ...coreSelected, mpv: false },
-            headers,
-            {
-              origin: await passThrough.coreOrigin(),
-              userAgent: "Couch",
-              relay: true,
-            },
-            signal,
-            true
-          )
-        : coreSelected;
-      const coreHeaders = coreRelay ? {} : headers;
-      signal.throwIfAborted();
-      if (
-        playback.generation !== pending.generation ||
-        (!next && playback.pending !== pending)
-      ) {
-        if (
-          !pending.moving &&
-          !playback.moving &&
-          playback.pending === pending &&
-          stateOf(playback).player.playbackId === playbackId &&
-          playback.outputs.length
-        )
-          return null;
-        throw new Error("The devices changed meanwhile. Try again.");
-      }
-      for (const wanted of playback.joining
-        ? [playback.joining]
-        : playback.outputs)
-        requireOutput(wanted, wanted.local ? wanted.deviceId : "");
-      pending.media = {
-        playbackId,
-        source: core.source,
-        audioSource: core.audioSource,
-        headers: coreHeaders,
-        publicNetwork: media.publicNetwork,
-        live: isLiveMedia,
-        mpegts: media.mpegts,
-        audioOnly: media.audioOnly,
-        hasAudio: media.hasAudio,
-        duration: media.metadata?.duration ?? entry?.duration,
-        ...(entry?.liveSourceId ? { liveSourceId: entry.liveSourceId } : {}),
-      };
-      return isLiveMedia
-        ? { ...prepared, metadata: { ...prepared.metadata, endless: true } }
-        : prepared;
-    };
-    const prepareResolution = async (
-      resolved: NonNullable<Playback["resolved"]>,
-      tab: Socket<SocketData> | null | undefined,
-      signal: AbortSignal
-    ) => {
-      const pending: NonNullable<Playback["pending"]> = {
-        resolved,
-        tab,
-        generation: playback.generation,
-        moving: playback.moving,
-      };
-      playback.pending = pending;
-      try {
-        let media = await resolved.media;
-        while (true) {
-          while (
-            !pending.moving &&
-            playback.pending === pending &&
-            stateOf(playback).player.playbackId ===
-              pending.resolved.playbackId &&
-            playback.outputs.length
-          ) {
-            const output = { ...sourceOutput(playback) };
-            pending.tab = decidingTab(playback);
-            pending.generation = playback.generation;
+      session: createSession(
+        {
+          ...store,
+          ...saved,
+          saveProgress(...progress) {
+            const isWatched = store.saveProgress(...progress);
+            const [, item, entry, next] = progress;
             if (
-              media.mpv ||
-              (coversOutput(pending.resolved.output, output) &&
-                (!pending.tab || pending.resolved.vp9 === pending.tab.data.vp9))
+              item.watched &&
+              item.lastPlayedAt &&
+              entry &&
+              !next &&
+              seriesOfEntry(entry)
             )
-              break;
-            const state = stateOf(playback),
-              entry = state.queue.find(
-                (item) => item.id === state.currentEntryId
-              );
-            if (!entry) throw new Error("This isn't playing anymore.");
-            pending.resolved = {
-              playbackId: resolved.playbackId,
-              vp9: pending.tab?.data.vp9 ?? true,
-              output,
-              media: resolveEntry(
-                entry,
-                resolved.playbackId,
-                signal,
-                pending.tab,
-                playback,
-                output
-              ),
-            };
-            // oxlint-disable-next-line no-await-in-loop -- begins anew only when the devices changed meanwhile
-            media = await pending.resolved.media;
-          }
-          // oxlint-disable-next-line no-await-in-loop -- begins anew only when the devices changed meanwhile
-          const prepared = await prepareMedia(media, pending, signal);
-          if (prepared !== null) return prepared;
-        }
-      } catch (error) {
-        if (playback.pending === pending) playback.pending = undefined;
-        throw error;
-      }
-    };
-    const prepareNext = async (
-      entry: QueueEntry,
-      ahead: NonNullable<Playback["ahead"]>,
-      tab: Socket<SocketData> | null | undefined,
-      output: { picture: boolean; sound: boolean }
-    ) => {
-      const playbackId = SecureRandom.uuidV4Unsafe(),
-        vp9 = tab?.data.vp9 ?? true,
-        resolved = { playbackId, vp9, output, media: ahead.media },
-        pending = { resolved, tab, generation: playback.generation },
-        next: NonNullable<typeof ahead.next> = { playbackId, pending };
-      ahead.next = next;
-      const found = await ahead.media;
-      if (!isMusic(entry, found)) return;
-      const media = await prepareMedia(found, pending, shutdown.signal, entry);
-      if (!media || media.metadata?.endless || playback.ahead?.next !== next)
-        return;
-      next.media = media;
-      playback.session.prepared(playbackId, media);
-    };
-    playback.session = createSession(
-      {
-        ...store,
-        ...saved,
-        saveProgress(...progress) {
-          const isWatched = store.saveProgress(...progress);
-          const [, item, entry, next] = progress;
-          if (
-            item.watched &&
-            item.lastPlayedAt &&
-            entry &&
-            !next &&
-            seriesOfEntry(entry)
-          )
-            void continuing.follow(entry, item.lastPlayedAt);
-          if (isWatched) queueMicrotask(() => invalidate("for-later"));
-          return isWatched;
+              void continuing.follow(entry, item.lastPlayedAt);
+            if (isWatched) queueMicrotask(() => invalidate("for-later"));
+            return isWatched;
+          },
         },
-      },
-      (command) => sendPlayer(playback, command),
-      (state, clock) => publish(playback, state, clock),
-      {
-        systemAudio,
-        invalidate: (...domains) => invalidate(...domains),
-        resolveContinuation: (entry, signal) =>
-          entry.liveSourceId ? null : continuation(entry, signal),
-        ...(systemAudio
-          ? {
-              prepareAudio: (entry?: QueueEntry) => {
-                const source = live.source(
-                  entry?.liveSourceId ?? sourceOf(playback) ?? ""
-                );
-                const output = (
-                  playback.joining ? [playback.joining] : mixOf(playback)
-                ).find((one) => one.deviceId === hostId());
-                return output ? prepareOutput(output, source) : "";
-              },
-            }
-          : {}),
-        resolveSource: async (entry, playbackId, signal) => {
-          const tab = playback.next ?? decidingTab(playback);
-          const output = { ...sourceOutput(playback) };
-          return prepareResolution(
-            {
-              playbackId,
-              vp9: tab?.data.vp9 ?? true,
-              output,
-              media: resolveEntry(
-                entry,
+        (command) => sendPlayer(playback, command),
+        (state, clock) => publish(playback, state, clock),
+        {
+          systemAudio,
+          invalidate: (...domains) => invalidate(...domains),
+          resolveContinuation: (entry, signal) =>
+            entry.liveSourceId ? null : continuation(entry, signal),
+          ...(systemAudio
+            ? {
+                prepareAudio: (entry?: QueueEntry) => {
+                  const source = live.source(
+                    entry?.liveSourceId ?? sourceOf(playback) ?? ""
+                  );
+                  const output = (
+                    playback.joining ? [playback.joining] : mixOf(playback)
+                  ).find((one) => one.deviceId === hostId());
+                  return output ? prepareOutput(output, source) : "";
+                },
+              }
+            : {}),
+          resolveSource: async (entry, playbackId, signal) => {
+            const tab = playback.next ?? decidingTab(playback);
+            const output = { ...sourceOutput(playback) };
+            return prepareResolution(
+              playback,
+              {
                 playbackId,
-                signal,
+                vp9: tab?.data.vp9 ?? true,
+                output,
+                media: resolveEntry(
+                  entry,
+                  playbackId,
+                  signal,
+                  tab,
+                  playback,
+                  output
+                ),
+              },
+              tab,
+              signal
+            );
+          },
+          prepareRecoveredSource: async (media, playbackId, signal) => {
+            const tab = playback.next ?? decidingTab(playback);
+            return prepareResolution(
+              playback,
+              {
+                playbackId,
+                vp9: tab?.data.vp9 ?? true,
+                output: { ...sourceOutput(playback) },
+                media: Promise.resolve(media),
+              },
+              tab,
+              signal
+            );
+          },
+          comesNext: (entry) => {
+            if (!/^(?:web|https?):/u.test(entry.source)) return;
+            const tab = decidingTab(playback),
+              output = { ...sourceOutput(playback) },
+              key = aheadKey(entry, tab, playback, output);
+            if (playback.ahead?.key !== key) {
+              const media = resolveEntry(
+                entry,
+                AHEAD,
+                shutdown.signal,
                 tab,
                 playback,
                 output
-              ),
-            },
-            tab,
-            signal
-          );
-        },
-        prepareRecoveredSource: async (media, playbackId, signal) => {
-          const tab = playback.next ?? decidingTab(playback);
-          return prepareResolution(
-            {
-              playbackId,
-              vp9: tab?.data.vp9 ?? true,
-              output: { ...sourceOutput(playback) },
-              media: Promise.resolve(media),
-            },
-            tab,
-            signal
-          );
-        },
-        comesNext: (entry) => {
-          if (!/^(?:web|https?):/u.test(entry.source)) return;
-          const tab = decidingTab(playback),
-            output = { ...sourceOutput(playback) },
-            key = aheadKey(entry, tab, playback, output);
-          if (playback.ahead?.key !== key) {
-            const media = resolveEntry(
-              entry,
-              AHEAD,
-              shutdown.signal,
-              tab,
+              );
+              media.catch(() => undefined);
+              playback.ahead = { key, until: Date.now() + aheadMs, media };
+            }
+            const { ahead } = playback;
+            if (
+              (!ahead.next ||
+                ahead.next.pending.generation !== playback.generation) &&
+              Date.now() < ahead.until &&
+              grouped(playback) === !!playback.synced &&
+              !placeOf(entry)
+            )
+              void prepareNext(playback, entry, ahead, tab, output).catch(
+                () => undefined
+              );
+          },
+          takeNext: (entry) => {
+            const ahead = playback.ahead;
+            const next = nextOf(playback, entry);
+            if (
+              !next?.media ||
+              (!playback.synced && (!ahead || Date.now() >= ahead.until))
+            )
+              return;
+            playback.ahead = undefined;
+            playback.pending = next.pending;
+            hide(
               playback,
-              output
+              stateOf(playback).player.status === "ended"
+                ? next.playbackId
+                : undefined
             );
-            media.catch(() => {});
-            playback.ahead = { key, until: Date.now() + aheadMs, media };
-          }
-          const { ahead } = playback;
-          if (
-            (!ahead.next ||
-              ahead.next.pending.generation !== playback.generation) &&
-            Date.now() < ahead.until &&
-            grouped(playback) === !!playback.synced &&
-            !placeOf(entry)
-          )
-            void prepareNext(entry, ahead, tab, output).catch(() => {});
-        },
-        takeNext: (entry) => {
-          const { media, pending, playbackId } = nextOf(playback, entry) ?? {};
-          if (
-            !media ||
-            (!playback.synced && Date.now() >= playback.ahead!.until)
-          )
-            return;
-          playback.ahead = undefined;
-          playback.pending = pending;
-          hide(
-            playback,
-            stateOf(playback).player.status === "ended" ? playbackId : undefined
-          );
-          return { playbackId: playbackId!, media };
-        },
-        observe: (player) => subtitles.observe(player),
-        stopped: (playbackId) => subtitles.stopped(playbackId),
-        moved: (from, to) => subtitles.moved(from, to),
-        entered: () => playback.entered?.(),
-      }
-    );
+            return { playbackId: next.playbackId, media: next.media };
+          },
+          observe: (player) => subtitles.observe(player),
+          stopped: (playbackId) => subtitles.stopped(playbackId),
+          moved: (from, to) => subtitles.moved(from, to),
+          entered: () => playback.entered?.(),
+        }
+      ),
+    };
     playbacks.set(id, playback);
     return playback;
   };
@@ -3389,15 +3873,6 @@ export async function createHub(options: HubOptions) {
     }
     if (!remoteControllers.has(actorId)) look(actorId, playback);
   };
-  const splitOf = (on: PlayOutput[]) =>
-    new Set(
-      on
-        .filter(
-          ({ picture, sound: hasSound }) =>
-            picture === false || hasSound === false
-        )
-        .map((output) => output.deviceId)
-    );
   const completed = (playback: Playback, deviceId: string, actorId: string) => {
     const online = playback.outputs.filter((output) => newest(output.deviceId));
     if (
@@ -3418,6 +3893,54 @@ export async function createHub(options: HubOptions) {
         : output
     );
   };
+  const clearStoppedViews = (playback: Playback, actorId: string) => {
+    if (!isStopped(playback)) return;
+    for (const [id, { had, picked }] of views)
+      if (id !== actorId)
+        views.set(id, {
+          had: had === playback.id ? undefined : had,
+          picked: picked === playback.id ? undefined : picked,
+        });
+  };
+  const staysOnOutputs = (
+    playback: Playback,
+    on: PlayOutput[] | undefined,
+    deviceId: string,
+    actorId: string
+  ) => {
+    const mix = mixOf(playback).map((output) => output.deviceId);
+    if (intentOf(playback) === "live") return !on && deviceId !== actorId;
+    return (
+      !on ||
+      (mix.length === on.length &&
+        on.every((output) => mix.includes(output.deviceId)))
+    );
+  };
+  const selectOrCreateOwnedPlayback = (
+    actor: PlaybackActor | undefined,
+    actorId: string,
+    on: PlayOutput[] | undefined,
+    outputs: Output[] | undefined,
+    deviceId: string,
+    source: LiveSource | undefined
+  ) => {
+    const existing = on ? servedBy(deviceId) : memberOf(deviceId);
+    if (existing && staysOnOutputs(existing, on, deviceId, actorId)) {
+      requireProgramme(existing, actorId);
+      clearStoppedViews(existing, actorId);
+      const next = source
+        ? existing.outputs
+        : (outputs ?? completed(existing, deviceId, actorId));
+      if (next !== existing.outputs) assign(existing, next);
+      return existing;
+    }
+    if (existing && intentOf(existing) !== "live")
+      requireProgramme(existing, actorId);
+    const playback = createPlayback();
+    playback.createdFor = actor;
+    assign(playback, outputs ?? [outputFor(deviceId, actorId)]);
+    return playback;
+  };
   const own = (
     actor: PlaybackActor | undefined,
     source?: LiveSource,
@@ -3428,36 +3951,14 @@ export async function createHub(options: HubOptions) {
       outputs = on && namedOutputs(on, actorId),
       deviceId = outputs?.[0]?.deviceId ?? place;
     requireControl(deviceId, actorId);
-    const stays = (playback: Playback) => {
-      const mix = mixOf(playback).map((output) => output.deviceId);
-      if (intentOf(playback) === "live") return !on && deviceId !== actorId;
-      return (
-        !on ||
-        (mix.length === on.length &&
-          on.every((output) => mix.includes(output.deviceId)))
-      );
-    };
-    let playback = on ? servedBy(deviceId) : memberOf(deviceId);
-    if (playback && stays(playback)) {
-      requireProgramme(playback, actorId);
-      if (isStopped(playback))
-        for (const [id, { had, picked }] of views)
-          if (id !== actorId)
-            views.set(id, {
-              had: had === playback.id ? undefined : had,
-              picked: picked === playback.id ? undefined : picked,
-            });
-      const next = source
-        ? playback.outputs
-        : (outputs ?? completed(playback, deviceId, actorId));
-      if (next !== playback.outputs) assign(playback, next);
-    } else {
-      if (playback && intentOf(playback) !== "live")
-        requireProgramme(playback, actorId);
-      playback = createPlayback();
-      playback.createdFor = actor;
-      assign(playback, outputs ?? [outputFor(deviceId, actorId)]);
-    }
+    const playback = selectOrCreateOwnedPlayback(
+      actor,
+      actorId,
+      on,
+      outputs,
+      deviceId,
+      source
+    );
     if (on) playback.split = splitOf(on);
     showPlay(actorId, playback, deviceId, !!on && !source);
     playback.outputs = playback.outputs.map((output) => ({
@@ -3480,6 +3981,8 @@ export async function createHub(options: HubOptions) {
     requireProgramme(playback, actorId);
     return playback;
   };
+  const isHeardPlayback = (playback: Playback) =>
+    !!playback.outputs.length || !sourceOf(playback);
   const queued = (actor: PlaybackActor | undefined) => {
     const actorId = actor?.deviceId ?? hostId();
     if (
@@ -3495,14 +3998,14 @@ export async function createHub(options: HubOptions) {
       outputs.length !== 1 ||
       !outputs[0]?.local ||
       outputs[0].deviceId === hostId();
-    const isHeard = (playback: Playback) =>
-      !!playback.outputs.length || !sourceOf(playback);
     const takesQueue = (playback: Playback) =>
-      isShared(playback) && isHeard(playback) && intentOf(playback) !== "live";
+      isShared(playback) &&
+      isHeardPlayback(playback) &&
+      intentOf(playback) !== "live";
     const playback =
       (inView?.outputs.length && goesOn(inView) ? inView : undefined) ??
       houseHears(actorId, (one) => goesOn(one) && takesQueue(one)) ??
-      (inView && isHeard(inView) ? inView : undefined) ??
+      (inView && isHeardPlayback(inView) ? inView : undefined) ??
       houseHears(actorId, takesQueue) ??
       own(actor, undefined, queuesOn(actorId));
     requireProgramme(playback, actorId);
@@ -3552,6 +4055,26 @@ export async function createHub(options: HubOptions) {
     requireProgramme(playback, actor?.deviceId ?? hostId());
     return playNow ? present(playback, actor) : playback;
   };
+  const canStaySyncedSingle = (
+    playback: Playback,
+    output: Output,
+    tab: Socket<SocketData>
+  ) => {
+    const here = playback.outputs.find(
+        ({ deviceId }) => deviceId === output.deviceId
+      ),
+      { subtitleDelay, tracks } = stateOf(playback).player;
+    return (
+      !!playback.synced &&
+      !!here?.sound &&
+      (playback.loaded?.radio || here.picture === output.picture) &&
+      output.sound &&
+      !(here.picture && playback.screens.get(tab)?.error) &&
+      !subtitleDelay &&
+      !tracks?.some((track) => track.kind === "subtitle" && track.selected) &&
+      playsInGroup(playback, here)
+    );
+  };
   const sendTo = async (
     playback: Playback,
     output: Output,
@@ -3580,23 +4103,10 @@ export async function createHub(options: HubOptions) {
       throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
     if (
       playback.outputs.length === 1 &&
-      playback.outputs[0]!.deviceId === output.deviceId
+      playback.outputs[0]?.deviceId === output.deviceId
     )
       return;
-    const here = playback.outputs.find(
-        ({ deviceId }) => deviceId === output.deviceId
-      ),
-      { subtitleDelay, tracks } = stateOf(playback).player;
-    if (
-      playback.synced &&
-      here?.sound &&
-      (playback.loaded?.radio || here.picture === output.picture) &&
-      output.sound &&
-      !(here.picture && playback.screens.get(tab)?.error) &&
-      !subtitleDelay &&
-      !tracks?.some((track) => track.kind === "subtitle" && track.selected) &&
-      playsInGroup(playback, here)
-    ) {
+    if (canStaySyncedSingle(playback, output, tab)) {
       for (const { deviceId } of playback.outputs)
         if (deviceId !== output.deviceId) release(playback, deviceId);
       playback.outputs = [output];
@@ -3610,7 +4120,7 @@ export async function createHub(options: HubOptions) {
         { type: "pause", playbackId, paused: false },
         permitted
       );
-    const thisMove = (playback.moving = Symbol());
+    const thisMove = (playback.moving = Symbol("move"));
     const generation = playback.generation,
       source = live.source(sourceOf(playback) ?? "");
     const current = () => {
@@ -3687,6 +4197,181 @@ export async function createHub(options: HubOptions) {
         409
       );
   };
+  const reloadDirectOutputChange = async (
+    playback: Playback,
+    deviceId: string,
+    current: Output,
+    next: Output,
+    playbackId: string,
+    tab: Socket<SocketData>,
+    authorize: () => void,
+    actor: string
+  ) => {
+    const generation = (playback.generation = (playback.generation ?? 0) + 1);
+    const direct = await directMedia(
+      playback,
+      tab,
+      playbackId,
+      webAudio(playback),
+      next
+    );
+    authorize();
+    if (
+      playback.generation !== generation ||
+      playback.synced ||
+      playback.renderer !== tab ||
+      newest(deviceId) !== tab ||
+      stateOf(playback).player.playbackId !== playbackId ||
+      !playback.outputs.includes(current)
+    )
+      throw new Error("Something changed meanwhile. Try again.");
+    requireOutput(next, next.local ? deviceId : actor);
+    return direct;
+  };
+  const applyOutputChange = (
+    playback: Playback,
+    deviceId: string,
+    current: Output | undefined,
+    next: Output,
+    actor: string
+  ) => {
+    if (!current) {
+      if (!next.picture && !next.sound) return false;
+      if (mpvPlayback === playback)
+        throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
+      if (!newest(deviceId)) throw new Error(`${nameOf(deviceId)} is offline.`);
+      const previous = servedBy(deviceId);
+      requireReplacement(deviceId, actor);
+      if (previous) {
+        release(previous, deviceId);
+        reconcile(previous);
+      }
+      claim(playback, deviceId);
+      playback.outputs = [...playback.outputs, next];
+    } else if (!next.picture && !next.sound) leave(playback, deviceId);
+    else {
+      playback.outputs = playback.outputs.map((output) =>
+        output === current ? next : output
+      );
+    }
+    playback.generation = (playback.generation ?? 0) + 1;
+    return true;
+  };
+  const resumeChosenSource = async (
+    playback: Playback,
+    source: LiveSource | undefined,
+    playbackId: string | null,
+    next: Output,
+    authorize: () => void
+  ) => {
+    if (
+      !playback.choosing ||
+      !source ||
+      !playbackId ||
+      !((next.picture && source.video) || (next.sound && source.audio))
+    )
+      return;
+    await playback.session.command(
+      { type: "pause", playbackId, paused: false },
+      authorize
+    );
+    if (
+      playback.synced &&
+      playback.loaded?.playbackId === playbackId &&
+      playback.heard?.playbackId !== playbackId
+    )
+      playback.session.reload();
+    playback.choosing = undefined;
+  };
+  const validateOutputChange = (
+    playback: Playback,
+    deviceId: string,
+    change: { picture?: boolean; sound?: boolean; delay?: number },
+    actor: string
+  ) => {
+    const joining =
+      playback.joining?.deviceId === deviceId ? playback.joining : undefined;
+    const current =
+      playback.outputs.find((output) => output.deviceId === deviceId) ??
+      joining;
+    if (current)
+      requireOutput(
+        {
+          deviceId,
+          picture: change.picture !== undefined && current.picture,
+          sound: change.sound !== undefined && current.sound,
+        },
+        actor
+      );
+    const next = buildNextOutput(current, deviceId, change, actor);
+    requireOutput(next, next.local ? deviceId : actor);
+    if (next.sound && !current?.sound)
+      prepareOutput(next, live.source(sourceOf(playback) ?? ""));
+    if (next.picture !== current?.picture || next.sound !== current?.sound)
+      playback.split?.delete(deviceId);
+    return { joining, current, next };
+  };
+  const maybeReloadDirectOutput = async (
+    playback: Playback,
+    deviceId: string,
+    current: Output | undefined,
+    next: Output,
+    playbackId: string | null,
+    source: LiveSource | undefined,
+    tab: Socket<SocketData> | null,
+    authorize: () => void,
+    actor: string
+  ) => {
+    if (
+      playback.synced ||
+      source ||
+      !current ||
+      !(next.picture || next.sound) ||
+      (next.picture === current.picture && next.sound === current.sound) ||
+      !tab ||
+      !playbackId ||
+      playback.resolved?.playbackId !== playbackId
+    )
+      return undefined;
+    return await reloadDirectOutputChange(
+      playback,
+      deviceId,
+      current,
+      next,
+      playbackId,
+      tab,
+      authorize,
+      actor
+    );
+  };
+  const finalizeOutputChange = (
+    playback: Playback,
+    deviceId: string,
+    current: Output | undefined,
+    next: Output,
+    playbackId: string | null,
+    direct: Awaited<ReturnType<typeof maybeReloadDirectOutput>>,
+    joinsLive: boolean,
+    actor: string
+  ) => {
+    if (
+      deviceId === hostId() &&
+      (next.picture || next.sound) &&
+      playbackId &&
+      playback.hostMpv?.has(playbackId) &&
+      mpvPlayback !== playback
+    )
+      playback.session.reload();
+    reconcile(playback);
+    if (direct) {
+      playback.resolved = direct.resolved;
+      playback.media = direct.media;
+      playback.session.reload(direct.prepared);
+    }
+    if (!playback.synced && current && next.sound !== current.sound)
+      level(playback);
+    broadcast(joinsLive ? [deviceId, actor] : undefined);
+  };
   const setOutput = async (
     playback: Playback,
     deviceId: string,
@@ -3709,31 +4394,12 @@ export async function createHub(options: HubOptions) {
       sendspin.setDelay(deviceId, change.delay);
     }
     if (change.picture === undefined && change.sound === undefined) return;
-    const joining =
-      playback.joining?.deviceId === deviceId ? playback.joining : undefined;
-    const current =
-      playback.outputs.find((output) => output.deviceId === deviceId) ??
-      joining;
-    if (current)
-      requireOutput(
-        {
-          deviceId,
-          picture: change.picture !== undefined && current.picture,
-          sound: change.sound !== undefined && current.sound,
-        },
-        actor
-      );
-    const next: Output = {
+    const { joining, current, next } = validateOutputChange(
+      playback,
       deviceId,
-      picture: change.picture ?? current?.picture ?? false,
-      sound: change.sound ?? current?.sound ?? false,
-      local: current?.local || deviceId === actor,
-    };
-    requireOutput(next, next.local ? deviceId : actor);
-    if (next.sound && !current?.sound)
-      prepareOutput(next, live.source(sourceOf(playback) ?? ""));
-    if (next.picture !== current?.picture || next.sound !== current?.sound)
-      playback.split?.delete(deviceId);
+      change,
+      actor
+    );
     if (joining) {
       Object.assign(joining, next);
       return;
@@ -3745,94 +4411,112 @@ export async function createHub(options: HubOptions) {
     }
     const playbackId = stateOf(playback).player.playbackId,
       source = live.source(sourceOf(playback) ?? ""),
-      tab = playback.renderer,
       joinsLive = source?.intent === "live" && !memberOf(deviceId);
-    let direct: Awaited<ReturnType<typeof directMedia>> | undefined;
-    if (
-      !playback.synced &&
-      !source &&
-      current &&
-      (next.picture || next.sound) &&
-      (next.picture !== current.picture || next.sound !== current.sound) &&
-      tab &&
-      playbackId &&
-      playback.resolved?.playbackId === playbackId
-    ) {
-      const generation = (playback.generation = (playback.generation ?? 0) + 1);
-      direct = await directMedia(
-        playback,
-        tab,
-        playbackId,
-        webAudio(playback),
-        next
-      );
-      authorize();
-      if (
-        playback.generation !== generation ||
-        playback.synced ||
-        playback.renderer !== tab ||
-        newest(deviceId) !== tab ||
-        stateOf(playback).player.playbackId !== playbackId ||
-        !playback.outputs.includes(current)
-      )
-        throw new Error("Something changed meanwhile. Try again.");
-      requireOutput(next, next.local ? deviceId : actor);
-    }
-    if (!current) {
-      if (!next.picture && !next.sound) return;
-      if (mpvPlayback === playback)
-        throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
-      if (!newest(deviceId)) throw new Error(`${nameOf(deviceId)} is offline.`);
-      const previous = servedBy(deviceId);
-      requireReplacement(deviceId, actor);
-      if (previous) {
-        release(previous, deviceId);
-        reconcile(previous);
+    const direct = await maybeReloadDirectOutput(
+      playback,
+      deviceId,
+      current,
+      next,
+      playbackId,
+      source,
+      playback.renderer,
+      authorize,
+      actor
+    );
+    if (!applyOutputChange(playback, deviceId, current, next, actor)) return;
+    await resumeChosenSource(playback, source, playbackId, next, authorize);
+    finalizeOutputChange(
+      playback,
+      deviceId,
+      current,
+      next,
+      playbackId,
+      direct,
+      joinsLive,
+      actor
+    );
+  };
+  const validateArrange = (
+    playback: Playback,
+    on: PlayOutput[],
+    authorize: () => void,
+    actor: string
+  ) => {
+    const currentOf = (deviceId: string) =>
+      playback.outputs.find((output) => output.deviceId === deviceId);
+    authorize();
+    const joining = namedOutputs(
+      on.filter(({ deviceId }) => !currentOf(deviceId)),
+      actor
+    );
+    if (joining.length && mpvPlayback === playback)
+      throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
+    const next = on.flatMap(
+      ({ deviceId, picture, sound: hasSound }): Output[] => {
+        const joins = joining.find((output) => output.deviceId === deviceId);
+        if (joins) return [joins];
+        const current = currentOf(deviceId);
+        if (!current) return [];
+        const output = {
+          ...current,
+          picture: picture ?? current.picture,
+          sound: hasSound ?? current.sound,
+        };
+        return output.picture || output.sound ? [output] : [];
       }
-      claim(playback, deviceId);
-      playback.outputs = [...playback.outputs, next];
-    } else if (!next.picture && !next.sound) leave(playback, deviceId);
-    else {
-      playback.outputs = playback.outputs.map((output) =>
-        output === current ? next : output
+    );
+    if (!next.length) throw new Error("Choose a device that plays it.");
+    for (const { deviceId } of joining) {
+      if (!newest(deviceId)) throw new Error(`${nameOf(deviceId)} is offline.`);
+      requireReceiver(playback, deviceId);
+    }
+    for (const current of playback.outputs) {
+      const changed = next.find(
+        (output) => output.deviceId === current.deviceId
+      );
+      requireOutput(
+        {
+          deviceId: current.deviceId,
+          picture: (changed?.picture ?? false) !== current.picture,
+          sound: (changed?.sound ?? false) !== current.sound,
+        },
+        actor
       );
     }
-    playback.generation = (playback.generation ?? 0) + 1;
+    const touched = new Set(
+      [...on, ...playback.outputs].map((output) => output.deviceId)
+    );
     if (
-      playback.choosing &&
-      source &&
-      playbackId &&
-      ((next.picture && source.video) || (next.sound && source.audio))
-    ) {
-      await playback.session.command(
-        { type: "pause", playbackId, paused: false },
-        authorize
-      );
+      [...touched].some((deviceId) => lockedByLive(actor, deviceId, playback))
+    )
+      throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
+    return next;
+  };
+  const applyMultiOutputArrange = (
+    playback: Playback,
+    next: Output[],
+    currentOf: (deviceId: string) => Output | undefined
+  ) => {
+    const source = live.source(sourceOf(playback) ?? "");
+    for (const output of next) {
+      const current = currentOf(output.deviceId);
+      if (output.sound && !current?.sound) prepareOutput(output, source);
       if (
-        playback.synced &&
-        playback.loaded?.playbackId === playbackId &&
-        playback.heard?.playbackId !== playbackId
+        output.picture !== current?.picture ||
+        output.sound !== current?.sound
       )
-        playback.session.reload();
-      playback.choosing = undefined;
+        playback.split?.delete(output.deviceId);
     }
+    assign(playback, next, source);
+    const { playbackId } = stateOf(playback).player;
     if (
-      deviceId === hostId() &&
-      (next.picture || next.sound) &&
       playbackId &&
       playback.hostMpv?.has(playbackId) &&
-      mpvPlayback !== playback
+      next.some((output) => output.deviceId === hostId())
     )
       playback.session.reload();
     reconcile(playback);
-    if (direct) {
-      playback.resolved = direct.resolved;
-      playback.media = direct.media;
-      playback.session.reload(direct.prepared);
-    }
-    if (!playback.synced && current && next.sound !== current.sound)
-      level(playback);
-    broadcast(joinsLive ? [deviceId, actor] : undefined);
+    if (!playback.synced) level(playback);
   };
   const arrange = async (
     playback: Playback,
@@ -3842,55 +4526,7 @@ export async function createHub(options: HubOptions) {
   ) => {
     const currentOf = (deviceId: string) =>
       playback.outputs.find((output) => output.deviceId === deviceId);
-    const allowed = () => {
-      authorize();
-      const joining = namedOutputs(
-        on.filter(({ deviceId }) => !currentOf(deviceId)),
-        actor
-      );
-      if (joining.length && mpvPlayback === playback)
-        throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
-      const next = on.flatMap(
-        ({ deviceId, picture, sound: hasSound }): Output[] => {
-          const joins = joining.find((output) => output.deviceId === deviceId);
-          if (joins) return [joins];
-          const current = currentOf(deviceId)!;
-          const output = {
-            ...current,
-            picture: picture ?? current.picture,
-            sound: hasSound ?? current.sound,
-          };
-          return output.picture || output.sound ? [output] : [];
-        }
-      );
-      if (!next.length) throw new Error("Choose a device that plays it.");
-      for (const { deviceId } of joining) {
-        if (!newest(deviceId))
-          throw new Error(`${nameOf(deviceId)} is offline.`);
-        requireReceiver(playback, deviceId);
-      }
-      for (const current of playback.outputs) {
-        const changed = next.find(
-          (output) => output.deviceId === current.deviceId
-        );
-        requireOutput(
-          {
-            deviceId: current.deviceId,
-            picture: (changed?.picture ?? false) !== current.picture,
-            sound: (changed?.sound ?? false) !== current.sound,
-          },
-          actor
-        );
-      }
-      const touched = new Set(
-        [...on, ...playback.outputs].map((output) => output.deviceId)
-      );
-      if (
-        [...touched].some((deviceId) => lockedByLive(actor, deviceId, playback))
-      )
-        throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
-      return next;
-    };
+    const allowed = () => validateArrange(playback, on, authorize, actor);
     if (playback.moving)
       throw new ControllerError(
         "It's already moving. Try again in a moment.",
@@ -3916,28 +4552,7 @@ export async function createHub(options: HubOptions) {
           actor
         );
       else await sendTo(playback, only, () => void allowed(), actor);
-    } else {
-      const source = live.source(sourceOf(playback) ?? "");
-      for (const output of next) {
-        const current = currentOf(output.deviceId);
-        if (output.sound && !current?.sound) prepareOutput(output, source);
-        if (
-          output.picture !== current?.picture ||
-          output.sound !== current?.sound
-        )
-          playback.split?.delete(output.deviceId);
-      }
-      assign(playback, next, source);
-      const { playbackId } = stateOf(playback).player;
-      if (
-        playbackId &&
-        playback.hostMpv?.has(playbackId) &&
-        next.some((output) => output.deviceId === hostId())
-      )
-        playback.session.reload();
-      reconcile(playback);
-      if (!playback.synced) level(playback);
-    }
+    } else applyMultiOutputArrange(playback, next, currentOf);
     broadcast();
   };
   const setSound = async (
@@ -3953,9 +4568,9 @@ export async function createHub(options: HubOptions) {
     permitted();
     if (systemAudio && deviceId === hostId()) {
       if (change.volume !== undefined)
-        await soundRouting!.volume(change.volume, permitted);
+        await soundRouting?.volume(change.volume, permitted);
       if (change.muted !== undefined)
-        await soundRouting!.mute(change.muted, permitted);
+        await soundRouting?.mute(change.muted, permitted);
       return;
     }
     const previous = soundOf(deviceId);
@@ -3984,7 +4599,7 @@ export async function createHub(options: HubOptions) {
       requireOutput({ deviceId, picture: false, sound: true }, deviceOf(by));
       if (!systemAudio || deviceId !== hostId())
         moving.set(deviceId, {
-          volume: volumes[index]!,
+          volume: volumes[index] ?? 0,
           by,
           before: levels?.[index],
         });
@@ -4046,7 +4661,7 @@ export async function createHub(options: HubOptions) {
       await setSound(id, { volume: volumes[index] }, authorize, actor);
     if (playback && !volume && loudest)
       playback.silenced = new Map(
-        deviceIds.map((id, index) => [id, levels[index]!])
+        deviceIds.map((id, index) => [id, levels[index] ?? 0])
       );
   };
   const setTrim = (playback: Playback, trim: number, actor: string) => {
@@ -4078,71 +4693,78 @@ export async function createHub(options: HubOptions) {
       sound: output.sound && (!!output.local || sharing.audio),
     };
   };
+  const applyPlaybackOutputConsent = (playback: Playback) => {
+    let changed: string | undefined;
+    if (playback.held) {
+      const held = consented(playback.held);
+      playback.held = held.picture || held.sound ? held : undefined;
+    }
+    for (const output of [...playback.outputs]) {
+      const next = consented(output);
+      if (next.picture === output.picture && next.sound === output.sound)
+        continue;
+      changed = output.deviceId;
+      if (output.picture && !next.picture)
+        for (const tab of playback.screens.keys())
+          if (deviceOf(tab) === output.deviceId) {
+            send(tab, playerCommand({ type: "stop" }));
+            playback.screens.delete(tab);
+          }
+      if (!next.picture && !next.sound) {
+        leave(playback, output.deviceId);
+        const player = stateOf(playback).player;
+        if (
+          !playback.outputs.length &&
+          playback.pending?.resolved.playbackId === player.playbackId &&
+          !sourceOf(playback)
+        ) {
+          try {
+            requireOutput(output, output.local ? output.deviceId : "");
+          } catch (error) {
+            playback.session.observe({
+              ...player,
+              playbackId: null,
+              status: "unavailable",
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "That device doesn't let others play there anymore.",
+            });
+          }
+        }
+      } else
+        playback.outputs = playback.outputs.map((item) =>
+          item === output ? next : item
+        );
+    }
+    return changed;
+  };
+  const evictDisallowedLiveOutputs = (playback: Playback, changed: string) => {
+    const source = live.source(sourceOf(playback) ?? "");
+    if (
+      !source ||
+      playback.outputs.some(
+        (output) =>
+          (output.picture && source.video) || (output.sound && source.audio)
+      )
+    )
+      return;
+    const left = playback.outputs
+      .filter((output) => !output.local)
+      .map((output) => output.deviceId);
+    for (const deviceId of left) leave(playback, deviceId);
+    if (source.intent !== "live")
+      choose(
+        playback,
+        changed,
+        `${nameOf(changed)} doesn't let others play this there. Choose another device.`
+      );
+  };
   const applyConsent = () => {
     if (closed) return;
     for (const playback of all()) {
-      let changed: string | undefined;
-      if (playback.held) {
-        const held = consented(playback.held);
-        playback.held = held.picture || held.sound ? held : undefined;
-      }
-      for (const output of [...playback.outputs]) {
-        const next = consented(output);
-        if (next.picture === output.picture && next.sound === output.sound)
-          continue;
-        changed = output.deviceId;
-        if (output.picture && !next.picture)
-          for (const tab of playback.screens.keys())
-            if (deviceOf(tab) === output.deviceId) {
-              send(tab, playerCommand({ type: "stop" }));
-              playback.screens.delete(tab);
-            }
-        if (!next.picture && !next.sound) {
-          leave(playback, output.deviceId);
-          const player = stateOf(playback).player;
-          if (
-            !playback.outputs.length &&
-            playback.pending?.resolved.playbackId === player.playbackId &&
-            !sourceOf(playback)
-          ) {
-            try {
-              requireOutput(output, output.local ? output.deviceId : "");
-            } catch (error) {
-              playback.session.observe({
-                ...player,
-                playbackId: null,
-                status: "unavailable",
-                error:
-                  error instanceof Error
-                    ? error.message
-                    : "That device doesn't let others play there anymore.",
-              });
-            }
-          }
-        } else
-          playback.outputs = playback.outputs.map((item) =>
-            item === output ? next : item
-          );
-      }
-      const source = changed && live.source(sourceOf(playback) ?? "");
-      if (
-        source &&
-        !playback.outputs.some(
-          (output) =>
-            (output.picture && source.video) || (output.sound && source.audio)
-        )
-      ) {
-        const left = playback.outputs
-          .filter((output) => !output.local)
-          .map((output) => output.deviceId);
-        for (const deviceId of left) leave(playback, deviceId);
-        if (source.intent !== "live")
-          choose(
-            playback,
-            changed!,
-            `${nameOf(changed!)} doesn't let others play this there. Choose another device.`
-          );
-      }
+      const changed = applyPlaybackOutputConsent(playback);
+      if (changed) evictDisallowedLiveOutputs(playback, changed);
       const trimChanged = refreshTrims(playback);
       if (changed || trimChanged) {
         playback.generation = (playback.generation ?? 0) + 1;
@@ -4250,6 +4872,343 @@ export async function createHub(options: HubOptions) {
         ? devices
         : undefined
     );
+  const outputErrorOf = (
+    playback: Playback,
+    output: Output,
+    sourceId: string | undefined,
+    player: PlayerState,
+    screenError: string | undefined,
+    liveRelayed: boolean
+  ) => {
+    if (systemAudio && output.deviceId === hostId() && output.sound) {
+      const hostError = common.systemAudio?.error;
+      if (hostError) return hostError;
+    }
+    if (playback.synced)
+      return (
+        (sourceId ? sendspin.sourceError(sourceId) : undefined) ||
+        player.error ||
+        screenError ||
+        sendspin.receiverError(output.deviceId)
+      );
+    if (liveRelayed) return bufferFailed(playback);
+    return player.status === "error" ? (player.error ?? undefined) : undefined;
+  };
+  const isReceiverJoining = (
+    playback: Playback,
+    output: Output,
+    player: PlayerState,
+    screen: { started?: boolean } | undefined,
+    current: boolean
+  ) =>
+    playback.synced
+      ? (output.sound && !sendspin.started(output.deviceId)) ||
+        (output.picture && !!screen && !(current && screen.started))
+      : player.status === "loading";
+  const receiverStateOf = (
+    playback: Playback,
+    output: Output,
+    player: PlayerState,
+    error: string | undefined,
+    tab: Socket<SocketData> | undefined,
+    screen:
+      | {
+          playbackId: string;
+          generation?: number;
+          error?: string;
+          started?: boolean;
+          playing?: boolean;
+        }
+      | undefined,
+    current: boolean,
+    liveRelayed: boolean
+  ): ReceiverState | undefined => {
+    if (!active(player.status)) return undefined;
+    if (error) return "cant-play";
+    if (output.sound && playback.synced && sendspin.stalled(output.deviceId))
+      return "stalled";
+    if (
+      player.status !== "paused" &&
+      isReceiverJoining(playback, output, player, screen, current)
+    )
+      return "joining";
+    const behind = tab && behindOf.get(tab);
+    if ((output.picture && behind?.picture) || (output.sound && behind?.sound))
+      return "behind";
+    if (liveRelayed || (!!tab && relayedLoads.get(tab) === player.playbackId))
+      return "relayed";
+    return "playing";
+  };
+  const outputsOf = (playback: Playback) => {
+    const sourceId = sourceOf(playback);
+    const { player } = stateOf(playback);
+    return playback.outputs.map((output): Output => {
+      const delay = sendspin.delay(output.deviceId);
+      const tab = newest(output.deviceId),
+        screen = tab && playback.screens.get(tab),
+        current =
+          screen?.playbackId === player.playbackId &&
+          screen.generation === playback.generation;
+      const screenError = output.picture && current ? screen.error : undefined;
+      const liveRelayed =
+        !!sourceId &&
+        !playback.synced &&
+        live.relayed(sourceId, output.deviceId) &&
+        !live.hosted(sourceId);
+      const error = outputErrorOf(
+        playback,
+        output,
+        sourceId,
+        player,
+        screenError,
+        liveRelayed
+      );
+      const state = receiverStateOf(
+        playback,
+        output,
+        player,
+        error,
+        tab,
+        screen,
+        current,
+        liveRelayed
+      );
+      return {
+        ...output,
+        ...(error ? { error } : {}),
+        ...(state ? { state } : {}),
+        ...(delay === undefined ? {} : { delay }),
+        ...(syncing(playback, output.deviceId) ? { delayActive: true } : {}),
+      };
+    });
+  };
+  const summarizePlaybackExtras = (
+    playback: Playback,
+    state: SessionState,
+    current: QueueEntry | undefined,
+    shown: QueueEntry | undefined
+  ) => {
+    const mediaId = current && playbackMediaId(current);
+    const series = shown && episodeSeries(shown);
+    return {
+      ...(series ? { series } : {}),
+      thumbnail:
+        pickImage(current?.images, { width: 200 })?.url ?? current?.thumbnail,
+      ...(mediaId ? { mediaId } : {}),
+      ...(state.player.playbackId ? { playing: state.player.playbackId } : {}),
+      ...(mpvPlayback === playback ? { hostOnly: true } : {}),
+      ...(common.askEveryDevice && playback.choosing
+        ? { choosing: playback.choosing }
+        : {}),
+      ...(playback.held ? { held: playback.held } : {}),
+      ...(playback.inSync ? { inSync: true } : {}),
+    };
+  };
+  const summarizePlayback = (
+    playback: Playback,
+    outputs: Output[]
+  ): PlaybackSummary => {
+    const state = stateOf(playback);
+    const cursor = state.queue.findIndex(
+      (entry) => entry.id === (state.currentEntryId ?? state.queueCursorEntryId)
+    );
+    const loaded =
+      playback.loaded?.playbackId === state.player.playbackId
+        ? playback.loaded
+        : undefined;
+    const sourceId = sourceOf(playback);
+    const source = sourceId ? live.source(sourceId) : undefined;
+    const current = state.currentEntryId ? state.queue[cursor] : undefined;
+    const shown = current ?? state.queue[cursor + 1];
+    const delivery = playback.synced ? "scheduled" : deliveryOf(playback);
+    const mode =
+      intentOf(playback) === "live"
+        ? "live"
+        : deliveryOf(playback) === "scheduled"
+          ? "relaxed"
+          : "direct";
+    return {
+      id: playback.id,
+      title: playbackSummaryTitle(source, current, shown),
+      running: isRunning(playback) || undefined,
+      status: state.player.status,
+      outputs,
+      delivery,
+      mode,
+      plays: playbackPlaysKind(source),
+      ...summarizePlaybackExtras(playback, state, current, shown),
+      ...playbackMediaFlags(
+        sourceId,
+        source,
+        loaded,
+        playback.media?.audioOnly
+      ),
+    };
+  };
+  const logDeliveryChanges = () => {
+    for (const playback of all()) {
+      const sourceId = sourceOf(playback),
+        relayed = (deviceId: string) =>
+          !!sourceId && !playback.synced && live.relayed(sourceId, deviceId);
+      const delivery = `${intentOf(playback) === "live" ? "Live" : playback.synced ? "Synced" : "Direct"} on ${playback.outputs.map((output) => `${nameOf(output.deviceId)}${relayed(output.deviceId) ? (bufferFailed(playback) ? " (unavailable)" : " (buffered)") : ""}`).join(", ")}`;
+      if (playback.outputs.length && playback.delivery !== delivery)
+        logLine(`playback ${playback.id.slice(0, 8)} ${delivery}`);
+      playback.delivery = delivery;
+    }
+  };
+  const collectSocketPrivacy = (actor: string) => {
+    const privateIds = new Set<string>();
+    const ownShares = new Set<string>();
+    for (const playback of playbacks.values()) {
+      if (controls(playback, actor)) continue;
+      privateIds.add(playback.id);
+      if (live.source(sourceOf(playback) ?? "")?.deviceId === actor)
+        ownShares.add(playback.id);
+    }
+    const couchView = [...privateIds]
+      .map((id) => (ownShares.has(id) ? `${id}+` : id))
+      .join(",");
+    return { privateIds, ownShares, couchView };
+  };
+  const buildSocketPlaybackMessage = (
+    playback: Playback | undefined,
+    target: Playback | undefined,
+    actor: string,
+    device: string,
+    caches: {
+      playbackViews: Map<string, string>;
+      levelAt: (playback: Playback | undefined, deviceId: string) => number;
+    }
+  ) => {
+    const moves = controlled(playback, actor);
+    const volume = Math.round(
+      Math.max(
+        0,
+        ...(moves.length ? moves : sounding(playback, device)).map((id) =>
+          caches.levelAt(playback, id)
+        )
+      )
+    );
+    const actions = capabilities(target, actor);
+    const playsOnView = playsOn(actor);
+    const view = `${playback?.id}:${device}:${volume}:${JSON.stringify([actions, playsOnView])}`;
+    const state = playback ? stateOf(playback) : idle();
+    let playbackMessage = caches.playbackViews.get(view);
+    if (!playbackMessage) {
+      const { queue: _queue, outputs: _outputs, ...session } = state;
+      const clock = playback?.session.clock;
+      const anchored =
+        clock?.playbackId === state.player.playbackId ? clock : undefined;
+      playbackMessage = JSON.stringify({
+        type: "playback",
+        playback: {
+          ...session,
+          player: {
+            ...state.player,
+            volume,
+            position: anchored?.position ?? state.player.position,
+          },
+          ...(anchored ? { positionAt: anchored.at } : {}),
+          controlling: device,
+          playsOn: playsOnView,
+          textField: remote.field(tvSocket(device)),
+          playback: playback?.id ?? null,
+          mixTrim: playback?.mixTrim ?? 100,
+          compressor: playback?.compressor,
+          fx: playback?.fx,
+          controls: actions,
+        },
+      } satisfies ServerMessage);
+      caches.playbackViews.set(view, playbackMessage);
+    }
+    return { state, playbackMessage };
+  };
+  const sendSocketSendspinInstruction = (
+    socket: Socket<SocketData>,
+    actor: string,
+    hearing: Set<string>
+  ) => {
+    const listen = hearing.has(actor) && newest(actor) === socket,
+      watch = all().some((one) => one.screens.has(socket));
+    const serving = servedBy(actor);
+    const servingSourceId = serving ? sourceOf(serving) : undefined;
+    const liveSettings =
+      serving && intentOf(serving) === "live" && servingSourceId
+        ? { ...store.liveAudioSettings(), sourceId: servingSourceId }
+        : undefined;
+    const instruction = JSON.stringify({
+      type: "sendspin",
+      listen,
+      watch,
+      ...(liveSettings ? { live: liveSettings } : {}),
+      tone: listen && serving ? toneIn(serving, actor) : undefined,
+    } satisfies ServerMessage);
+    if (socket.data.sendspin !== instruction) {
+      socket.data.sendspin = instruction;
+      send(socket, instruction);
+    }
+  };
+  const flushSocket = (
+    socket: Socket<SocketData>,
+    forEveryone: {
+      playbacks: PlaybackSummary[];
+      devices: ReturnType<typeof store.devices> extends (infer _D)[]
+        ? unknown[]
+        : never;
+    } & Record<string, unknown>,
+    outputViews: Map<Playback, Output[]>,
+    hearing: Set<string>,
+    caches: {
+      playbackViews: Map<string, string>;
+      couchViews: Map<string, string>;
+      outputMessages: Map<Playback | undefined, string>;
+      edited: (part: SessionPart, before: string, message: string) => string;
+      levelAt: (playback: Playback | undefined, deviceId: string) => number;
+    }
+  ) => {
+    const actor = deviceOf(socket);
+    const { privateIds, ownShares, couchView } = collectSocketPrivacy(actor);
+    const couchMessage = getSocketCouchMessage(
+      forEveryone,
+      privateIds,
+      ownShares,
+      couchView,
+      caches.couchViews
+    );
+    const target = lookedAt(actor);
+    const playback = target && !privateIds.has(target.id) ? target : undefined;
+    const { state, playbackMessage } = buildSocketPlaybackMessage(
+      playback,
+      target,
+      actor,
+      selected(actor),
+      caches
+    );
+    let outputsMessage = caches.outputMessages.get(playback);
+    if (!outputsMessage) {
+      outputsMessage = JSON.stringify({
+        type: "outputs",
+        outputs: playback ? (outputViews.get(playback) ?? []) : [],
+      } satisfies ServerMessage);
+      caches.outputMessages.set(playback, outputsMessage);
+    }
+    const sent = sentStates.get(socket) ?? {};
+    sentStates.set(socket, sent);
+    const queue = queueMessage(state.queue, actor);
+    if (sent.queue !== queue) sent.playback = undefined;
+    for (const [part, message] of [
+      ["couch", couchMessage],
+      ["queue", queue],
+      ["playback", playbackMessage],
+      ["outputs", outputsMessage],
+    ] as const)
+      if (sent[part] !== message) {
+        const before = socket.data.edits ? sent[part] : undefined;
+        sent[part] = message;
+        send(socket, before ? caches.edited(part, before, message) : message);
+      }
+    sendSocketSendspinInstruction(socket, actor, hearing);
+  };
   const flush = () => {
     const to = pending;
     if (!to) return;
@@ -4266,7 +5225,6 @@ export async function createHub(options: HubOptions) {
       } catch {
         sockets.delete(socket);
         socket.close(4001, "Pair this device again.");
-        continue;
       }
     }
     for (const source of live.sources())
@@ -4274,143 +5232,15 @@ export async function createHub(options: HubOptions) {
         liveStreams.end(source.id);
         queueMicrotask(() => live.upload(source.id, false));
       }
-    for (const playback of all()) {
-      const sourceId = sourceOf(playback),
-        relayed = (deviceId: string) =>
-          !!sourceId && !playback.synced && live.relayed(sourceId, deviceId);
-      const delivery = `${intentOf(playback) === "live" ? "Live" : playback.synced ? "Synced" : "Direct"} on ${playback.outputs.map((output) => `${nameOf(output.deviceId)}${relayed(output.deviceId) ? (bufferFailed(playback) ? " (unavailable)" : " (buffered)") : ""}`).join(", ")}`;
-      if (playback.outputs.length && playback.delivery !== delivery)
-        log(`playback ${playback.id.slice(0, 8)} ${delivery}`);
-      playback.delivery = delivery;
-    }
-    const outputsOf = (playback: Playback) =>
-      playback.outputs.map((output): Output => {
-        const sourceId = sourceOf(playback);
-        const delay = sendspin.delay(output.deviceId);
-        const { player } = stateOf(playback);
-        const tab = newest(output.deviceId),
-          screen = tab && playback.screens.get(tab),
-          current =
-            screen?.playbackId === player.playbackId &&
-            screen.generation === playback.generation;
-        const screenError =
-          output.picture && current ? screen.error : undefined;
-        const liveRelayed =
-          !!sourceId &&
-          !playback.synced &&
-          live.relayed(sourceId, output.deviceId) &&
-          !live.hosted(sourceId);
-        const error =
-          (systemAudio && output.deviceId === hostId() && output.sound
-            ? common.systemAudio?.error
-            : undefined) ||
-          (playback.synced
-            ? (sourceId ? sendspin.sourceError(sourceId) : undefined) ||
-              player.error ||
-              screenError ||
-              sendspin.receiverError(output.deviceId)
-            : liveRelayed
-              ? bufferFailed(playback)
-              : player.status === "error"
-                ? (player.error ?? undefined)
-                : undefined);
-        const behind = tab && behindOf.get(tab);
-        const joining = playback.synced
-          ? (output.sound && !sendspin.started(output.deviceId)) ||
-            (output.picture && !!screen && !(current && screen.started))
-          : player.status === "loading";
-        const state: ReceiverState | undefined = !active(player.status)
-          ? undefined
-          : error
-            ? "cant-play"
-            : output.sound &&
-                playback.synced &&
-                sendspin.stalled(output.deviceId)
-              ? "stalled"
-              : player.status !== "paused" && joining
-                ? "joining"
-                : (output.picture && behind?.picture) ||
-                    (output.sound && behind?.sound)
-                  ? "behind"
-                  : liveRelayed ||
-                      (!!tab && relayedLoads.get(tab) === player.playbackId)
-                    ? "relayed"
-                    : "playing";
-        return {
-          ...output,
-          ...(error ? { error } : {}),
-          ...(state ? { state } : {}),
-          ...(delay === undefined ? {} : { delay }),
-          ...(syncing(playback, output.deviceId) ? { delayActive: true } : {}),
-        };
-      });
+    logDeliveryChanges();
     const outputViews = new Map(
       all().map((playback) => [playback, outputsOf(playback)])
     );
     const forEveryone = {
       ...common,
-      playbacks: all().map((playback): PlaybackSummary => {
-        const state = stateOf(playback);
-        const cursor = state.queue.findIndex(
-          (entry) =>
-            entry.id === (state.currentEntryId ?? state.queueCursorEntryId)
-        );
-        const loaded =
-          playback.loaded?.playbackId === state.player.playbackId
-            ? playback.loaded
-            : undefined;
-        const source = live.source(sourceOf(playback) ?? "");
-        const current = state.currentEntryId ? state.queue[cursor] : undefined,
-          mediaId = current && playbackMediaId(current);
-        const shown = current ?? state.queue[cursor + 1],
-          series = shown && episodeSeries(shown);
-        return {
-          id: playback.id,
-          title:
-            source && (current || source.intent === "live")
-              ? liveTitle(source)
-              : (shown?.title ?? null),
-          ...(series ? { series } : {}),
-          thumbnail:
-            pickImage(current?.images, { width: 200 })?.url ??
-            current?.thumbnail,
-          ...(mediaId ? { mediaId } : {}),
-          ...(state.player.playbackId
-            ? { playing: state.player.playbackId }
-            : {}),
-          running: isRunning(playback) || undefined,
-          status: state.player.status,
-          outputs: outputViews.get(playback)!,
-          delivery: playback.synced ? "scheduled" : deliveryOf(playback),
-          mode:
-            intentOf(playback) === "live"
-              ? "live"
-              : deliveryOf(playback) === "scheduled"
-                ? "relaxed"
-                : "direct",
-          plays: !source
-            ? "media"
-            : source.kind === "airplay"
-              ? "airplay"
-              : source.video
-                ? "screen"
-                : "sound",
-          ...(mpvPlayback === playback ? { hostOnly: true } : {}),
-          ...(common.askEveryDevice && playback.choosing
-            ? { choosing: playback.choosing }
-            : {}),
-          ...(playback.held ? { held: playback.held } : {}),
-          ...(playback.inSync ? { inSync: true } : {}),
-          ...(sourceOf(playback)
-            ? {
-                liveSourceId: sourceOf(playback),
-                audioOnly: !live.source(sourceOf(playback)!)?.video,
-              }
-            : loaded && (loaded.radio || playback.media?.audioOnly)
-              ? { audioOnly: true }
-              : {}),
-        };
-      }),
+      playbacks: all().map((playback) =>
+        summarizePlayback(playback, outputViews.get(playback) ?? [])
+      ),
       devices: store.devices().map((device) => ({
         id: device.id,
         name: device.name,
@@ -4448,9 +5278,11 @@ export async function createHub(options: HubOptions) {
         projected = new Map();
         levels.set(playback, projected);
       }
-      if (!projected.has(deviceId))
-        projected.set(deviceId, playsAt(playback, deviceId));
-      return projected.get(deviceId)!;
+      const existing = projected.get(deviceId);
+      if (existing !== undefined) return existing;
+      const computed = playsAt(playback, deviceId);
+      projected.set(deviceId, computed);
+      return computed;
     };
     const hearing = new Set(
       all().flatMap((playback) => [
@@ -4460,134 +5292,16 @@ export async function createHub(options: HubOptions) {
         ...(playback.leaving ? [playback.leaving.deviceId] : []),
       ])
     );
-    for (const socket of sockets) {
-      if (!hears(socket)) continue;
-      const actor = deviceOf(socket);
-      const privateIds = new Set<string>();
-      const ownShares = new Set<string>();
-      for (const playback of playbacks.values()) {
-        if (controls(playback, actor)) continue;
-        privateIds.add(playback.id);
-        if (live.source(sourceOf(playback) ?? "")?.deviceId === actor)
-          ownShares.add(playback.id);
-      }
-      const couchView = [...privateIds]
-        .map((id) => (ownShares.has(id) ? `${id}+` : id))
-        .join(",");
-      if (!couchViews.has(couchView)) {
-        const summaries = forEveryone.playbacks.map(
-          (summary): PlaybackSummary =>
-            privateIds.has(summary.id)
-              ? {
-                  ...summary,
-                  title: undefined,
-                  series: undefined,
-                  thumbnail: undefined,
-                  mediaId: undefined,
-                  playing: undefined,
-                  liveSourceId: ownShares.has(summary.id)
-                    ? summary.liveSourceId
-                    : undefined,
-                  private: true,
-                }
-              : summary
-        );
-        couchViews.set(
-          couchView,
-          JSON.stringify({
-            type: "couch",
-            couch: { ...forEveryone, playbacks: summaries },
-          } satisfies ServerMessage)
-        );
-      }
-      const target = lookedAt(actor),
-        playback = target && !privateIds.has(target.id) ? target : undefined,
-        device = selected(actor),
-        moves = controlled(playback, actor);
-      const volume = Math.round(
-          Math.max(
-            0,
-            ...(moves.length ? moves : sounding(playback, device)).map((id) =>
-              levelAt(playback, id)
-            )
-          )
-        ),
-        actions = capabilities(target, actor),
-        playsOnView = playsOn(actor),
-        view = `${playback?.id}:${device}:${volume}:${JSON.stringify([actions, playsOnView])}`;
-      const state = playback ? stateOf(playback) : idle();
-      if (!playbackViews.has(view)) {
-        const { queue: _queue, outputs: _outputs, ...session } = state;
-        const clock = playback?.session.clock,
-          anchored =
-            clock?.playbackId === state.player.playbackId ? clock : undefined;
-        playbackViews.set(
-          view,
-          JSON.stringify({
-            type: "playback",
-            playback: {
-              ...session,
-              player: {
-                ...state.player,
-                volume,
-                position: anchored?.position ?? state.player.position,
-              },
-              ...(anchored ? { positionAt: anchored.at } : {}),
-              controlling: device,
-              playsOn: playsOnView,
-              textField: remote.field(tvSocket(device)),
-              playback: playback?.id ?? null,
-              mixTrim: playback?.mixTrim ?? 100,
-              compressor: playback?.compressor,
-              fx: playback?.fx,
-              controls: actions,
-            },
-          } satisfies ServerMessage)
-        );
-      }
-      if (!outputMessages.has(playback))
-        outputMessages.set(
-          playback,
-          JSON.stringify({
-            type: "outputs",
-            outputs: playback ? outputViews.get(playback)! : [],
-          } satisfies ServerMessage)
-        );
-      const sent = sentStates.get(socket) ?? {};
-      sentStates.set(socket, sent);
-      const queue = queueMessage(state.queue, actor);
-      if (sent.queue !== queue) sent.playback = undefined;
-      for (const [part, message] of [
-        ["couch", couchViews.get(couchView)!],
-        ["queue", queue],
-        ["playback", playbackViews.get(view)!],
-        ["outputs", outputMessages.get(playback)!],
-      ] as const)
-        if (sent[part] !== message) {
-          const before = socket.data.edits ? sent[part] : undefined;
-          sent[part] = message;
-          send(socket, before ? edited(part, before, message) : message);
-        }
-      const listen =
-          hearing.has(deviceOf(socket)) && newest(deviceOf(socket)) === socket,
-        watch = all().some((one) => one.screens.has(socket));
-      const serving = servedBy(deviceOf(socket));
-      const liveSettings =
-        intentOf(serving) === "live"
-          ? { ...store.liveAudioSettings(), sourceId: sourceOf(serving!)! }
-          : undefined;
-      const instruction = JSON.stringify({
-        type: "sendspin",
-        listen,
-        watch,
-        ...(liveSettings ? { live: liveSettings } : {}),
-        tone: listen && serving ? toneIn(serving, deviceOf(socket)) : undefined,
-      } satisfies ServerMessage);
-      if (socket.data.sendspin !== instruction) {
-        socket.data.sendspin = instruction;
-        send(socket, instruction);
-      }
-    }
+    const caches = {
+      playbackViews,
+      couchViews,
+      outputMessages,
+      edited,
+      levelAt,
+    };
+    for (const socket of sockets)
+      if (hears(socket))
+        flushSocket(socket, forEveryone, outputViews, hearing, caches);
   };
   const publish = (
     playback: Playback,
@@ -4603,8 +5317,8 @@ export async function createHub(options: HubOptions) {
       playback.preview.controller.abort();
       playback.preview = undefined;
     }
-    radioProgramme?.observe(state, playback.id);
-    sound?.interrupt();
+    late.radioProgramme?.observe(state, playback.id);
+    late.sound?.interrupt();
     if (!clock) {
       broadcast();
       queueMicrotask(() => settle(playback));
@@ -4637,7 +5351,7 @@ export async function createHub(options: HubOptions) {
     playbacks.delete(playback.id);
     for (const output of [...playback.outputs])
       release(playback, output.deviceId, false);
-    radioProgramme?.remove(playback.id);
+    late.radioProgramme?.remove(playback.id);
     playback.synced?.close();
     hide(playback);
     playback.session.close();
@@ -4802,18 +5516,10 @@ export async function createHub(options: HubOptions) {
   });
   const aheadMs = 30_000;
   const AHEAD = "ahead";
-  const isMusic = (entry: QueueEntry, { audioOnly }: MediaSource) => {
-    const url = entry.source.replace(/^web:/u, "");
-    return (
-      audioOnly ||
-      ["youtube", "spotify"].includes(providerForUrl(url) ?? "") ||
-      audioExtensions.has(
-        new URL(url).pathname.split(".").at(-1)!.toLowerCase()
-      )
-    );
+  const placeOf = (entry: QueueEntry) => {
+    const mediaId = playbackMediaId(entry);
+    return mediaId ? store.sharedProgress(mediaId)?.position : undefined;
   };
-  const placeOf = (entry: QueueEntry) =>
-    store.sharedProgress(playbackMediaId(entry)!)?.position;
   const aheadKey = (
     { id, quality }: QueueEntry,
     tab: Socket<SocketData> | null | undefined,
@@ -4847,119 +5553,139 @@ export async function createHub(options: HubOptions) {
     if (playback.ahead?.next?.media) playback.synced?.send({ type: "next" });
     if (playback.ahead) playback.ahead.next = undefined;
   };
-  function resolveEntry(...args: Parameters<typeof resolveEntryOnce>) {
-    const media = resolveEntryOnce(...args);
-    void media.then(
-      ({ renewal }) => renewal && renewals.set(media, renewal),
-      () => {}
+  const resolveLiveEntry = async (
+    liveSourceId: string,
+    playbackId: string,
+    signal: AbortSignal,
+    playback: Playback
+  ): Promise<MediaSource & { headers?: Record<string, string> }> => {
+    const source = live.source(liveSourceId);
+    if (!source) throw new Error("That isn't shared anymore.");
+    if (grouped(playback) && !playback.joining) await buffer(source, signal);
+    signal.throwIfAborted();
+    if (live.source(source.id) !== source)
+      throw new Error("That isn't shared anymore.");
+    return {
+      source:
+        source.audioDelivery === "pcm"
+          ? ""
+          : liveUrl(source.id, playbackId, "core", "av"),
+      ...(source.audioDelivery === "pcm"
+        ? { liveSourceId: source.id }
+        : { hls: true }),
+      audioOnly: !source.video,
+      hasAudio: source.audio,
+      metadata: { endless: true },
+    };
+  };
+  const resolveWebEntry = async (
+    entry: QueueEntry,
+    playbackId: string,
+    signal: AbortSignal,
+    tab: Socket<SocketData> | null | undefined,
+    playback: Playback,
+    output: { picture: boolean; sound: boolean }
+  ): Promise<MediaSource & { headers?: Record<string, string> }> => {
+    const { ahead } = playback;
+    if (
+      ahead?.key === aheadKey(entry, tab, playback, output) &&
+      Date.now() < ahead.until
+    ) {
+      playback.ahead = undefined;
+      const media = await ahead.media.catch(() => undefined);
+      if (media) return media;
+    }
+    logMediaDiagnostic("resolve", playbackId, {
+      playback: playback.id.slice(0, 8),
+      host: mediaAddress(entry.source.slice(4)).host,
+      quality: entry.quality ?? "auto",
+      vp9: tab?.data.vp9 ?? true,
+    });
+    try {
+      return await resolveWebMedia(
+        entry.source.slice(4),
+        signal,
+        entry.quality,
+        await streamingCommunityOrigin(entry.source.slice(4)),
+        tab?.data.vp9 ?? true,
+        stateOf(playback).preferences?.profile.subtitleLanguage,
+        playbackId,
+        output
+      );
+    } catch (error) {
+      if (playbackId === AHEAD) throw error;
+      const message = safePlaybackError(
+        error instanceof Error ? error.message : "Couch couldn't open this."
+      );
+      logMediaDiagnostic("resolve-failed", playbackId, {
+        canceled: signal.aborted,
+        error: message,
+      });
+      const timedOut =
+        signal.reason instanceof DOMException &&
+        signal.reason.name === "TimeoutError";
+      if (
+        (!signal.aborted || timedOut) &&
+        !(error instanceof UnavailableError)
+      ) {
+        reportPlaybackFailure(
+          "resolve",
+          mediaAddress(entry.source.slice(4)).host,
+          message
+        );
+        if (error instanceof Error) reported.add(error);
+      }
+      throw error;
+    }
+  };
+  const resolveIptvEntry = async (
+    entry: QueueEntry,
+    playbackId: string,
+    signal: AbortSignal,
+    playback: Playback
+  ): Promise<MediaSource & { headers?: Record<string, string> }> => {
+    const { hostMpv, ...media } = await guide.getPlayable(
+      entry.source.slice(5),
+      signal,
+      playback.joining
+        ? playback.joining.deviceId === hostId()
+        : playback.outputs.some((one) => one.deviceId === hostId())
+    );
+    playback.hostMpv ??= new Set();
+    for (const id of playback.hostMpv)
+      if (
+        id !== playbackId &&
+        id !== stateOf(playback).player.playbackId &&
+        id !== playback.resolved?.playbackId
+      )
+        playback.hostMpv.delete(id);
+    if (hostMpv || media.mpv) playback.hostMpv.add(playbackId);
+    else playback.hostMpv.delete(playbackId);
+    late.radioProgramme?.load(
+      playbackId,
+      entry.source,
+      entry.source,
+      playback.id
     );
     return media;
-  }
-  async function resolveEntryOnce(
+  };
+  const resolveEntryOnce = async (
     entry: QueueEntry,
     playbackId: string,
     signal: AbortSignal,
     tab: Socket<SocketData> | null | undefined,
     playback: Playback,
     output = sourceOutput(playback)
-  ): Promise<MediaSource & { headers?: Record<string, string> }> {
-    if (entry.liveSourceId) {
-      const source = live.source(entry.liveSourceId);
-      if (!source) throw new Error("That isn't shared anymore.");
-      if (grouped(playback) && !playback.joining) await buffer(source, signal);
-      signal.throwIfAborted();
-      if (live.source(source.id) !== source)
-        throw new Error("That isn't shared anymore.");
-      return {
-        source:
-          source.audioDelivery === "pcm"
-            ? ""
-            : liveUrl(source.id, playbackId, "core", "av"),
-        ...(source.audioDelivery === "pcm"
-          ? { liveSourceId: source.id }
-          : { hls: true }),
-        audioOnly: !source.video,
-        hasAudio: source.audio,
-        metadata: { endless: true },
-      };
-    }
-    if (entry.source.startsWith("web:")) {
-      const { ahead } = playback;
-      if (
-        ahead?.key === aheadKey(entry, tab, playback, output) &&
-        Date.now() < ahead.until
-      ) {
-        playback.ahead = undefined;
-        const media = await ahead.media.catch(() => undefined);
-        if (media) return media;
-      }
-      logMediaDiagnostic("resolve", playbackId, {
-        playback: playback.id.slice(0, 8),
-        host: mediaAddress(entry.source.slice(4)).host,
-        quality: entry.quality ?? "auto",
-        vp9: tab?.data.vp9 ?? true,
-      });
-      try {
-        return await resolveWebMedia(
-          entry.source.slice(4),
-          signal,
-          entry.quality,
-          await streamingCommunityOrigin(entry.source.slice(4)),
-          tab?.data.vp9 ?? true,
-          stateOf(playback).preferences?.profile.subtitleLanguage,
-          playbackId,
-          output
-        );
-      } catch (error) {
-        if (playbackId === AHEAD) throw error;
-        const message = safePlaybackError(
-          error instanceof Error ? error.message : "Couch couldn't open this."
-        );
-        logMediaDiagnostic("resolve-failed", playbackId, {
-          canceled: signal.aborted,
-          error: message,
-        });
-        const timedOut =
-          signal.reason instanceof DOMException &&
-          signal.reason.name === "TimeoutError";
-        if (
-          (!signal.aborted || timedOut) &&
-          !(error instanceof UnavailableError)
-        ) {
-          reportPlaybackFailure(
-            "resolve",
-            mediaAddress(entry.source.slice(4)).host,
-            message
-          );
-          if (error instanceof Error) reported.add(error);
-        }
-        throw error;
-      }
-    }
-    if (entry.source.startsWith("iptv:")) {
-      const { hostMpv, ...media } = await guide.getPlayable(
-        entry.source.slice(5),
-        signal,
-        playback.joining
-          ? playback.joining.deviceId === hostId()
-          : playback.outputs.some((one) => one.deviceId === hostId())
-      );
-      playback.hostMpv ??= new Set();
-      for (const id of playback.hostMpv)
-        if (
-          id !== playbackId &&
-          id !== stateOf(playback).player.playbackId &&
-          id !== playback.resolved?.playbackId
-        )
-          playback.hostMpv.delete(id);
-      if (hostMpv || media.mpv) playback.hostMpv.add(playbackId);
-      else playback.hostMpv.delete(playbackId);
-      radioProgramme?.load(playbackId, entry.source, entry.source, playback.id);
-      return media;
-    }
+  ): Promise<MediaSource & { headers?: Record<string, string> }> => {
+    if (entry.liveSourceId)
+      return resolveLiveEntry(entry.liveSourceId, playbackId, signal, playback);
+    if (entry.source.startsWith("web:"))
+      return resolveWebEntry(entry, playbackId, signal, tab, playback, output);
+    if (entry.source.startsWith("iptv:"))
+      return resolveIptvEntry(entry, playbackId, signal, playback);
     if (entry.source.startsWith("radio:")) {
       const station = radio.getPlayable(entry.source.slice(6));
-      radioProgramme?.load(
+      late.radioProgramme?.load(
         playbackId,
         entry.source,
         station.source,
@@ -4970,9 +5696,20 @@ export async function createHub(options: HubOptions) {
     if (!/^https?:/u.test(entry.source))
       throw new Error("Couch can't play this anymore. Remove it from Up next.");
     return { source: entry.source };
-  }
+  };
+  entryResolver.resolve = (...args) => {
+    const media = resolveEntryOnce(...args);
+    void media.then(
+      ({ renewal }) => renewal && renewals.set(media, renewal),
+      () => undefined
+    );
+    return media;
+  };
   const subtitles = createSubtitles(
-    (playbackId) => playing(playbackId) && stateOf(playing(playbackId)!).player,
+    (playbackId) => {
+      const playback = playing(playbackId);
+      return playback ? stateOf(playback).player : undefined;
+    },
     (playbackId, subtitle) =>
       playing(playbackId)?.session.addSubtitle(playbackId, subtitle)
   );
@@ -5000,7 +5737,7 @@ export async function createHub(options: HubOptions) {
         mode === "next" ? "append" : mode,
         authorizePlayback(
           playback,
-          authorize ?? (() => {}),
+          authorize ?? (() => undefined),
           playedBy?.deviceId ?? hostId()
         ),
         playedBy,
@@ -5035,11 +5772,15 @@ export async function createHub(options: HubOptions) {
       authorizePlayback(playback, authorize, actor.deviceId)();
     },
     playing: async (playbackId, signal) => {
-      const playback = playing(playbackId)!;
+      const playback = playing(playbackId);
+      if (!playback)
+        throw new SongRecognitionError("This isn't playing anymore.", 404);
       const state = stateOf(playback);
       const entry = state.queue.find(
         (item) => item.id === state.currentEntryId
-      )!;
+      );
+      if (!entry)
+        throw new SongRecognitionError("This isn't playing anymore.", 404);
       if (entry.liveSourceId)
         throw new SongRecognitionError(
           "This comes straight from the device that shares it, so Couch can't listen in.",
@@ -5086,7 +5827,7 @@ export async function createHub(options: HubOptions) {
       retryAt: until,
     };
   };
-  radioProgramme = createRadioProgramme({
+  const radioProgramme = createRadioProgramme({
     station: (source) =>
       source.startsWith("iptv:")
         ? { id: source, streamUrl: source }
@@ -5100,6 +5841,7 @@ export async function createHub(options: HubOptions) {
     publish: (playbackId, programme) =>
       playing(playbackId)?.session.updateRadioProgramme(playbackId, programme),
   });
+  late.radioProgramme = radioProgramme;
   const radioSettings = createRadioSettings(radio);
   const guide = createGuide({
     databasePath: options.databasePath,
@@ -5115,7 +5857,7 @@ export async function createHub(options: HubOptions) {
       }
     },
     enqueue: (channel, playNow, authorize, playedBy, placement) => {
-      const playback = mediaPlayback(playedBy, !!playNow);
+      const playback = mediaPlayback(playedBy, playNow);
       const permitted = authorizePlayback(
         playback,
         authorize,
@@ -5127,12 +5869,13 @@ export async function createHub(options: HubOptions) {
         same
       );
       if (existing) {
-        if (placement && existing !== waiting[0])
+        const firstWaiting = waiting[0];
+        if (placement && firstWaiting && existing !== firstWaiting)
           void playback.session.command(
             {
               type: "move",
               entryId: existing.id,
-              beforeEntryId: waiting[0]!.id,
+              beforeEntryId: firstWaiting.id,
             },
             permitted,
             playedBy
@@ -5190,22 +5933,33 @@ export async function createHub(options: HubOptions) {
       providerMetadata(providers.cachedItem(url, collection), !!collection),
     databasePath: options.databasePath,
     onChange: () => invalidate("for-later"),
-    lookup: async (reference) => {
+    lookup: (reference) => {
+      const holder = holding(reference.id);
       const entry =
-        holding(reference.id) &&
-        stateOf(holding(reference.id)!).queue.find(
-          (item) => item.id === reference.id
+        holder &&
+        stateOf(holder).queue.find((item) => item.id === reference.id);
+      if (!entry)
+        return Promise.reject(
+          new ControllerError("It's no longer in Up next.", 404)
         );
-      if (!entry) throw new ControllerError("It's no longer in Up next.", 404);
       if (entry.liveSourceId)
-        throw new ControllerError("What a device shares can't be saved.", 400);
-      return entry;
+        return Promise.reject(
+          new ControllerError("What a device shares can't be saved.", 400)
+        );
+      return Promise.resolve(entry);
     },
     isLiked: (mediaId) =>
       busy(mediaId) || !!store.sharedProgress(mediaId)?.watched,
-    prepare: async (entry) => {
-      if (entry.source.startsWith("radio:"))
-        radio.getPlayable(entry.source.slice(6));
+    prepare: (entry) => {
+      try {
+        if (entry.source.startsWith("radio:"))
+          radio.getPlayable(entry.source.slice(6));
+        return Promise.resolve();
+      } catch (error) {
+        return Promise.reject(
+          error instanceof Error ? error : new Error(String(error))
+        );
+      }
     },
     reservePlay: (playedBy) => own(playedBy).session.reservePlay(),
     enqueue: (entry, intent, authorize, playedBy, placement) => {
@@ -5284,7 +6038,9 @@ export async function createHub(options: HubOptions) {
     },
   });
   const retireDevice = (id: string, name?: string) => {
-    void options.nativeBluetooth?.({ op: "cancel", owner: id }).catch(() => {});
+    void options
+      .nativeBluetooth?.({ op: "cancel", owner: id })
+      .catch(() => undefined);
     sendspin.drop(id);
     for (const playback of all()) {
       if (playback.held?.deviceId === id) playback.held = undefined;
@@ -5312,7 +6068,7 @@ export async function createHub(options: HubOptions) {
       if (device?.role === "controller")
         void options
           .nativeBluetooth?.({ op: "cancel", owner: device.id })
-          .catch(() => {});
+          .catch(() => undefined);
       invalidate("devices");
     },
     onRevoke: async (id, name) => {
@@ -5363,11 +6119,11 @@ export async function createHub(options: HubOptions) {
         owner: "boot",
         device: reconnectBluetooth,
       })
-      .catch(() => {});
-  sound = createSound({
+      .catch(() => undefined);
+  const sound = createSound({
     routing: soundRouting,
     delay: {
-      get: () => common.preferences!.device.audioDelay,
+      get: () => common.preferences?.device.audioDelay ?? 0,
       set: (delay) => {
         store.saveAudioDelay(delay);
         common.preferences = store.playbackPreferences(common.activeProfile.id);
@@ -5380,6 +6136,7 @@ export async function createHub(options: HubOptions) {
       !closed &&
       all().every((playback) => stateOf(playback).player.status === "idle"),
   });
+  late.sound = sound;
   const appearance = createAppearance(store, (value) => {
     common.appearance = value;
     broadcast();
@@ -5422,15 +6179,6 @@ export async function createHub(options: HubOptions) {
     const origin = request.headers.get("origin");
     return origin === null ? !requireOrigin : allowedOrigins.has(origin);
   };
-  const cors = (request: Request, response: Response) => {
-    response.headers.set("Cache-Control", "no-store");
-    const origin = request.headers.get("origin");
-    if (origin) {
-      response.headers.set("Access-Control-Allow-Origin", origin);
-      response.headers.set("Vary", "Origin");
-    }
-    return response;
-  };
 
   const playbackActor = (
     deviceId: string | null,
@@ -5450,23 +6198,254 @@ export async function createHub(options: HubOptions) {
       : undefined;
   };
 
+  type MediaIntake =
+    | { entry: QueueEntry; fromStart?: boolean; inspectUrl?: string }
+    | {
+        entries: QueueEntry[];
+        title: string;
+        more?: Promise<{ entries: QueueEntry[]; short: boolean }>;
+      };
+  const intakeWeb = (
+    link: Omit<Extract<Action, { type: "enqueueWeb" }>, "type">
+  ): MediaIntake => {
+    const spotify = spotifyLink(link.url);
+    const item =
+      spotify?.kind === "track" ? { ...link, url: spotify.url } : link;
+    const title = item.title?.trim();
+    const url = new URL(item.url);
+    const linkTitle =
+      `${url.host.replace(/^www\./u, "")}${url.pathname.replace(/\/$/u, "")}${url.search}`.slice(
+        0,
+        200
+      );
+    return {
+      entry: {
+        id: item.entryId,
+        source: `web:${item.url}`,
+        title: title || linkTitle,
+        automaticTitle: !title,
+        ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
+        ...metadata.cached(item.url),
+        ...(item.quality ? { quality: item.quality } : {}),
+      },
+      fromStart: item.fromStart,
+      ...(!title ? { inspectUrl: item.url } : {}),
+    };
+  };
+  const intakeProviderList = async (
+    provider: ProviderId,
+    url: string,
+    quality?: VideoQuality,
+    playNow?: boolean
+  ): Promise<MediaIntake> => {
+    const { more, ...page }: Awaited<ReturnType<typeof startProviderList>> =
+      playNow
+        ? await startProviderList(provider, url, shutdown.signal)
+        : await loadProviderList(provider, url, shutdown.signal);
+    const rest = more?.then(({ items, short }) => ({
+      entries: providerListEntries({ items }, quality),
+      short,
+    }));
+    rest?.catch(() => undefined);
+    return {
+      entries: providerListEntries(page, quality),
+      title: page.title || "Playlist",
+      ...(rest ? { more: rest } : {}),
+    };
+  };
+  const enrichQueuedHistory = (entries: QueueEntry[]) => {
+    for (const entry of entries) {
+      const mediaId = playbackMediaId(entry);
+      if (
+        mediaId &&
+        (entry.creator ||
+          entry.collection ||
+          entry.subtitle ||
+          entry.description ||
+          entry.thumbnail)
+      ) {
+        const details = {
+          ...(entry.creator ? { creator: entry.creator } : {}),
+          ...(entry.subtitle ? { subtitle: entry.subtitle } : {}),
+          ...(entry.description ? { description: entry.description } : {}),
+          ...(entry.thumbnail ? { thumbnail: entry.thumbnail } : {}),
+          ...(entry.images ? { images: entry.images } : {}),
+          ...(entry.collection ? { collection: entry.collection } : {}),
+        };
+        try {
+          if (store.enrichHistorySource(mediaId, entry.source, details))
+            invalidate("progress");
+        } catch {}
+      }
+    }
+  };
+  const inspectQueuedEntry = (
+    playback: Playback,
+    entry: QueueEntry,
+    inspectUrl: string,
+    authorize: () => void
+  ) => {
+    const controller = new AbortController();
+    inspections.set(entry.id, controller);
+    const state = stateOf(playback);
+    const resolution =
+      playback.pending?.resolved.playbackId === state.player.playbackId
+        ? playback.pending.resolved
+        : playback.resolved;
+    const resolving =
+      state.currentEntryId === entry.id &&
+      resolution?.playbackId === state.player.playbackId
+        ? resolution.media
+        : undefined;
+    void (async () => {
+      const details = await resolving?.then(
+        (media) => media.metadata,
+        () => undefined
+      );
+      controller.signal.throwIfAborted();
+      return (
+        details ??
+        inspectWebMedia(
+          inspectUrl,
+          controller.signal,
+          await streamingCommunityOrigin(inspectUrl)
+        )
+      );
+    })()
+      .then((details) => {
+        if (!closed && !controller.signal.aborted) {
+          authorize();
+          holding(entry.id)?.session.enrichEntry(
+            entry.id,
+            entry.source,
+            details
+          );
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (inspections.get(entry.id) === controller)
+          inspections.delete(entry.id);
+      });
+  };
+  const applyQueuedSingle = (
+    playback: Playback,
+    action: Extract<
+      Action,
+      { type: "enqueueWeb" | "enqueueProvider" | "enqueueRadio" }
+    >,
+    prepared: Extract<MediaIntake, { entry: QueueEntry }>,
+    intent: number | undefined,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined
+  ) => {
+    const { entry, inspectUrl } = prepared;
+    if (action.type === "enqueueProvider" && action.collection)
+      entry.collection =
+        providers.cachedItem(action.url, action.collection)?.collection ??
+        action.collection;
+    if (intent !== undefined)
+      playback.session.playNewEntries([entry], {
+        intent,
+        startAt: prepared.fromStart ? 0 : undefined,
+        authorize,
+        playedBy,
+      });
+    else
+      void playback.session.command(
+        {
+          type: "enqueue",
+          entry,
+          ...(action.placement ? { placement: action.placement } : {}),
+        },
+        authorize,
+        playedBy
+      );
+    if (entry.source.startsWith("web:")) {
+      void metadata
+        .load(entry.source.slice(4))
+        .then((details) => {
+          if (!closed && Object.keys(details).length) {
+            authorize();
+            holding(entry.id)?.session.enrichEntry(
+              entry.id,
+              entry.source,
+              details,
+              true
+            );
+          }
+        })
+        .catch(() => undefined);
+    }
+    if (inspectUrl) inspectQueuedEntry(playback, entry, inspectUrl, authorize);
+  };
+  const applyQueuedList = (
+    playback: Playback,
+    action: Extract<
+      Action,
+      { type: "enqueueWeb" | "enqueueProvider" | "enqueueRadio" }
+    >,
+    prepared: Extract<MediaIntake, { entries: QueueEntry[] }>,
+    intent: number | undefined,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined,
+    actor: string
+  ) => {
+    if (intent !== undefined) {
+      const entries = prepared.entries.map((entry) => ({
+        ...entry,
+        id: SecureRandom.uuidV4Unsafe(),
+      }));
+      playback.session.playNewEntries(entries.slice(0, 1), {
+        intent,
+        startAt: 0,
+        authorize,
+        playedBy,
+        continuation: { title: prepared.title, entries: entries.slice(1) },
+      });
+      const more = prepared.more;
+      const lastEntry = entries.at(-1);
+      if (more && lastEntry)
+        void playback.session
+          .extendContinuation(
+            lastEntry.id,
+            more.then((part) => part.entries)
+          )
+          .then(async (extended) => {
+            if (!extended) return;
+            const { entries: later, short } = await more;
+            if (!short) return;
+            const total = entries.length + later.length;
+            const noticeActor = playedBy ?? playbackActor(null);
+            if (noticeActor)
+              playback.session.notice(
+                noticeActor,
+                `Playing ${total} tracks, the rest stay on the list's page`,
+                "list-short",
+                actor
+              );
+          })
+          .catch(() => undefined);
+    } else {
+      const room = 500 - stateOf(playback).queue.length;
+      playback.session.loadQueue(
+        room > 0 ? prepared.entries.slice(0, room) : prepared.entries,
+        "append",
+        authorize,
+        playedBy,
+        action.placement
+      );
+    }
+  };
   const enqueueMedia = (
     action: Action,
-    authorize: () => void,
+    initialAuthorize: () => void,
     playedBy?: PlaybackActor,
     remoteTarget?: string
   ): Promise<void> | undefined => {
-    type Intake =
-      | { entry: QueueEntry; fromStart?: boolean; inspectUrl?: string }
-      | {
-          entries: QueueEntry[];
-          title: string;
-          more?: Promise<{ entries: QueueEntry[]; short: boolean }>;
-        };
-    const actor = playedBy?.deviceId ?? hostId(),
-      authenticated = authorize;
-    authorize = () => {
-      authenticated();
+    const actor = playedBy?.deviceId ?? hostId();
+    let authorize = () => {
+      initialAuthorize();
       if (!remoteTarget) return;
       if (selected(actor) !== remoteTarget)
         throw new Error("Remote moved to another TV. Choose this one again.");
@@ -5479,90 +6458,40 @@ export async function createHub(options: HubOptions) {
       authorize();
       return true;
     };
-    const web = (
-      link: Omit<Extract<Action, { type: "enqueueWeb" }>, "type">
-    ): Intake => {
-      const spotify = spotifyLink(link.url);
-      const item =
-        spotify?.kind === "track" ? { ...link, url: spotify.url } : link;
-      const title = item.title?.trim();
-      const url = new URL(item.url);
-      const linkTitle =
-        `${url.host.replace(/^www\./u, "")}${url.pathname.replace(/\/$/u, "")}${url.search}`.slice(
-          0,
-          200
-        );
-      return {
-        entry: {
-          id: item.entryId,
-          source: `web:${item.url}`,
-          title: title || linkTitle,
-          automaticTitle: !title,
-          ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
-          ...metadata.cached(item.url),
-          ...(item.quality ? { quality: item.quality } : {}),
-        },
-        fromStart: item.fromStart,
-        ...(!title ? { inspectUrl: item.url } : {}),
-      };
-    };
-    const list = async (
-      provider: ProviderId,
-      url: string,
-      quality?: VideoQuality,
-      playNow?: boolean
-    ): Promise<Intake> => {
-      const { more, ...page }: Awaited<ReturnType<typeof startProviderList>> =
-        playNow
-          ? await startProviderList(provider, url, shutdown.signal)
-          : await loadProviderList(provider, url, shutdown.signal);
-      const rest = more?.then(({ items, short }) => ({
-        entries: providerListEntries({ items }, quality),
-        short,
-      }));
-      rest?.catch(() => {});
-      return {
-        entries: providerListEntries(page, quality),
-        title: page.title || "Playlist",
-        ...(rest ? { more: rest } : {}),
-      };
-    };
-    let prepare: () => Intake | null | Promise<Intake | null>;
-    switch (action.type) {
-      case "enqueueWeb":
-        prepare = () => web(action);
-        break;
-      case "enqueueProvider":
-        prepare =
-          action.shape === "atom"
-            ? () => web({ ...action, entryId: SecureRandom.uuidV4Unsafe() })
+    if (
+      action.type !== "enqueueWeb" &&
+      action.type !== "enqueueProvider" &&
+      action.type !== "enqueueRadio"
+    )
+      return;
+    const prepare: () => MediaIntake | null | Promise<MediaIntake | null> =
+      action.type === "enqueueWeb"
+        ? () => intakeWeb(action)
+        : action.type === "enqueueProvider"
+          ? action.shape === "atom"
+            ? () =>
+                intakeWeb({ ...action, entryId: SecureRandom.uuidV4Unsafe() })
             : () =>
-                list(
+                intakeProviderList(
                   action.provider,
                   action.url,
                   action.quality,
                   action.playNow
-                );
-        break;
-      case "enqueueRadio":
-        prepare = () => {
-          const station = radio.getPlayable(action.stationId);
-          return {
-            entry: {
-              id: action.entryId,
-              title: station.title,
-              source: `radio:${action.stationId}`,
-              kind: "radio",
-              endless: true,
-              station: { id: action.stationId, name: station.title },
-              ...station.metadata,
-            },
-          };
-        };
-        break;
-      default:
-        return;
-    }
+                )
+          : () => {
+              const station = radio.getPlayable(action.stationId);
+              return {
+                entry: {
+                  id: action.entryId,
+                  title: station.title,
+                  source: `radio:${action.stationId}`,
+                  kind: "radio",
+                  endless: true,
+                  station: { id: action.stationId, name: station.title },
+                  ...station.metadata,
+                },
+              };
+            };
     return (async () => {
       if (!authorized()) return;
       let coming = prepare();
@@ -5570,7 +6499,7 @@ export async function createHub(options: HubOptions) {
         coming = await coming;
         if (!authorized()) return;
       }
-      if (coming instanceof Promise) coming.catch(() => {});
+      if (coming instanceof Promise) coming.catch(() => undefined);
       const shown =
           action.type === "enqueueProvider" ? action.playbackId : undefined,
         playback = shown
@@ -5590,159 +6519,28 @@ export async function createHub(options: HubOptions) {
       const intent = action.playNow ? session.reservePlay() : undefined;
       const prepared = coming instanceof Promise ? await coming : coming;
       if (!prepared || !authorized()) return;
-      for (const entry of "entry" in prepared
-        ? [prepared.entry]
-        : prepared.entries) {
-        const mediaId = playbackMediaId(entry);
-        if (
-          mediaId &&
-          (entry.creator ||
-            entry.collection ||
-            entry.subtitle ||
-            entry.description ||
-            entry.thumbnail)
-        ) {
-          const details = {
-            ...(entry.creator ? { creator: entry.creator } : {}),
-            ...(entry.subtitle ? { subtitle: entry.subtitle } : {}),
-            ...(entry.description ? { description: entry.description } : {}),
-            ...(entry.thumbnail ? { thumbnail: entry.thumbnail } : {}),
-            ...(entry.images ? { images: entry.images } : {}),
-            ...(entry.collection ? { collection: entry.collection } : {}),
-          };
-          try {
-            if (store.enrichHistorySource(mediaId, entry.source, details))
-              invalidate("progress");
-          } catch {}
-        }
-      }
-      if ("entry" in prepared) {
-        const { entry, inspectUrl } = prepared;
-        if (action.type === "enqueueProvider" && action.collection)
-          entry.collection =
-            providers.cachedItem(action.url, action.collection)?.collection ??
-            action.collection;
-        if (intent !== undefined)
-          session.playNewEntries([entry], {
-            intent,
-            startAt: prepared.fromStart ? 0 : undefined,
-            authorize,
-            playedBy,
-          });
-        else
-          void session.command(
-            {
-              type: "enqueue",
-              entry,
-              ...(action.placement ? { placement: action.placement } : {}),
-            },
-            authorize,
-            playedBy
-          );
-        if (entry.source.startsWith("web:")) {
-          void metadata
-            .load(entry.source.slice(4))
-            .then((details) => {
-              if (!closed && Object.keys(details).length) {
-                authorize();
-                holding(entry.id)?.session.enrichEntry(
-                  entry.id,
-                  entry.source,
-                  details,
-                  true
-                );
-              }
-            })
-            .catch(() => {});
-        }
-        if (inspectUrl) {
-          const controller = new AbortController();
-          inspections.set(entry.id, controller);
-          const state = stateOf(playback);
-          const resolution =
-            playback.pending?.resolved.playbackId === state.player.playbackId
-              ? playback.pending.resolved
-              : playback.resolved;
-          const resolving =
-            state.currentEntryId === entry.id &&
-            resolution?.playbackId === state.player.playbackId
-              ? resolution.media
-              : undefined;
-          void (async () => {
-            const details = await resolving?.then(
-              (media) => media.metadata,
-              () => undefined
-            );
-            controller.signal.throwIfAborted();
-            return (
-              details ??
-              inspectWebMedia(
-                inspectUrl,
-                controller.signal,
-                await streamingCommunityOrigin(inspectUrl)
-              )
-            );
-          })()
-            .then((details) => {
-              if (!closed && !controller.signal.aborted) {
-                authorize();
-                holding(entry.id)?.session.enrichEntry(
-                  entry.id,
-                  entry.source,
-                  details
-                );
-              }
-            })
-            .catch(() => {})
-            .finally(() => {
-              if (inspections.get(entry.id) === controller)
-                inspections.delete(entry.id);
-            });
-        }
-      } else {
-        if (intent !== undefined) {
-          const entries = prepared.entries.map((entry) => ({
-            ...entry,
-            id: SecureRandom.uuidV4Unsafe(),
-          }));
-          session.playNewEntries(entries.slice(0, 1), {
-            intent,
-            startAt: 0,
-            authorize,
-            playedBy,
-            continuation: { title: prepared.title, entries: entries.slice(1) },
-          });
-          const more = prepared.more;
-          if (more)
-            void session
-              .extendContinuation(
-                entries.at(-1)!.id,
-                more.then((part) => part.entries)
-              )
-              .then(async (extended) => {
-                if (!extended) return;
-                const { entries: later, short } = await more;
-                if (!short) return;
-                const total = entries.length + later.length;
-                session.notice(
-                  playedBy ?? playbackActor(null)!,
-                  `Playing ${total} tracks, the rest stay on the list's page`,
-                  "list-short",
-                  actor
-                );
-              })
-              .catch(() => {});
-        } else {
-          const room = 500 - stateOf(playback).queue.length;
-          session.loadQueue(
-            room > 0 ? prepared.entries.slice(0, room) : prepared.entries,
-            "append",
-            authorize,
-            playedBy,
-            action.placement
-          );
-        }
-      }
+      enrichQueuedHistory(
+        "entry" in prepared ? [prepared.entry] : prepared.entries
+      );
+      if ("entry" in prepared)
+        applyQueuedSingle(
+          playback,
+          action,
+          prepared,
+          intent,
+          authorize,
+          playedBy
+        );
+      else
+        applyQueuedList(
+          playback,
+          action,
+          prepared,
+          intent,
+          authorize,
+          playedBy,
+          actor
+        );
     })();
   };
 
@@ -5784,7 +6582,7 @@ export async function createHub(options: HubOptions) {
       handle: (
         body: Record<string, unknown>,
         respond: Respond
-      ) => Promise<Response>
+      ) => Response | Promise<Response>
     ) =>
     async (request: Request) => {
       if (!allowed(request, true))
@@ -5812,10 +6610,10 @@ export async function createHub(options: HubOptions) {
       }
       if (!store.remoteControlEnabled())
         return respond({ error: REMOTES_OFF(store.installationName()) }, 503);
-      if (!Predicate.isObjectOrArray(body))
+      if (!isJsonObject(body))
         return respond({ error: "Invalid pairing request." }, 400);
       try {
-        return await handle(body as Record<string, unknown>, respond);
+        return await handle(body, respond);
       } catch (error) {
         return cors(request, failure(error, STORAGE_ERROR("this device")));
       }
@@ -5860,7 +6658,7 @@ export async function createHub(options: HubOptions) {
             },
             403
           ),
-    "POST /api/pair": publicPairing(async (body, respond) => {
+    "POST /api/pair": publicPairing((body, respond) => {
       if (Date.now() - pairWindow >= 60_000) {
         pairWindow = Date.now();
         wrongCodes = 0;
@@ -5891,40 +6689,764 @@ export async function createHub(options: HubOptions) {
         installationId: store.installationId(),
       });
     }),
-    "POST /api/pair/tv": publicPairing(async (body, respond) =>
+    "POST /api/pair/tv": publicPairing((body, respond) =>
       respond(tvPairing.request(body.id, body.name))
     ),
-    "POST /api/pair/tv/poll": publicPairing(async (body, respond) =>
+    "POST /api/pair/tv/poll": publicPairing((body, respond) =>
       respond(tvPairing.collect(body.code, body.secret))
     ),
   };
-  const api = publishWrites(async (request, upgrade) => {
-    const url = new URL(request.url);
-    const upload = url.pathname === "/api/live/upload";
-    const websocket = url.pathname === "/api/ws" || upload;
-    if (!allowed(request, websocket))
-      return json(
-        {
-          error:
-            "This address doesn't work. Open Couch at the address it shows.",
-        },
-        403
+  const handleLocalRelaySetting = async (
+    request: Request,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ) => {
+    const refused = administrator();
+    if (refused) return refused;
+    if (request.method === "GET")
+      return cors(request, json(localRelay.state()));
+    if (request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
       );
-    if (request.method === "OPTIONS")
+    try {
+      const enabled = await settingField(request, "enabled");
+      if (typeof enabled !== "boolean")
+        throw new ControllerError("Choose whether to run the built-in relay.");
+      if (!options.managedLan)
+        throw new ControllerError(
+          "The built-in relay requires Couch's managed LAN listener."
+        );
+      stillAdministrator();
+      store.saveLocalRelayEnabled(enabled);
+      await localRelay.setEnabled(enabled);
+      return cors(request, json(localRelay.state()));
+    } catch (error) {
+      return cors(
+        request,
+        failure(error, "Couldn't save the local relay setting.")
+      );
+    }
+  };
+  const handleAirPlaySetting = async (
+    request: Request,
+    url: URL,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ) => {
+    const refused = administrator();
+    if (refused) return refused;
+    if (request.method === "GET" && url.pathname === "/api/settings/airplay")
+      return cors(request, json(airplay.state()));
+    if (request.method !== "POST")
       return cors(
         request,
         new Response(null, {
-          status: 204,
+          status: 405,
           headers: {
-            "Access-Control-Allow-Methods": "GET, POST, DELETE",
-            "Access-Control-Allow-Headers": "Authorization, Content-Type",
-            "Access-Control-Max-Age": "600",
-            ...(url.pathname === "/api/audio/session"
-              ? { "Access-Control-Allow-Credentials": "true" }
-              : {}),
+            Allow:
+              url.pathname === "/api/settings/airplay" ? "GET, POST" : "POST",
           },
         })
       );
+    try {
+      if (url.pathname.endsWith("/code")) {
+        stillAdministrator();
+        store.newAirPlayCode();
+        await airplay.renew();
+      } else if (url.pathname.endsWith("/ask-code")) {
+        const askCode = await settingField(request, "enabled");
+        if (typeof askCode !== "boolean")
+          throw new ControllerError("Choose whether AirPlay asks for a code.");
+        stillAdministrator();
+        store.saveAirPlayAskCode(askCode);
+        await airplay.renew();
+      } else {
+        const enabled = await settingField(request, "enabled");
+        if (typeof enabled !== "boolean")
+          throw new ControllerError("Choose whether to receive AirPlay.");
+        const { status: airplayStatus, error } = airplay.state();
+        if (
+          enabled &&
+          (airplayStatus === "unsupported" || airplayStatus === "unavailable")
+        )
+          throw new ControllerError(error ?? "AirPlay isn't available.", 409);
+        stillAdministrator();
+        store.saveAirPlayEnabled(enabled);
+        await airplay.setEnabled(enabled);
+      }
+      stillAdministrator();
+      return cors(request, json(airplay.state()));
+    } catch (error) {
+      return cors(
+        request,
+        failure(error, "Couldn't save the AirPlay setting.")
+      );
+    }
+  };
+  const handleLiveRelaySetting = async (
+    request: Request,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ) => {
+    const refused = administrator();
+    if (refused) return refused;
+    if (request.method === "GET") return cors(request, json(relaySettings()));
+    if (request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
+      );
+    try {
+      const relay = parseLiveRelay(await settingField(request, "relay"));
+      stillAdministrator();
+      store.saveLiveRelay(relay);
+      savedRelay = relay;
+      publishIce();
+      return cors(request, json(relaySettings()));
+    } catch (error) {
+      return cors(request, failure(error, "Couldn't save the live relay."));
+    }
+  };
+  const handleLiveUpload = async (
+    request: Request,
+    url: URL,
+    upgrade: Upgrade<SocketData>,
+    trusted: boolean,
+    uploadDeviceId: string,
+    identity: () => DeviceIdentity | null
+  ) => {
+    const sourceId = url.searchParams.get("sourceId") ?? "",
+      key = url.searchParams.get("key") ?? "",
+      uploadId = url.searchParams.get("uploadId") ?? undefined;
+    if (!live.acceptsUpload(sourceId, uploadDeviceId, key, uploadId))
+      return json({ error: "This capture upload is not authorized." }, 403);
+    if (
+      trusted &&
+      loopbackPeer(requestPeer(request)) &&
+      request.headers.has(directUploadHeader) &&
+      live.source(sourceId)?.audioDelivery === "pcm"
+    ) {
+      const location = await sendspin.directUpload(sourceId);
+      return location
+        ? new Response(null, { status: 307, headers: { Location: location } })
+        : json({ error: "The capture upload is no longer available." }, 409);
+    }
+    return upgrade((socket) => {
+      const source = live.source(sourceId);
+      const admitted = () => {
+        const current = identity();
+        return (
+          !!current &&
+          (trusted || current.device?.id === uploadDeviceId) &&
+          live.source(sourceId) === source &&
+          live.acceptsUpload(sourceId, uploadDeviceId, key, uploadId)
+        );
+      };
+      if (!admitted()) {
+        socket.close(1008, "The capture upload is no longer authorized.");
+        return;
+      }
+      socket.on("message", () => {
+        if (!admitted())
+          socket.close(1008, "The capture upload is no longer authorized.");
+      });
+      if (
+        !(source?.audioDelivery === "pcm"
+          ? sendspin.acceptSource(socket, sourceId)
+          : liveStreams.accept(sourceId, socket))
+      )
+        socket.close(1008, "The capture upload is no longer available.");
+    })
+      ? undefined
+      : json({ error: "WebSocket upgrade required." }, 426);
+  };
+  const handleLiveAudioSetting = async (
+    request: Request,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ) => {
+    const refused = administrator();
+    if (refused) return refused;
+    if (request.method === "GET")
+      return cors(request, json(store.liveAudioSettings()));
+    if (request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
+      );
+    try {
+      const settings = await settingField(request, "settings");
+      stillAdministrator();
+      store.saveLiveAudioSettings(settings);
+      broadcast();
+      return cors(request, json(store.liveAudioSettings()));
+    } catch (error) {
+      return cors(request, failure(error, "Couldn't save the audio settings."));
+    }
+  };
+  const disableNetworkSharing = () => {
+    for (const device of store.devices())
+      if (device.role !== "host") sendspin.drop(device.id);
+    for (const socket of sockets)
+      if (!socket.data.trusted) {
+        sockets.delete(socket);
+        socket.close(4003, "Sharing is off. Your pairing is remembered.");
+      }
+    for (const playback of all()) {
+      playback.outputs = playback.outputs.map((output) =>
+        output.deviceId === hostId() ? { ...output, local: true } : output
+      );
+      if (playback.held?.deviceId === hostId())
+        playback.held = { ...playback.held, local: true };
+    }
+  };
+  const handleSharingSetting = async (
+    request: Request,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ) => {
+    if (request.method === "GET")
+      return cors(request, json({ enabled: store.remoteControlEnabled() }));
+    if (request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
+      );
+    const refused = administrator();
+    if (refused) return refused;
+    try {
+      const enabled = await settingField(request, "enabled");
+      if (typeof enabled !== "boolean")
+        throw new ControllerError("Choose whether to share on the network.");
+      stillAdministrator();
+      if (
+        enabled
+          ? !store.remoteControlEnabled()
+          : loopbackPeer(requestPeer(request))
+      )
+        await lan?.setEnabled(enabled);
+      store.saveRemoteControlEnabled(enabled);
+      void airplay.refresh();
+      if (!enabled && lan && !loopbackPeer(requestPeer(request)))
+        void lan
+          .setEnabled(
+            false,
+            // oxlint-disable-next-line promise/avoid-new -- it comes later, and something else waits for it
+            new Promise<void>((resolve) => afterResponse(request, resolve))
+          )
+          .catch((reason: unknown) =>
+            logFailure("Couch: couldn't stop the LAN listener.", reason)
+          );
+      if (!enabled) disableNetworkSharing();
+      applyConsent();
+      invalidate("devices");
+      return cors(request, json({ enabled }));
+    } catch (error) {
+      return cors(
+        request,
+        errorAnswer(error, "Couldn't save Share on network.")
+      );
+    }
+  };
+  const handleHttpSetting = async (
+    request: Request,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ) => {
+    if (!options.managedLan)
+      return cors(
+        request,
+        json(
+          { error: "HTTP connections need Couch's managed LAN listener." },
+          404
+        )
+      );
+    if (request.method === "GET")
+      return cors(request, json({ enabled: allowLanHttp }));
+    if (request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
+      );
+    const refused = administrator();
+    if (refused) return refused;
+    try {
+      const enabled = await settingField(request, "enabled");
+      if (typeof enabled !== "boolean")
+        throw new ControllerError("Choose whether to allow HTTP connections.");
+      stillAdministrator();
+      store.saveAllowLanHttp(enabled);
+      allowLanHttp = enabled;
+      lan?.server?.setAllowHttp(enabled, request);
+      publishLanUrls();
+      invalidate("devices");
+      return cors(request, json({ enabled }));
+    } catch (error) {
+      return cors(
+        request,
+        errorAnswer(error, "Couldn't save HTTP connections.")
+      );
+    }
+  };
+  const handleTvModeSetting = async (
+    request: Request,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ) => {
+    if (request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "POST" } })
+      );
+    const refused = administrator();
+    if (refused) return refused;
+    try {
+      const enabled = await settingField(request, "enabled");
+      if (typeof enabled !== "boolean")
+        throw new ControllerError("Choose whether to use TV mode.");
+      if (tvAppliance)
+        throw new ControllerError(
+          `TV mode is set by ${store.installationName()}'s launcher.`,
+          409
+        );
+      if (!options.nativeTvMode)
+        throw new ControllerError("TV mode needs the Couch app.", 409);
+      stillAdministrator();
+      await options.nativeTvMode(enabled);
+      return cors(request, json({ enabled }));
+    } catch (error) {
+      return cors(request, errorAnswer(error, "Couldn't change TV mode."));
+    }
+  };
+  const retainPreviousOrigin = (
+    request: Request,
+    previous: string,
+    alias: string
+  ) => {
+    const previousAlias = previous
+      ? secureOrigin(
+          originDomainUrl(previous, port, !previous.startsWith("http://")),
+          port
+        )
+      : "";
+    const usingPreviousAlias =
+      previousAlias &&
+      (request.headers.get("host")?.toLowerCase() ===
+        new URL(previousAlias).host ||
+        request.headers.get("origin") === previousAlias);
+    if (
+      usingPreviousAlias &&
+      previousAlias !== (alias && secureOrigin(alias, port))
+    )
+      retainedOrigins.add(previousAlias);
+  };
+  const handleOriginDomainSetting = async (
+    request: Request,
+    caller: DeviceIdentity,
+    identity: () => DeviceIdentity | null
+  ) => {
+    if (!options.managedLan || caller.authority === "controller")
+      return cors(request, json({ error: ADMIN_ONLY }, 403));
+    if (request.method === "GET") {
+      await lan?.refresh().catch(() => undefined);
+      return cors(request, json(originSettings()));
+    }
+    if (request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
+      );
+    try {
+      const value = await settingField(request, "domain");
+      if (typeof value !== "string")
+        throw new ControllerError("Enter a network address.");
+      const domain = value.trim();
+      const alias = domain ? originDomainUrl(domain, port) : "";
+      if (alias)
+        try {
+          await lan?.validateAlias(alias);
+        } catch (error) {
+          throw new ControllerError(
+            error instanceof Error
+              ? error.message
+              : "That address isn't available."
+          );
+        }
+      if (identity()?.authority === "controller" || !identity())
+        throw new ControllerError(NO_LONGER_ADMIN, 403);
+      const previous = store.originDomain() || suggestedDomain;
+      store.saveOriginDomain(alias);
+      retainPreviousOrigin(request, previous, alias);
+      await lan?.refresh().catch(() => undefined);
+      return cors(request, json(originSettings()));
+    } catch (error) {
+      return cors(
+        request,
+        failure(error, "Couldn't save the network address.")
+      );
+    }
+  };
+  const handleTvPairRoute = (
+    request: Request,
+    tvRequest: string,
+    administrator: () => Response | null
+  ) => {
+    const refused = administrator();
+    if (refused) return refused;
+    if (request.method !== "GET" && request.method !== "POST")
+      return cors(
+        request,
+        new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
+      );
+    try {
+      return cors(
+        request,
+        json(
+          request.method === "GET"
+            ? tvPairing.describe(tvRequest)
+            : tvPairing.approve(tvRequest)
+        )
+      );
+    } catch (error) {
+      return cors(request, failure(error, STORAGE_ERROR("this device")));
+    }
+  };
+  const handleEarlySettingRoute = async (
+    request: Request,
+    url: URL,
+    caller: DeviceIdentity,
+    identity: () => DeviceIdentity | null,
+    administrator: () => Response | null,
+    stillAdministrator: () => void
+  ): Promise<Response | undefined> => {
+    switch (url.pathname) {
+      case "/api/settings/live-relay/local":
+        return await handleLocalRelaySetting(
+          request,
+          administrator,
+          stillAdministrator
+        );
+      case "/api/settings/airplay":
+      case "/api/settings/airplay/code":
+      case "/api/settings/airplay/ask-code":
+        return await handleAirPlaySetting(
+          request,
+          url,
+          administrator,
+          stillAdministrator
+        );
+      case "/api/settings/live-relay":
+        return await handleLiveRelaySetting(
+          request,
+          administrator,
+          stillAdministrator
+        );
+      case "/api/settings/live-audio":
+        return await handleLiveAudioSetting(
+          request,
+          administrator,
+          stillAdministrator
+        );
+      case "/api/settings/sharing":
+        return await handleSharingSetting(
+          request,
+          administrator,
+          stillAdministrator
+        );
+      case "/api/settings/http":
+        return await handleHttpSetting(
+          request,
+          administrator,
+          stillAdministrator
+        );
+      case "/api/settings/tv-mode":
+        return await handleTvModeSetting(
+          request,
+          administrator,
+          stillAdministrator
+        );
+      case "/api/settings/origin-domain":
+        return await handleOriginDomainSetting(request, caller, identity);
+      default:
+        return undefined;
+    }
+  };
+  const handleEarlyApiRoute = async (
+    request: Request,
+    url: URL,
+    token: string,
+    caller: DeviceIdentity,
+    identity: () => DeviceIdentity | null
+  ): Promise<Response | undefined> => {
+    if (url.pathname === "/api/live/ice-servers")
+      return cors(
+        request,
+        request.method === "GET"
+          ? json(iceServers())
+          : new Response(null, { status: 405, headers: { Allow: "GET" } })
+      );
+    if (url.pathname === "/api/audio/session" && request.method === "POST") {
+      const response = cors(request, new Response(null, { status: 204 }));
+      response.headers.set(
+        "Set-Cookie",
+        `couch_audio=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/sendspin${url.protocol === "https:" ? "; Secure" : ""}`
+      );
+      response.headers.set("Access-Control-Allow-Credentials", "true");
+      return response;
+    }
+    const administrator = () =>
+      caller.authority === "controller"
+        ? cors(request, json({ error: ADMIN_ONLY }, 403))
+        : null;
+    const stillAdministrator = () => {
+      const current = identity();
+      if (!current || current.authority === "controller")
+        throw new ControllerError(NO_LONGER_ADMIN, 403);
+    };
+    const setting = await handleEarlySettingRoute(
+      request,
+      url,
+      caller,
+      identity,
+      administrator,
+      stillAdministrator
+    );
+    if (setting) return setting;
+    const tvRequest = /^\/api\/pair\/tv\/(?<code>\d{6})$/u.exec(
+      url.pathname
+    )?.[1];
+    if (tvRequest) return handleTvPairRoute(request, tvRequest, administrator);
+    if (url.pathname === "/api/build" && request.method === "GET")
+      return cors(request, json(buildInfo));
+    if (url.pathname === "/api/devices/me" && request.method === "GET")
+      return cors(request, await devices.handle(request, identity));
+    return undefined;
+  };
+  const isDevicePlaying = (id: string) =>
+    id === "host"
+      ? ["loading", "playing", "paused"].includes(status())
+      : live.sources().some((source) => source.deviceId === id) ||
+        all().some(
+          (playback) =>
+            ["loading", "playing", "paused"].includes(
+              stateOf(playback).player.status
+            ) &&
+            (playback.outputs.some((output) => output.deviceId === id) ||
+              playback.held?.deviceId === id)
+        );
+  const handleDeviceSettingsRoute = async (
+    request: Request,
+    url: URL,
+    currentIdentity: () => DeviceIdentity | null,
+    playedBy: PlaybackActor | undefined
+  ): Promise<Response | undefined> => {
+    if (url.pathname === "/api/settings/streamingcommunity")
+      return cors(
+        request,
+        await streamingCommunitySettings.handle(request, currentIdentity)
+      );
+    if (url.pathname === "/api/settings/startup")
+      return cors(request, await startup.handle(request, currentIdentity));
+    if (/^\/api\/bluetooth(?:\/|$)/u.test(url.pathname))
+      return cors(
+        request,
+        await bluetoothSettings(
+          request,
+          currentIdentity,
+          options.nativeBluetooth
+        )
+      );
+    if (/^\/api\/sound(?:\/|$)/u.test(url.pathname))
+      return cors(request, await sound.handle(request, currentIdentity));
+    if (/^\/api\/display(?:\/|$)/u.test(url.pathname))
+      return cors(
+        request,
+        await displaySettings(request, currentIdentity, options.nativeDisplay)
+      );
+    if (/^\/api\/updates(?:\/|$)/u.test(url.pathname))
+      return cors(
+        request,
+        await updateSettings(
+          request,
+          currentIdentity,
+          invokeUpdate,
+          updateTargets,
+          {
+            releases: releaseHistory,
+            helpers: options.helperUpdates,
+            playing: isDevicePlaying,
+          }
+        )
+      );
+    if (/^\/api\/appearance(?:\/|$)/u.test(url.pathname))
+      return cors(request, await appearance.handle(request, currentIdentity));
+    if (/^\/api\/iptv(?:\/|$)/u.test(url.pathname))
+      return cors(
+        request,
+        await guide.handle(request, currentIdentity, playedBy)
+      );
+    if (
+      /^\/api\/devices(?:\/|$)/u.test(url.pathname) ||
+      url.pathname === "/api/settings" ||
+      url.pathname === "/api/settings/setup"
+    )
+      return cors(request, await devices.handle(request, currentIdentity));
+    if (
+      /^\/api\/radio\/(?:avoid(?:\/programmes)?|programmes|sources|playlists(?:\/[\w-]{1,80}(?:\/refresh)?)?)$/u.test(
+        url.pathname
+      )
+    )
+      return cors(
+        request,
+        await radioSettings.handle(request, currentIdentity)
+      );
+    return undefined;
+  };
+  const handleAutoplayRoute = (
+    request: Request,
+    url: URL,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined
+  ) => {
+    try {
+      authorize();
+      const playback = playbacks.get(url.searchParams.get("playback") ?? "");
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      if (!playback) throw new ControllerError("Playback changed.", 404);
+      requirePlayback(playback, playedBy?.deviceId ?? hostId());
+      if (!Number.isSafeInteger(offset) || offset < 0)
+        throw new ControllerError("Invalid offset.", 400);
+      return cors(request, json(playback.session.autoplayPage(offset)));
+    } catch (error) {
+      return cors(
+        request,
+        failure(error, "Couldn't read what plays next. Try again.")
+      );
+    }
+  };
+  const handlePlaybackPreviewRoute = async (
+    request: Request,
+    url: URL,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined
+  ) => {
+    const playbackId = url.searchParams.get("playbackId") ?? "";
+    const playback = playing(playbackId);
+    const preview = playback?.preview;
+    const reading = new Request(request, {
+      signal: AbortSignal.any([
+        request.signal,
+        shutdown.signal,
+        ...(preview ? [preview.controller.signal] : []),
+      ]),
+    });
+    return cors(
+      request,
+      await playbackPreviewResponse(
+        reading,
+        async () => {
+          const resolvedMedia = await preview?.resolved.media;
+          return resolvedMedia?.preview;
+        },
+        () => {
+          authorize();
+          if (
+            !playback ||
+            !playback.outputs.length ||
+            playing(playbackId) !== playback ||
+            preview !== playback.preview ||
+            preview?.resolved.playbackId !== playbackId
+          )
+            throw new ControllerError("Playback changed.", 404);
+          requirePlayback(playback, playedBy?.deviceId ?? hostId());
+        }
+      )
+    );
+  };
+  const handleDeviceMediaRoute = async (
+    request: Request,
+    url: URL,
+    trusted: boolean,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined
+  ) => {
+    if (url.pathname === "/api/identified-songs") {
+      if (!playedBy)
+        return cors(request, json({ error: "Pair this device first." }, 401));
+      return cors(
+        request,
+        await songIdentification.handle(request, authorize, playedBy)
+      );
+    }
+    if (/^\/api\/for-later(?:\/|$)/u.test(url.pathname))
+      return cors(request, await forLater.handle(request, authorize, playedBy));
+    if (/^\/api\/hidden(?:\/|$)/u.test(url.pathname))
+      return cors(request, await hidden.handle(request, authorize));
+    if (url.pathname === "/api/new")
+      return cors(request, await whatsNew.handle(request, authorize));
+    if (/^\/api\/saved(?:\/|$)/u.test(url.pathname))
+      return cors(request, await saved.handle(request, authorize));
+    if (/^\/api\/home(?:\/|$)/u.test(url.pathname)) {
+      const pairedAt = playedBy && store.device(playedBy.deviceId)?.createdAt;
+      return cors(request, await home.handle(request, authorize, pairedAt));
+    }
+    if (url.pathname === "/api/autoplay" && request.method === "GET")
+      return handleAutoplayRoute(request, url, authorize, playedBy);
+    if (url.pathname === "/api/playback-preview")
+      return await handlePlaybackPreviewRoute(
+        request,
+        url,
+        authorize,
+        playedBy
+      );
+    if (url.pathname === "/api/artwork")
+      return cors(
+        request,
+        await artworkResponse(request, authorize, (address) =>
+          currentPicture(address, healStreamingCommunity)
+        )
+      );
+    if (url.pathname === "/api/subtitles")
+      return cors(
+        request,
+        await subtitles.handle(request, () => {
+          authorize();
+          const playback = playing(url.searchParams.get("playbackId") ?? "");
+          if (playback) {
+            requireProgramme(playback, playedBy?.deviceId ?? hostId());
+            if (mpvPlayback === playback)
+              throw new ControllerError("Subtitle files don't work here.", 409);
+          }
+        })
+      );
+    return cors(
+      request,
+      await (/^\/api\/playlists(?:\/|$)/u.test(url.pathname)
+        ? playlists.handle(request, authorize, playedBy)
+        : url.pathname.startsWith("/api/providers/")
+          ? providers.handle(request, authorize)
+          : catalog.handle(request, trusted, authorize, playedBy))
+    );
+  };
+  const identifyWebsocketDevice = (
+    token: string,
+    trusted: boolean,
+    deviceParam: string | null
+  ) => {
+    const previous = trusted ? null : store.deviceForToken(token);
+    if (store.identify(trusted ? null : token, deviceParam)) {
+      if (previous) retireDevice(previous.id, previous.name);
+      invalidate("devices");
+    }
+  };
+  const resolveApiCaller = (
+    request: Request,
+    url: URL,
+    websocket: boolean,
+    upload: boolean
+  ) => {
     const token = websocket
       ? (url.searchParams.get("token") ?? "")
       : (request.headers.get("authorization")?.replace(/^Bearer /u, "") ?? "");
@@ -5932,10 +7454,12 @@ export async function createHub(options: HubOptions) {
       token === options.hostToken &&
       (!options.managedLan || loopbackPeer(requestPeer(request)));
     if (!trusted && !store.remoteControlEnabled())
-      return cors(
-        request,
-        json({ error: REMOTES_OFF(store.installationName()) }, 503)
-      );
+      return {
+        response: cors(
+          request,
+          json({ error: REMOTES_OFF(store.installationName()) }, 503)
+        ),
+      };
     const identity = (): DeviceIdentity | null => {
       if (closed) return null;
       if (trusted)
@@ -5954,698 +7478,1746 @@ export async function createHub(options: HubOptions) {
           }
         : null;
     };
-    if (websocket && !upload) {
-      const previous = trusted ? null : store.deviceForToken(token);
-      if (
-        store.identify(trusted ? null : token, url.searchParams.get("device"))
-      ) {
-        if (previous) retireDevice(previous.id, previous.name);
-        invalidate("devices");
-      }
-    }
+    if (websocket && !upload)
+      identifyWebsocketDevice(token, trusted, url.searchParams.get("device"));
     const caller = identity();
-    if (!caller)
-      return cors(request, json({ error: "Pair this device first." }, 401));
-    if (url.pathname === "/api/live/ice-servers")
+    const callerDeviceId = trusted ? null : (caller?.device?.id ?? null);
+    if (!caller || (!trusted && !callerDeviceId))
+      return {
+        response: cors(
+          request,
+          json({ error: "Pair this device first." }, 401)
+        ),
+      };
+    return { token, trusted, identity, caller, callerDeviceId };
+  };
+  const handleDeviceApiRequest = async (
+    request: Request,
+    url: URL,
+    upgrade: Upgrade<SocketData>,
+    websocket: boolean,
+    trusted: boolean,
+    callerDeviceId: string | null,
+    identity: () => DeviceIdentity | null
+  ) => {
+    let on: PlayOutput[] = [];
+    try {
+      if (!websocket && /\/(?:load|play)$/u.test(url.pathname))
+        on = parsePlayOn(url.searchParams.getAll("on"));
+    } catch (error) {
       return cors(
         request,
-        request.method === "GET"
-          ? json(iceServers())
-          : new Response(null, { status: 405, headers: { Allow: "GET" } })
+        json(
+          { error: error instanceof Error ? error.message : String(error) },
+          400
+        )
       );
-    const administrator = () =>
-      caller.authority === "controller"
-        ? cors(request, json({ error: ADMIN_ONLY }, 403))
-        : null;
-    const stillAdministrator = () => {
+    }
+    const playedBy = playingOn(
+      playbackActor(callerDeviceId, request.headers.get(tabHeader)),
+      on
+    );
+    const authorize = () => {
       const current = identity();
-      if (!current || current.authority === "controller")
-        throw new ControllerError(NO_LONGER_ADMIN, 403);
+      if (!current || (!trusted && current.device?.id !== callerDeviceId))
+        throw new ControllerError("This device was removed. Pair again.", 401);
     };
-    if (url.pathname === "/api/settings/live-relay/local") {
-      const refused = administrator();
-      if (refused) return refused;
-      if (request.method === "GET")
-        return cors(request, json(localRelay.state()));
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
-        );
-      try {
-        const enabled = await settingField(request, "enabled");
-        if (typeof enabled !== "boolean")
-          throw new ControllerError(
-            "Choose whether to run the built-in relay."
-          );
-        if (!options.managedLan)
-          throw new ControllerError(
-            "The built-in relay requires Couch's managed LAN listener."
-          );
-        stillAdministrator();
-        store.saveLocalRelayEnabled(enabled);
-        await localRelay.setEnabled(enabled);
-        return cors(request, json(localRelay.state()));
-      } catch (error) {
-        return cors(
-          request,
-          failure(error, "Couldn't save the local relay setting.")
-        );
-      }
-    }
     if (
-      url.pathname === "/api/settings/airplay" ||
-      url.pathname === "/api/settings/airplay/code" ||
-      url.pathname === "/api/settings/airplay/ask-code"
-    ) {
-      const refused = administrator();
-      if (refused) return refused;
-      if (request.method === "GET" && url.pathname === "/api/settings/airplay")
-        return cors(request, json(airplay.state()));
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, {
-            status: 405,
-            headers: {
-              Allow:
-                url.pathname === "/api/settings/airplay" ? "GET, POST" : "POST",
-            },
-          })
-        );
+      websocket &&
+      buildInfo.packaged &&
+      buildKey(buildInfo) !== url.searchParams.get("build")
+    )
+      return cors(request, json({ error: VERSION_MISMATCH }, 409));
+    if (callerDeviceId) store.touchDevice(callerDeviceId);
+    if (!websocket) {
       try {
-        if (url.pathname.endsWith("/code")) {
-          stillAdministrator();
-          store.newAirPlayCode();
-          await airplay.renew();
-        } else if (url.pathname.endsWith("/ask-code")) {
-          const askCode = await settingField(request, "enabled");
-          if (typeof askCode !== "boolean")
-            throw new ControllerError(
-              "Choose whether AirPlay asks for a code."
-            );
-          stillAdministrator();
-          store.saveAirPlayAskCode(askCode);
-          await airplay.renew();
-        } else {
-          const enabled = await settingField(request, "enabled");
-          if (typeof enabled !== "boolean")
-            throw new ControllerError("Choose whether to receive AirPlay.");
-          const { status: airplayStatus, error } = airplay.state();
-          if (
-            enabled &&
-            (airplayStatus === "unsupported" || airplayStatus === "unavailable")
-          )
-            throw new ControllerError(error!, 409);
-          stillAdministrator();
-          store.saveAirPlayEnabled(enabled);
-          await airplay.setEnabled(enabled);
-        }
-        stillAdministrator();
-        return cors(request, json(airplay.state()));
-      } catch (error) {
-        return cors(
+        const settingsResponse = await handleDeviceSettingsRoute(
           request,
-          failure(error, "Couldn't save the AirPlay setting.")
+          url,
+          identity,
+          playedBy
         );
-      }
-    }
-    if (url.pathname === "/api/settings/live-relay") {
-      const refused = administrator();
-      if (refused) return refused;
-      if (request.method === "GET") return cors(request, json(relaySettings()));
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
-        );
-      try {
-        const relay = parseLiveRelay(await settingField(request, "relay"));
-        stillAdministrator();
-        store.saveLiveRelay(relay);
-        savedRelay = relay;
-        publishIce();
-        return cors(request, json(relaySettings()));
-      } catch (error) {
-        return cors(request, failure(error, "Couldn't save the live relay."));
-      }
-    }
-    if (upload) {
-      const sourceId = url.searchParams.get("sourceId") ?? "",
-        key = url.searchParams.get("key") ?? "",
-        uploadId = url.searchParams.get("uploadId") ?? undefined;
-      if (
-        !live.acceptsUpload(
-          sourceId,
-          trusted ? hostId() : caller.device!.id,
-          key,
-          uploadId
-        )
-      )
-        return json({ error: "This capture upload is not authorized." }, 403);
-      if (
-        trusted &&
-        loopbackPeer(requestPeer(request)) &&
-        request.headers.has(directUploadHeader) &&
-        live.source(sourceId)?.audioDelivery === "pcm"
-      ) {
-        const location = await sendspin.directUpload(sourceId);
-        return location
-          ? new Response(null, { status: 307, headers: { Location: location } })
-          : json({ error: "The capture upload is no longer available." }, 409);
-      }
-      return upgrade((socket) => {
-        const source = live.source(sourceId),
-          deviceId = trusted ? hostId() : caller.device!.id;
-        const admitted = () => {
-          const current = identity();
-          return (
-            !!current &&
-            (trusted || current.device?.id === deviceId) &&
-            live.source(sourceId) === source &&
-            live.acceptsUpload(sourceId, deviceId, key, uploadId)
-          );
-        };
-        if (!admitted())
-          return void socket.close(
-            1008,
-            "The capture upload is no longer authorized."
-          );
-        socket.on("message", () => {
-          if (!admitted())
-            socket.close(1008, "The capture upload is no longer authorized.");
-        });
-        if (
-          !(source?.audioDelivery === "pcm"
-            ? sendspin.acceptSource(socket, sourceId)
-            : liveStreams.accept(sourceId, socket))
-        )
-          socket.close(1008, "The capture upload is no longer available.");
-      })
-        ? undefined
-        : json({ error: "WebSocket upgrade required." }, 426);
-    }
-    if (url.pathname === "/api/audio/session" && request.method === "POST") {
-      const response = cors(request, new Response(null, { status: 204 }));
-      response.headers.set(
-        "Set-Cookie",
-        `couch_audio=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/sendspin${url.protocol === "https:" ? "; Secure" : ""}`
-      );
-      response.headers.set("Access-Control-Allow-Credentials", "true");
-      return response;
-    }
-    if (url.pathname === "/api/settings/live-audio") {
-      const refused = administrator();
-      if (refused) return refused;
-      if (request.method === "GET")
-        return cors(request, json(store.liveAudioSettings()));
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
-        );
-      try {
-        const settings = await settingField(request, "settings");
-        stillAdministrator();
-        store.saveLiveAudioSettings(settings);
-        broadcast();
-        return cors(request, json(store.liveAudioSettings()));
-      } catch (error) {
-        return cors(
-          request,
-          failure(error, "Couldn't save the audio settings.")
-        );
-      }
-    }
-    if (url.pathname === "/api/settings/sharing") {
-      if (request.method === "GET")
-        return cors(request, json({ enabled: store.remoteControlEnabled() }));
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
-        );
-      const refused = administrator();
-      if (refused) return refused;
-      try {
-        const enabled = await settingField(request, "enabled");
-        if (typeof enabled !== "boolean")
-          throw new ControllerError("Choose whether to share on the network.");
-        stillAdministrator();
-        if (
-          enabled
-            ? !store.remoteControlEnabled()
-            : loopbackPeer(requestPeer(request))
-        )
-          await lan?.setEnabled(enabled);
-        store.saveRemoteControlEnabled(enabled);
-        void airplay.refresh();
-        if (!enabled && lan && !loopbackPeer(requestPeer(request)))
-          void lan
-            .setEnabled(
-              false,
-              // oxlint-disable-next-line promise/avoid-new -- it comes later, and something else waits for it
-              new Promise<void>((resolve) => afterResponse(request, resolve))
-            )
-            .catch((reason: unknown) =>
-              console.error("Couch: couldn't stop the LAN listener.", reason)
-            );
-        if (!enabled) {
-          for (const device of store.devices())
-            if (device.role !== "host") sendspin.drop(device.id);
-          for (const socket of sockets)
-            if (!socket.data.trusted) {
-              sockets.delete(socket);
-              socket.close(4003, "Sharing is off. Your pairing is remembered.");
-            }
-        }
-        if (!enabled)
-          for (const playback of all()) {
-            playback.outputs = playback.outputs.map((output) =>
-              output.deviceId === hostId() ? { ...output, local: true } : output
-            );
-            if (playback.held?.deviceId === hostId())
-              playback.held = { ...playback.held, local: true };
-          }
-        applyConsent();
-        invalidate("devices");
-        return cors(request, json({ enabled }));
-      } catch (error) {
-        return cors(
-          request,
-          errorAnswer(error, "Couldn't save Share on network.")
-        );
-      }
-    }
-    if (url.pathname === "/api/settings/http") {
-      if (!options.managedLan)
-        return cors(
-          request,
-          json(
-            { error: "HTTP connections need Couch's managed LAN listener." },
-            404
-          )
-        );
-      if (request.method === "GET")
-        return cors(request, json({ enabled: allowLanHttp }));
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
-        );
-      const refused = administrator();
-      if (refused) return refused;
-      try {
-        const enabled = await settingField(request, "enabled");
-        if (typeof enabled !== "boolean")
-          throw new ControllerError(
-            "Choose whether to allow HTTP connections."
-          );
-        stillAdministrator();
-        store.saveAllowLanHttp(enabled);
-        allowLanHttp = enabled;
-        lan?.server?.setAllowHttp(enabled, request);
-        publishLanUrls();
-        invalidate("devices");
-        return cors(request, json({ enabled }));
-      } catch (error) {
-        return cors(
-          request,
-          errorAnswer(error, "Couldn't save HTTP connections.")
-        );
-      }
-    }
-    if (url.pathname === "/api/settings/tv-mode") {
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "POST" } })
-        );
-      const refused = administrator();
-      if (refused) return refused;
-      try {
-        const enabled = await settingField(request, "enabled");
-        if (typeof enabled !== "boolean")
-          throw new ControllerError("Choose whether to use TV mode.");
-        if (tvAppliance)
-          throw new ControllerError(
-            `TV mode is set by ${store.installationName()}'s launcher.`,
-            409
-          );
-        if (!options.nativeTvMode)
-          throw new ControllerError("TV mode needs the Couch app.", 409);
-        stillAdministrator();
-        await options.nativeTvMode(enabled);
-        return cors(request, json({ enabled }));
-      } catch (error) {
-        return cors(request, errorAnswer(error, "Couldn't change TV mode."));
-      }
-    }
-    if (url.pathname === "/api/settings/origin-domain") {
-      if (!options.managedLan || caller.authority === "controller")
-        return cors(request, json({ error: ADMIN_ONLY }, 403));
-      if (request.method === "GET") {
-        await lan?.refresh().catch(() => {});
-        return cors(request, json(originSettings()));
-      }
-      if (request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
-        );
-      try {
-        const value = await settingField(request, "domain");
-        if (typeof value !== "string")
-          throw new ControllerError("Enter a network address.");
-        const domain = value.trim();
-        const alias = domain ? originDomainUrl(domain, port) : "";
-        if (alias)
-          try {
-            await lan?.validateAlias(alias);
-          } catch (error) {
-            throw new ControllerError(
-              error instanceof Error
-                ? error.message
-                : "That address isn't available."
-            );
-          }
-        if (identity()?.authority === "controller" || !identity())
-          throw new ControllerError(NO_LONGER_ADMIN, 403);
-        const previous = store.originDomain() || suggestedDomain;
-        const previousAlias = previous
-          ? secureOrigin(
-              originDomainUrl(previous, port, !previous.startsWith("http://")),
-              port
-            )
-          : "";
-        store.saveOriginDomain(alias);
-        const usingPreviousAlias =
-          previousAlias &&
-          (request.headers.get("host")?.toLowerCase() ===
-            new URL(previousAlias).host ||
-            request.headers.get("origin") === previousAlias);
-        if (
-          usingPreviousAlias &&
-          previousAlias !== (alias && secureOrigin(alias, port))
-        )
-          retainedOrigins.add(previousAlias);
-        await lan?.refresh().catch(() => {});
-        return cors(request, json(originSettings()));
-      } catch (error) {
-        return cors(
-          request,
-          failure(error, "Couldn't save the network address.")
-        );
-      }
-    }
-    const tvRequest = /^\/api\/pair\/tv\/(?<code>\d{6})$/u.exec(
-      url.pathname
-    )?.[1];
-    if (tvRequest) {
-      const refused = administrator();
-      if (refused) return refused;
-      if (request.method !== "GET" && request.method !== "POST")
-        return cors(
-          request,
-          new Response(null, { status: 405, headers: { Allow: "GET, POST" } })
-        );
-      try {
-        return cors(
-          request,
-          json(
-            request.method === "GET"
-              ? tvPairing.describe(tvRequest)
-              : tvPairing.approve(tvRequest)
-          )
-        );
-      } catch (error) {
-        return cors(request, failure(error, STORAGE_ERROR("this device")));
-      }
-    }
-    if (url.pathname === "/api/build" && request.method === "GET")
-      return cors(request, json(buildInfo));
-    if (url.pathname === "/api/devices/me" && request.method === "GET")
-      return cors(request, await devices.handle(request, identity));
-    {
-      let on: PlayOutput[] = [];
-      try {
-        if (!websocket && /\/(?:load|play)$/u.test(url.pathname))
-          on = parsePlayOn(url.searchParams.getAll("on"));
-      } catch (error) {
-        return cors(request, json({ error: (error as Error).message }, 400));
-      }
-      const playedBy = playingOn(
-        playbackActor(
-          trusted ? null : caller.device!.id,
-          request.headers.get(tabHeader)
-        ),
-        on
-      );
-      const currentIdentity = identity;
-      const authorize = () => {
-        const current = identity();
-        if (!current || (!trusted && current.device?.id !== caller.device!.id))
-          throw new ControllerError(
-            "This device was removed. Pair again.",
-            401
-          );
-      };
-      if (
-        websocket &&
-        buildInfo.packaged &&
-        buildKey(buildInfo) !== url.searchParams.get("build")
-      )
-        return cors(request, json({ error: VERSION_MISMATCH }, 409));
-      if (!trusted) store.touchDevice(caller.device!.id);
-      if (!websocket) {
-        try {
-          if (url.pathname === "/api/settings/streamingcommunity")
-            return cors(
-              request,
-              await streamingCommunitySettings.handle(request, currentIdentity)
-            );
-          if (url.pathname === "/api/settings/startup")
-            return cors(
-              request,
-              await startup.handle(request, currentIdentity)
-            );
-          if (/^\/api\/bluetooth(?:\/|$)/u.test(url.pathname))
-            return cors(
-              request,
-              await bluetoothSettings(
-                request,
-                currentIdentity,
-                options.nativeBluetooth
-              )
-            );
-          if (/^\/api\/sound(?:\/|$)/u.test(url.pathname))
-            return cors(request, await sound!.handle(request, currentIdentity));
-          if (/^\/api\/display(?:\/|$)/u.test(url.pathname))
-            return cors(
-              request,
-              await displaySettings(
-                request,
-                currentIdentity,
-                options.nativeDisplay
-              )
-            );
-          if (/^\/api\/updates(?:\/|$)/u.test(url.pathname))
-            return cors(
-              request,
-              await updateSettings(
-                request,
-                currentIdentity,
-                invokeUpdate,
-                updateTargets,
-                {
-                  releases: releaseHistory,
-                  helpers: options.helperUpdates,
-                  playing: (id) =>
-                    id === "host"
-                      ? ["loading", "playing", "paused"].includes(status())
-                      : live
-                          .sources()
-                          .some((source) => source.deviceId === id) ||
-                        all().some(
-                          (playback) =>
-                            ["loading", "playing", "paused"].includes(
-                              stateOf(playback).player.status
-                            ) &&
-                            (playback.outputs.some(
-                              (output) => output.deviceId === id
-                            ) ||
-                              playback.held?.deviceId === id)
-                        ),
-                }
-              )
-            );
-          if (/^\/api\/appearance(?:\/|$)/u.test(url.pathname))
-            return cors(
-              request,
-              await appearance.handle(request, currentIdentity)
-            );
-          if (/^\/api\/iptv(?:\/|$)/u.test(url.pathname))
-            return cors(
-              request,
-              await guide.handle(request, currentIdentity, playedBy)
-            );
-          if (
-            /^\/api\/devices(?:\/|$)/u.test(url.pathname) ||
-            url.pathname === "/api/settings" ||
-            url.pathname === "/api/settings/setup"
-          )
-            return cors(
-              request,
-              await devices.handle(request, currentIdentity)
-            );
-          if (
-            /^\/api\/radio\/(?:avoid(?:\/programmes)?|programmes|sources|playlists(?:\/[\w-]{1,80}(?:\/refresh)?)?)$/u.test(
-              url.pathname
-            )
-          )
-            return cors(
-              request,
-              await radioSettings.handle(request, currentIdentity)
-            );
-          if (url.pathname === "/api/identified-songs")
-            return cors(
-              request,
-              await songIdentification.handle(request, authorize, playedBy!)
-            );
-          if (/^\/api\/for-later(?:\/|$)/u.test(url.pathname))
-            return cors(
-              request,
-              await forLater.handle(request, authorize, playedBy)
-            );
-          if (/^\/api\/hidden(?:\/|$)/u.test(url.pathname))
-            return cors(request, await hidden.handle(request, authorize));
-          if (url.pathname === "/api/new")
-            return cors(request, await whatsNew.handle(request, authorize));
-          if (/^\/api\/saved(?:\/|$)/u.test(url.pathname))
-            return cors(request, await saved.handle(request, authorize));
-          if (/^\/api\/home(?:\/|$)/u.test(url.pathname)) {
-            const pairedAt =
-              playedBy && store.device(playedBy.deviceId)?.createdAt;
-            return cors(
-              request,
-              await home.handle(request, authorize, pairedAt)
-            );
-          }
-          if (url.pathname === "/api/autoplay" && request.method === "GET")
-            try {
-              authorize();
-              const playback = playbacks.get(
-                url.searchParams.get("playback") ?? ""
-              );
-              const offset = Number(url.searchParams.get("offset") ?? 0);
-              if (!playback)
-                throw new ControllerError("Playback changed.", 404);
-              requirePlayback(playback, playedBy?.deviceId ?? hostId());
-              if (!Number.isSafeInteger(offset) || offset < 0)
-                throw new ControllerError("Invalid offset.", 400);
-              return cors(request, json(playback.session.autoplayPage(offset)));
-            } catch (error) {
-              return cors(
-                request,
-                failure(error, "Couldn't read what plays next. Try again.")
-              );
-            }
-          if (url.pathname === "/api/playback-preview") {
-            const playbackId = url.searchParams.get("playbackId") ?? "";
-            const playback = playing(playbackId);
-            const preview = playback?.preview;
-            const reading = new Request(request, {
-              signal: AbortSignal.any([
-                request.signal,
-                shutdown.signal,
-                ...(preview ? [preview.controller.signal] : []),
-              ]),
-            });
-            return cors(
-              request,
-              await playbackPreviewResponse(
-                reading,
-                async () => (await preview?.resolved.media)?.preview,
-                () => {
-                  authorize();
-                  if (
-                    !playback ||
-                    !playback.outputs.length ||
-                    playing(playbackId) !== playback ||
-                    preview !== playback.preview ||
-                    preview?.resolved.playbackId !== playbackId
-                  )
-                    throw new ControllerError("Playback changed.", 404);
-                  requirePlayback(playback, playedBy?.deviceId ?? hostId());
-                }
-              )
-            );
-          }
-          if (url.pathname === "/api/artwork")
-            return cors(
-              request,
-              await artworkResponse(request, authorize, (address) =>
-                currentPicture(address, healStreamingCommunity)
-              )
-            );
-          if (url.pathname === "/api/subtitles")
-            return cors(
-              request,
-              await subtitles.handle(request, () => {
-                authorize();
-                const playback = playing(
-                  url.searchParams.get("playbackId") ?? ""
-                );
-                if (playback) {
-                  requireProgramme(playback, playedBy?.deviceId ?? hostId());
-                  if (mpvPlayback === playback)
-                    throw new ControllerError(
-                      "Subtitle files don't work here.",
-                      409
-                    );
-                }
-              })
-            );
-          return cors(
+        return (
+          settingsResponse ??
+          (await handleDeviceMediaRoute(
             request,
-            await (/^\/api\/playlists(?:\/|$)/u.test(url.pathname)
-              ? playlists.handle(request, authorize, playedBy)
-              : url.pathname.startsWith("/api/providers/")
-                ? providers.handle(request, authorize)
-                : catalog.handle(request, trusted, authorize, playedBy))
-          );
-        } finally {
-          for (const playback of all())
-            if (playedBy && playback.createdFor === playedBy) {
-              delete playback.createdFor;
-              settle(playback);
-            }
-        }
+            url,
+            trusted,
+            authorize,
+            playedBy
+          ))
+        );
+      } finally {
+        for (const playback of all())
+          if (playedBy && playback.createdFor === playedBy) {
+            delete playback.createdFor;
+            settle(playback);
+          }
       }
-      const sharing = {
-        audio: url.searchParams.get("audio") === "1",
-        video: url.searchParams.get("video") === "1",
-      };
-      return upgrade({
+    }
+    const sharing = {
+      audio: url.searchParams.get("audio") === "1",
+      video: url.searchParams.get("video") === "1",
+    };
+    return upgrade({
+      trusted,
+      deviceId: callerDeviceId,
+      vp9: url.searchParams.get("vp9") === "1",
+      edits: url.searchParams.get("edits") === "1",
+      updates: url.searchParams.get("updates") === "1",
+      sharing,
+      tv: url.searchParams.get("tv") === "1",
+      origin: request.headers.get("origin") ?? "",
+      userAgent: request.headers.get("user-agent") ?? "",
+      authorize,
+      tab: url.searchParams.get("tab"),
+      window: Date.now(),
+      count: 0,
+      moment: opened++ % moments,
+    })
+      ? undefined
+      : json({ error: "WebSocket upgrade required." }, 400);
+  };
+  const api = publishWrites(async (request, upgrade) => {
+    const url = new URL(request.url);
+    const upload = url.pathname === "/api/live/upload";
+    const websocket = url.pathname === "/api/ws" || upload;
+    if (!allowed(request, websocket))
+      return json(
+        {
+          error:
+            "This address doesn't work. Open Couch at the address it shows.",
+        },
+        403
+      );
+    if (request.method === "OPTIONS")
+      return apiPreflight(request, url.pathname);
+    const resolved = resolveApiCaller(request, url, websocket, upload);
+    if ("response" in resolved) return resolved.response;
+    const { token, trusted, identity, caller, callerDeviceId } = resolved;
+    if (upload)
+      return await handleLiveUpload(
+        request,
+        url,
+        upgrade,
         trusted,
-        deviceId: trusted ? null : caller.device!.id,
-        vp9: url.searchParams.get("vp9") === "1",
-        edits: url.searchParams.get("edits") === "1",
-        updates: url.searchParams.get("updates") === "1",
-        sharing,
-        tv: url.searchParams.get("tv") === "1",
-        origin: request.headers.get("origin") ?? "",
-        userAgent: request.headers.get("user-agent") ?? "",
-        authorize,
-        tab: url.searchParams.get("tab"),
+        callerDeviceId ?? hostId(),
+        identity
+      );
+    const early = await handleEarlyApiRoute(
+      request,
+      url,
+      token,
+      caller,
+      identity
+    );
+    return (
+      early ??
+      (await handleDeviceApiRequest(
+        request,
+        url,
+        upgrade,
+        websocket,
+        trusted,
+        callerDeviceId,
+        identity
+      ))
+    );
+  });
+  const handleSendspinRoute = (
+    request: Request,
+    audioToken: string | undefined,
+    upgrade: Upgrade<SocketData>
+  ) => {
+    if (!allowed(request, false))
+      return json(
+        {
+          error:
+            "This address doesn't work. Open Couch at the address it shows.",
+        },
+        403
+      );
+    const host =
+      audioToken === options.hostToken && loopbackPeer(requestPeer(request));
+    const device = host
+      ? store.hostDevice()
+      : store.remoteControlEnabled()
+        ? store.deviceForToken(audioToken ?? "")
+        : null;
+    if (!device) return json({ error: "Pair this device first." }, 401);
+    return upgrade({
+      rawUpgrade: (req, socket, head) =>
+        sendspin.upgrade(req, socket, head, device.id),
+    })
+      ? undefined
+      : json({ error: "WebSocket upgrade required." }, 426);
+  };
+  const liveMediaEntitled = (
+    request: Request,
+    sourceId: string,
+    playback: Playback | undefined,
+    principal: string,
+    rendition: LiveRendition
+  ) => {
+    const peer = requestPeer(request).replace(/^::ffff:/u, "");
+    const source = live.source(sourceId);
+    if (principal === "core")
+      return rendition === "av" && (loopbackPeer(peer) || peer === hostname);
+    return !!playback?.outputs.some((output) => {
+      if (output.deviceId !== principal) return false;
+      const picture = output.picture && !!source?.video,
+        hasSound = output.sound && !!source?.audio;
+      return playback.synced
+        ? picture && rendition === "video"
+        : live.relayed(sourceId, principal) &&
+            (picture || hasSound) &&
+            rendition === liveRendition(picture, hasSound);
+    });
+  };
+  const handleLiveMediaRoute = async (request: Request, pathname: string) => {
+    if (!allowed(request, false)) return new Response(null, { status: 403 });
+    const [
+      sourceId = "",
+      playbackId = "",
+      principal = "",
+      rawRendition = "",
+      signature = "",
+      file = "",
+      ...extra
+    ] = pathname.slice("/api/live/media/".length).split("/");
+    const rendition = parseLiveRendition(rawRendition);
+    const expected = Buffer.from(
+        liveSignature(sourceId, playbackId, principal, rawRendition)
+      ),
+      supplied = Buffer.from(signature);
+    const playback = playing(playbackId);
+    if (
+      extra.length ||
+      !rendition ||
+      !playback ||
+      sourceOf(playback) !== sourceId ||
+      expected.length !== supplied.length ||
+      !timingSafeEqual(expected, supplied) ||
+      !liveMediaEntitled(request, sourceId, playback, principal, rendition)
+    )
+      return new Response(null, { status: 404 });
+    return cors(request, await liveStreams.response(sourceId, file, rendition));
+  };
+  const saveSocketMovingSound = (socket: Socket<SocketData>) => {
+    for (const [deviceId, { volume, by, before }] of moving)
+      if (
+        by === socket &&
+        (deviceId === deviceOf(socket) || sharingOf(deviceId).audio)
+      ) {
+        const playback = servedBy(deviceId);
+        if (playback && !volume && before !== undefined)
+          (playback.silenced ??= new Map()).set(deviceId, before);
+        store.saveDeviceSound(deviceId, { volume });
+      }
+    endMoving(socket);
+  };
+  const disconnectSocketPlaybacks = (socket: Socket<SocketData>) => {
+    const receiving = new Set(
+      all().filter((playback) => live.receivers(playback.id).includes(socket))
+    );
+    const { failedAt } = socket.data;
+    const brokeOff =
+      failedAt !== undefined && Date.now() - failedAt < LEAVING_MS
+        ? all().find((playback) => playback.renderer === socket)
+        : undefined;
+    live.disconnect(socket);
+    for (const playback of all())
+      if (
+        sourceOf(playback) &&
+        (playback.renderer === socket || receiving.has(playback))
+      )
+        reconcile(playback);
+      else if (playback.renderer === socket) {
+        const tab = newest(deviceOf(socket));
+        if (tab) handOver(playback, tab);
+        else playback.renderer = null;
+      } else if (playback.screens.delete(socket)) show(playback);
+    for (const playback of all())
+      if (
+        playback.outputs.some((output) => output.deviceId === deviceOf(socket))
+      )
+        offline(playback, deviceOf(socket), playback === brokeOff);
+  };
+  const handleLiveSignalingMessage = (
+    socket: Socket<SocketData>,
+    message: string,
+    signal: NonNullable<ReturnType<typeof parseLiveSignal>>
+  ) => {
+    if (
+      !socket.data.signaling ||
+      Date.now() - socket.data.signaling.window >= 1000
+    )
+      socket.data.signaling = {
         window: Date.now(),
         count: 0,
-        moment: opened++ % moments,
-      })
-        ? undefined
-        : json({ error: "WebSocket upgrade required." }, 400);
+        bytes: 0,
+        peers: new Map(),
+      };
+    const budget = socket.data.signaling;
+    let peer = budget.peers.get(signal.peerId);
+    if (!peer) {
+      peer = { descriptions: 0, candidates: 0 };
+      budget.peers.set(signal.peerId, peer);
     }
-  });
+    const excess = signal.signal.description
+      ? ++peer.descriptions > 4
+      : ++peer.candidates > 64;
+    if (
+      ++budget.count > 8192 ||
+      (budget.bytes += Buffer.byteLength(message)) > 8 * 1024 * 1024 ||
+      budget.peers.size > 256 ||
+      excess
+    ) {
+      socket.close(1008, "Too much live signaling.");
+      return;
+    }
+    try {
+      live.receive(socket, signal);
+    } catch {
+      socket.close(1008, "No permission for that live peer.");
+    }
+  };
+  const handleUploadFailureMessage = (
+    socket: Socket<SocketData>,
+    uploadFailure: NonNullable<ReturnType<typeof parseLiveUploadFailed>>
+  ) => {
+    let accepted;
+    try {
+      accepted = live.acceptsUploadFailure(
+        socket,
+        uploadFailure.sourceId,
+        uploadFailure.uploadId
+      );
+    } catch {
+      socket.close(1008, "No permission for that live upload.");
+      return;
+    }
+    if (!accepted) return;
+    const { sourceId, error } = uploadFailure;
+    if (live.source(sourceId)?.audioDelivery !== "pcm")
+      liveStreams.fail(sourceId, error);
+    else {
+      sendspin.endSource(sourceId);
+      for (const playback of all())
+        if (sourceOf(playback) === sourceId) unavailable(playback, error);
+      live.upload(sourceId, false);
+      live.end(socket, sourceId);
+    }
+  };
+  const resolveObservedPlayerError = (
+    player: PlayerState,
+    loaded: Extract<PlaybackCommand, { type: "load" }> | undefined,
+    playback: Playback | undefined
+  ) => {
+    const refused =
+      player.status === "error" &&
+      player.playbackId &&
+      loaded?.playbackId === player.playbackId
+        ? (passThrough.refused(player.playbackId, loaded.source) ??
+          (loaded.audioSource
+            ? passThrough.refused(player.playbackId, loaded.audioSource)
+            : undefined))
+        : undefined;
+    if (player.status === "playing" && player.playbackId && loaded)
+      passThrough.plays(player.playbackId, loaded.source);
+    const limit =
+      player.playbackId &&
+      loaded &&
+      passThrough.limit(player.playbackId, loaded.source);
+    if (player.status === "error" && limit) player.error = limit;
+    else if (refused && refused >= 500 && playback)
+      player.error = sourceFailure(playback);
+    else if (refused)
+      player.error = "The website refused to send this. Try again.";
+    return refused;
+  };
+  const logObservedPlayerError = (
+    socket: Socket<SocketData>,
+    playback: Playback | undefined,
+    player: PlayerState,
+    refused: number | undefined
+  ) => {
+    const echoed =
+      playback?.synced &&
+      playback.heard?.status === "error" &&
+      player.playbackId === playback.heard.playbackId &&
+      player.error === playback.heard.error?.slice(0, 300);
+    const problem =
+      player.status === "error" ? `${player.playbackId} ${player.error}` : "";
+    if (!playback || !problem || echoed || failures.get(socket)?.has(problem))
+      return;
+    logPlaybackError(
+      playback.id,
+      `on ${nameOf(deviceOf(socket))}`,
+      playback.media?.source,
+      `${player.error ?? ""}${refused ? ` HTTP ${refused}` : ""}`
+    );
+    let recorded = failures.get(socket);
+    if (!recorded) {
+      recorded = new Set();
+      failures.set(socket, recorded);
+    }
+    recorded.add(problem);
+  };
+  const updateObservedScreen = (
+    playback: Playback | undefined,
+    socket: Socket<SocketData>,
+    player: PlayerState
+  ) => {
+    const screen = playback?.screens.get(socket);
+    if (screen?.playbackId !== player.playbackId) return;
+    screen.playing = player.status === "playing" && !player.buffering;
+    const started = screen.started || player.status === "playing";
+    const error =
+      player.status === "error" ? (player.error ?? undefined) : undefined;
+    if (started !== screen.started || error !== screen.error) {
+      Object.assign(screen, { started, error });
+      broadcast();
+    }
+  };
+  const observePlaybackPlayerState = (
+    playback: Playback,
+    player: PlayerState
+  ) => {
+    if (playback.synced) {
+      if (player.tracks?.some((track) => track.kind === "video")) {
+        playback.seen = player;
+        observeSynced(playback);
+      }
+      const heardDuration = playback.heard?.duration;
+      if (
+        player.playbackId &&
+        player.duration !== null &&
+        (heardDuration === null || heardDuration === undefined)
+      )
+        playback.synced.duration(player.playbackId, player.duration);
+    } else if (mpvPlayback !== playback) {
+      const { cantMix } = stateOf(playback).player;
+      playback.session.observe(player);
+      if (player.cantMix !== cantMix) level(playback);
+    }
+  };
+  const updateObservedPlayback = (
+    playback: Playback | undefined,
+    socket: Socket<SocketData>,
+    player: PlayerState
+  ) => {
+    if (!playback) return;
+    if (
+      player.playbackId === playback.loaded?.playbackId &&
+      (playback.renderer === socket || playback.carrying === socket)
+    ) {
+      if (player.status === "paused") playback.asked = undefined;
+      else if (
+        player.status === "loading" &&
+        !player.buffering &&
+        player.tracks
+      )
+        playback.asked ??= Date.now();
+      playback.place =
+        player.status === "playing" && !player.buffering
+          ? { position: player.position, at: Date.now() }
+          : undefined;
+    }
+    if (playback.carrying === socket && player.status === "playing")
+      playback.session.observe(player);
+    observePlaybackPlayerState(playback, player);
+  };
+  const handlePlayerObservation = (
+    socket: Socket<SocketData>,
+    player: PlayerState
+  ) => {
+    socket.data.failedAt =
+      player.status === "error"
+        ? (socket.data.failedAt ?? Date.now())
+        : undefined;
+    const loaded = browserLoads.get(socket);
+    if (player.playbackId && relaying.get(socket) === player.playbackId) return;
+    if (
+      player.status === "error" &&
+      player.playbackId &&
+      loaded?.playbackId === player.playbackId &&
+      relayFallback(socket, loaded, player)
+    )
+      return;
+    const playback = all().find(
+      (item) =>
+        item.renderer === socket ||
+        item.carrying === socket ||
+        item.screens.has(socket)
+    );
+    const refused = resolveObservedPlayerError(player, loaded, playback);
+    logObservedPlayerError(socket, playback, player, refused);
+    updateObservedScreen(playback, socket, player);
+    updateObservedPlayback(playback, socket, player);
+  };
+  const handleAuxiliarySocketMessage = (
+    socket: Socket<SocketData>,
+    message: string
+  ) => {
+    if (message === aliveMessage) {
+      send(socket, aliveMessage);
+      return true;
+    }
+    const updater = clientUpdates.get(socket);
+    if (updater) {
+      const reply = parseUpdateReply(message);
+      if (reply) {
+        updater.receive(reply);
+        return true;
+      }
+    }
+    if (remote.receive(socket, message)) return true;
+    const uploadFailure = parseLiveUploadFailed(message);
+    if (uploadFailure) {
+      handleUploadFailureMessage(socket, uploadFailure);
+      return true;
+    }
+    const unreachable = parseLiveFailed(message);
+    if (unreachable) {
+      let peer;
+      try {
+        peer = live.unreachable(socket, unreachable.peerId);
+      } catch {
+        socket.close(1008, "No permission for that live peer.");
+        return true;
+      }
+      liveFailed(peer, unreachable.error);
+      return true;
+    }
+    const behind = parseBehind(message);
+    if (behind) {
+      const before = behindOf.get(socket);
+      behindOf.set(socket, behind);
+      if (before?.picture !== behind.picture || before?.sound !== behind.sound)
+        devicesChanged([deviceOf(socket)]);
+      return true;
+    }
+    const player = parsePlayer(message);
+    if (player) {
+      handlePlayerObservation(socket, player);
+      return true;
+    }
+    return false;
+  };
+  const validateGuardedRemoteCommand = (
+    deviceId: string,
+    guardedTarget: string,
+    action: Action
+  ) => {
+    if (selected(deviceId) !== guardedTarget)
+      throw new Error("Remote moved to another TV. Choose this one again.");
+    requireControl(guardedTarget, deviceId);
+    if (!tvSocket(guardedTarget))
+      throw new Error("The TV isn't connected. Try again when it's back.");
+    if (
+      (action.type === "volume" ||
+        action.type === "mute" ||
+        action.type === "navigate" ||
+        action.type === "text") &&
+      action.deviceId &&
+      action.deviceId !== guardedTarget
+    )
+      throw new Error("Remote moved to another TV. Choose this one again.");
+    if (
+      action.type !== "selectPlayback" &&
+      "playbackId" in action &&
+      action.playbackId &&
+      servedBy(guardedTarget) !== named(action.playbackId)
+    )
+      throw new Error("What plays on the TV changed. Try again.");
+    if (
+      "entryId" in action &&
+      servedBy(guardedTarget) !==
+        holding(action.entryId, action.type === "play")
+    )
+      throw new Error("Up next on the TV changed. Try again.");
+  };
+  const resolvePlayLiveCandidates = (
+    source: LiveSource,
+    playNow: boolean,
+    target: string,
+    publisher: string | undefined,
+    deviceId: string
+  ) => {
+    const sharedBy = all().filter(
+      (item) =>
+        sourceOf(item) === source.id && active(stateOf(item).player.status)
+    );
+    const receiving = sharedBy.filter((item) => item.outputs.length),
+      waiting = sharedBy.findLast((item) => !item.outputs.length);
+    const soleReceiver = receiving.length === 1 ? receiving[0] : undefined;
+    const viewable =
+      playNow && target === publisher
+        ? soleReceiver?.outputs.find((one) => shares(one.deviceId, deviceId))
+        : undefined;
+    const there = playNow
+      ? receiving.find((item) =>
+          mixOf(item).some(
+            (one) => one.deviceId === (viewable?.deviceId ?? target)
+          )
+        )
+      : undefined;
+    const joining =
+      playNow && !there && target !== publisher
+        ? receiving.length
+          ? receiving
+          : waiting
+            ? [waiting]
+            : []
+        : [];
+    return { waiting, there, joining };
+  };
+  const createFreshLivePlayback = (
+    source: LiveSource,
+    action: Extract<Action, { type: "playLive" }>,
+    deviceId: string,
+    playedBy: PlaybackActor | undefined,
+    target: string,
+    output: Output,
+    publisher: string | undefined,
+    usable: (one: Output) => boolean
+  ) => {
+    requireReplacement(target, deviceId);
+    const mix = memberOf(target),
+      outputs = (
+        action.deviceId ? [output] : mix ? mixOf(mix) : [output]
+      ).filter((one) => one.deviceId !== publisher);
+    if (outputs.length && !outputs.some(usable))
+      throw new Error(`${nameOf(target)} doesn't let others play this there.`);
+    if (
+      outputs.length &&
+      !outputs.some((one) => usable(one) && newest(one.deviceId))
+    )
+      throw new Error(`${nameOf(target)} is offline.`);
+    const resumes =
+      !!action.deviceId &&
+      source.intent === "live" &&
+      !!mix &&
+      intentOf(mix) === "live";
+    const playback = resumes
+      ? createPlayback()
+      : own(
+          playingOn(
+            playedBy,
+            action.deviceId ? [{ deviceId: action.deviceId }] : []
+          ),
+          source
+        );
+    if (resumes) playback.createdFor = playedBy;
+    return { playback, resumes };
+  };
+  const enqueueFreshLivePlayback = async (
+    entering: Playback,
+    source: LiveSource,
+    action: Extract<Action, { type: "playLive" }>,
+    playNow: boolean,
+    resumes: boolean,
+    output: Output,
+    deviceId: string,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined,
+    select: (shown: Playback) => void
+  ) => {
+    if (playNow)
+      entering.entered = () => {
+        if (resumes) entering.state = entering.session.state;
+        if (action.deviceId) assign(entering, [output], source);
+        else transition(entering, source);
+        select(entering);
+        if (resumes) reconcile(entering);
+      };
+    try {
+      await entering.session.command(
+        {
+          type: "enqueue",
+          entry: {
+            id: SecureRandom.uuidV4Unsafe(),
+            title: source.name,
+            source: `live:${source.id}`,
+            endless: true,
+            liveSourceId: source.id,
+          },
+          playNow,
+          ...(action.placement ? { placement: action.placement } : {}),
+        },
+        () => {
+          authorize();
+          if (live.source(source.id) !== source)
+            throw new Error("That isn't shared anymore.");
+          if (source.intent !== "live") requirePlayback(entering, deviceId);
+        },
+        playedBy
+      );
+    } finally {
+      entering.entered = undefined;
+    }
+  };
+  const joinExistingLivePlayback = async (
+    playback: Playback,
+    source: LiveSource,
+    target: string,
+    output: Output,
+    usable: (one: Output) => boolean,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    if (!usable(output))
+      throw new ControllerError(
+        `${nameOf(target)} doesn't let others play this there.`,
+        403
+      );
+    if (source.intent !== "live" && !controls(playback, deviceId))
+      throw new ControllerError(
+        `${liveTitle(source)} is private on ${playback.outputs.map((one) => nameOf(one.deviceId)).join(", ")}. ${nameOf(target)} can join once others may play there.`,
+        403
+      );
+    await setOutput(
+      playback,
+      target,
+      { picture: output.picture, sound: output.sound },
+      authorizePlayback(
+        playback,
+        authorize,
+        deviceId,
+        source.intent === "live"
+      ),
+      deviceId
+    );
+  };
+  const handlePlayLiveAction = async (
+    action: Extract<Action, { type: "playLive" }>,
+    deviceId: string,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined
+  ) => {
+    const source = live.source(action.sourceId);
+    if (!source) throw new Error("That isn't shared anymore.");
+    const playNow = action.playNow !== false;
+    const target = action.deviceId ?? playsOn(deviceId).deviceId,
+      mayPlay = outputFor(target, deviceId),
+      output = {
+        ...mayPlay,
+        picture: action.picture ?? mayPlay.picture,
+        sound: action.sound ?? mayPlay.sound,
+      };
+    const publisher = heldOutOf(source);
+    const usable = (one: Output) =>
+      one.deviceId !== publisher &&
+      ((one.picture && source.video) || (one.sound && source.audio));
+    const { waiting, there, joining } = resolvePlayLiveCandidates(
+      source,
+      playNow,
+      target,
+      publisher,
+      deviceId
+    );
+    if (playNow) {
+      requireControl(target, deviceId);
+      requireOutput(output, deviceId);
+    }
+    if (joining.length > 1)
+      throw new ControllerError(
+        `${liveTitle(source)} plays in several places. Open one in Playing now and switch on ${nameOf(target)} in Devices.`,
+        409
+      );
+    let playback: Playback;
+    let fresh = false,
+      resumes = false;
+    if (there) playback = there;
+    else if (joining[0]) {
+      playback = joining[0];
+      await joinExistingLivePlayback(
+        playback,
+        source,
+        target,
+        output,
+        usable,
+        deviceId,
+        authorize
+      );
+    } else if (playNow && target === publisher && waiting) {
+      playback = waiting;
+      authorizePlayback(playback, authorize, deviceId)();
+      choose(playback, source.deviceId);
+    } else if (playNow) {
+      fresh = true;
+      ({ playback, resumes } = createFreshLivePlayback(
+        source,
+        action,
+        deviceId,
+        playedBy,
+        target,
+        output,
+        publisher,
+        usable
+      ));
+    } else {
+      fresh = true;
+      playback = mediaPlayback(playedBy, false);
+    }
+    const select = (shown: Playback) => {
+      remoteControllers.delete(deviceId);
+      look(deviceId, shown);
+    };
+    if (there && live.relayed(source.id, target) && bufferFailed(there)) {
+      there.bufferFailure = undefined;
+      there.session.reload();
+    }
+    if (!fresh && playNow) {
+      select(playback);
+      broadcast([deviceId]);
+    }
+    if (fresh) {
+      await enqueueFreshLivePlayback(
+        playback,
+        source,
+        action,
+        playNow,
+        resumes,
+        output,
+        deviceId,
+        authorize,
+        playedBy,
+        select
+      );
+      if (playNow) reconcile(playback);
+    }
+    return playback;
+  };
+  const handleRemoveLiveListener = (
+    socket: Socket<SocketData>,
+    action: Extract<Action, { type: "removeLiveListener" }>,
+    authorize: () => void
+  ) => {
+    authorize();
+    if (
+      socket.data.deviceId &&
+      store.device(socket.data.deviceId)?.role !== "administrator"
+    )
+      throw new ControllerError(ADMIN_ONLY, 403);
+    const playback = playbacks.get(action.playbackId);
+    const sourceId =
+      playback && intentOf(playback) === "live"
+        ? sourceOf(playback)
+        : undefined;
+    if (
+      !playback ||
+      !sourceId ||
+      !playback.outputs.some((output) => output.deviceId === action.deviceId)
+    )
+      throw new ControllerError("That device stopped listening.", 409);
+    const remover = socket.data.deviceId ?? hostId();
+    const source = live.source(sourceId);
+    playback.session.notice(
+      { deviceId: remover, name: nameOf(remover) },
+      `${nameOf(remover)} removed this device from ${source ? liveTitle(source) : "the Live"}.`,
+      "listener-removed",
+      action.deviceId
+    );
+    flush();
+    leave(playback, action.deviceId);
+    reconcile(playback);
+    broadcast();
+    return playback;
+  };
+  const handleLiveCommand = async (
+    socket: Socket<SocketData>,
+    action: Action,
+    deviceId: string,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined
+  ): Promise<{ handled: boolean; playback?: Playback }> => {
+    if (action.type === "publishLive") {
+      if (action.intent === "live" && !socket.data.trusted)
+        throw new ControllerError(
+          "Live starts only in the Couch app, on the computer that runs Couch.",
+          403
+        );
+      const source = live.publish(socket, action);
+      if (source.audioDelivery === "pcm") {
+        sendspin.registerSource(source.id, source);
+        live.upload(source.id, true);
+      }
+      return { handled: true };
+    }
+    if (action.type === "updateLiveMetadata") {
+      const source = live.updateMetadata(
+        socket,
+        action.sourceId,
+        action.metadata
+      );
+      sendspin.updateSource(source);
+      return { handled: true };
+    }
+    if (action.type === "removeLiveListener")
+      return {
+        handled: true,
+        playback: handleRemoveLiveListener(socket, action, authorize),
+      };
+    if (action.type === "leave") {
+      const playback = named(action.playbackId);
+      if (
+        !playback ||
+        !playback.outputs.some((output) => output.deviceId === deviceId)
+      )
+        throw new ControllerError(
+          "This device doesn't play that anymore.",
+          409
+        );
+      leave(playback, deviceId);
+      reconcile(playback);
+      broadcast();
+      return { handled: true, playback };
+    }
+    if (action.type === "endLive") {
+      live.end(socket, action.sourceId);
+      return { handled: true };
+    }
+    if (action.type === "playLive")
+      return {
+        handled: true,
+        playback: await handlePlayLiveAction(
+          action,
+          deviceId,
+          authorize,
+          playedBy
+        ),
+      };
+    return { handled: false };
+  };
+  const applyCompressorUpdate = (
+    target: Playback,
+    playbackId: string,
+    settings: CompressorSettings,
+    media: MediaSource | undefined
+  ) => {
+    store.playback(target.id).saveCompressor(settings);
+    target.compressor = settings;
+    if (target.loaded) target.loaded.compressor = settings;
+    if (
+      media ||
+      (!settings.enabled && stateOf(target).player.status === "error")
+    )
+      target.session.reload(media, !settings.enabled);
+    else if (target.media?.live && target.synced && !grouped(target))
+      reconcile(target, false);
+    else
+      sendPlayer(target, {
+        type: "compressor",
+        playbackId,
+        settings,
+      });
+    broadcast();
+  };
+  const handleCompressorCommand = async (
+    action: Extract<Action, { type: "compressor" }>,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    const target = lookedAt(deviceId);
+    if (!target || stateOf(target).player.playbackId !== action.playbackId)
+      throw new Error("This isn't playing anymore.");
+    const permitted = authorizePlayback(target, authorize, deviceId);
+    permitted();
+    if (sourceOf(target))
+      throw new Error("Compressor doesn't work with what a device shares.");
+    const previous = target.compressor,
+      settings = { ...previous, ...action.settings },
+      renderer = target.renderer;
+    const direct = !target.synced && mpvPlayback !== target;
+    const media =
+      settings.enabled &&
+      direct &&
+      renderer &&
+      needsReadable(renderer, action.playbackId)
+        ? await compressionMedia(target, renderer, action.playbackId)
+        : undefined;
+    permitted();
+    if (
+      lookedAt(deviceId) !== target ||
+      stateOf(target).player.playbackId !== action.playbackId ||
+      target.compressor !== previous ||
+      renderer !== target.renderer ||
+      direct !== (!target.synced && mpvPlayback !== target)
+    )
+      throw new Error("What plays changed meanwhile. Try again.");
+    applyCompressorUpdate(target, action.playbackId, settings, media);
+  };
+  const applyFxUpdate = (
+    target: Playback,
+    playbackId: string,
+    settings: FxSettings,
+    media: MediaSource | undefined
+  ) => {
+    store.playback(target.id).saveFx(settings);
+    target.fx = settings;
+    if (target.loaded) target.loaded.fx = settings;
+    if (media) target.session.reload(media);
+    else if (target.synced) reconcile(target);
+    else
+      sendPlayer(target, {
+        type: "fx",
+        playbackId,
+        settings,
+      });
+    broadcast();
+  };
+  const handleFxCommand = async (
+    action: Extract<Action, { type: "fx" }>,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    const target = lookedAt(deviceId);
+    if (!target || stateOf(target).player.playbackId !== action.playbackId)
+      throw new Error("This isn't playing anymore.");
+    const permitted = authorizePlayback(target, authorize, deviceId);
+    permitted();
+    if (sourceOf(target))
+      throw new Error("FX doesn't work with what a device shares.");
+    if (grouped(target) || mpvPlayback === target)
+      throw new Error("FX works only while one device plays alone.");
+    const edit = (target.fxEdits = (target.fxEdits ?? 0) + 1),
+      { settings } = action,
+      renderer = target.renderer;
+    const media =
+      fxActive(settings) &&
+      renderer &&
+      needsReadable(renderer, action.playbackId)
+        ? await compressionMedia(target, renderer, action.playbackId)
+        : undefined;
+    permitted();
+    if (
+      lookedAt(deviceId) !== target ||
+      stateOf(target).player.playbackId !== action.playbackId ||
+      renderer !== target.renderer ||
+      grouped(target) ||
+      mpvPlayback === target
+    )
+      throw new Error("What plays changed meanwhile. Try again.");
+    if (target.fxEdits === edit)
+      applyFxUpdate(target, action.playbackId, settings, media);
+  };
+  const handleSoloCommand = async (
+    target: Playback,
+    action: Extract<Action, { type: "solo" }>,
+    deviceId: string,
+    permitted: () => void
+  ) => {
+    requireControl(action.deviceId, deviceId);
+    const mayPlay = outputFor(action.deviceId, deviceId);
+    const output = {
+      ...mayPlay,
+      picture:
+        mayPlay.picture &&
+        (!target.outputs.length || target.outputs.some((one) => one.picture)),
+    };
+    if (!output.picture && !output.sound)
+      throw new ControllerError(
+        `${nameOf(action.deviceId)} doesn't let others use its speakers.`,
+        403
+      );
+    const exclusive = () => {
+      permitted();
+      const kept = target.outputs.filter(
+        (item) => item.deviceId !== action.deviceId && !allows(item, deviceId)
+      );
+      if (kept.length)
+        throw new ControllerError(
+          `Can't move it here while ${kept.map((item) => nameOf(item.deviceId)).join(", ")} plays it privately.`,
+          403
+        );
+      if (
+        target.held &&
+        target.held.deviceId !== action.deviceId &&
+        !allows(target.held, deviceId)
+      )
+        throw new ControllerError(
+          `Can't move it here while ${nameOf(target.held.deviceId)} keeps it privately.`,
+          403
+        );
+    };
+    exclusive();
+    const left = target.outputs
+      .map((item) => item.deviceId)
+      .filter((id) => id !== action.deviceId);
+    const firstOutput = target.outputs[0];
+    if (firstOutput && !left.length) {
+      if (output.sound && !firstOutput.sound)
+        await setOutput(
+          target,
+          action.deviceId,
+          { sound: true },
+          exclusive,
+          deviceId
+        );
+    } else await sendTo(target, output, exclusive, deviceId);
+    target.held = undefined;
+    if (!sourceOf(target)) savePlaysOn(deviceId, action.deviceId);
+    broadcast();
+  };
+  const handleOutputCommand = async (
+    target: Playback,
+    action: Extract<Action, { type: "output" }>,
+    deviceId: string,
+    permitted: () => void
+  ) => {
+    if (
+      (action.picture || action.level) &&
+      !target.outputs.some((output) => output.deviceId === action.deviceId)
+    )
+      requireReplacement(action.deviceId, deviceId);
+    if (action.picture !== undefined)
+      requireOutput(
+        { deviceId: action.deviceId, picture: true, sound: false },
+        deviceId
+      );
+    if (action.picture || action.level)
+      requireReceiver(target, action.deviceId);
+    if (action.delay !== undefined) requireOutputDelay(target, action.deviceId);
+    if (action.level)
+      await setSound(
+        action.deviceId,
+        { volume: action.level },
+        permitted,
+        deviceId
+      );
+    await setOutput(
+      target,
+      action.deviceId,
+      {
+        picture: action.picture,
+        sound: action.level === undefined ? undefined : action.level > 0,
+        delay: action.delay,
+      },
+      permitted,
+      deviceId
+    );
+    if (action.level) unsilence(target, deviceId);
+  };
+  const handleOutputArrangementCommand = async (
+    action: Extract<Action, { type: "solo" | "allSpeakers" | "output" }>,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    const target = addressed(
+      action.type === "allSpeakers" ? undefined : action.playbackId,
+      deviceId
+    );
+    const permitted = authorizePlayback(
+      target,
+      authorize,
+      deviceId,
+      action.type === "output"
+    );
+    permitted();
+    requireAction(target, action, deviceId);
+    if (
+      action.type === "output" &&
+      lockedByLive(deviceId, action.deviceId, target)
+    )
+      throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
+    if (action.type === "solo")
+      await handleSoloCommand(target, action, deviceId, permitted);
+    else if (action.type === "allSpeakers")
+      setTrim(target, action.level, deviceId);
+    else await handleOutputCommand(target, action, deviceId, permitted);
+  };
+  const authorizeVolumeMute = (
+    action: Extract<Action, { type: "volume" | "mute" }>,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    const remoteVolume =
+      action.deviceId &&
+      remoteControllers.has(deviceId) &&
+      selected(deviceId) === action.deviceId
+        ? action.deviceId
+        : undefined;
+    return () => {
+      authorize();
+      if (remoteVolume) {
+        if (
+          !remoteControllers.has(deviceId) ||
+          selected(deviceId) !== remoteVolume ||
+          action.deviceId !== remoteVolume
+        )
+          throw new Error("Remote moved to another TV. Choose this one again.");
+        requireControl(remoteVolume, deviceId);
+        if (!tvSocket(remoteVolume))
+          throw new Error("The TV isn't connected. Try again when it's back.");
+      }
+      if (
+        action.deviceId &&
+        lockedByLive(deviceId, action.deviceId) &&
+        remoteVolume !== action.deviceId
+      )
+        throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
+    };
+  };
+  const handleVolumeMuteCommand = async (
+    socket: Socket<SocketData>,
+    action: Extract<Action, { type: "volume" | "mute" }>,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    const permitted = authorizeVolumeMute(action, deviceId, authorize);
+    permitted();
+    const target = lookedAt(deviceId),
+      targets = action.deviceId
+        ? [action.deviceId]
+        : controlled(target, deviceId).filter(
+            (id) => !lockedByLive(deviceId, id)
+          );
+    if (target) requireAction(target, action, deviceId);
+    const inSound = (id: string) =>
+      !!target?.outputs.some(
+        (output) => output.deviceId === id && output.sound
+      );
+    if (action.type === "volume" && !action.deviceId) {
+      const trimmedTarget =
+        target &&
+        targets.some((id) => inSound(id) && trimOf(target, id) !== 100)
+          ? target
+          : undefined;
+      if (trimmedTarget)
+        authorizePlayback(trimmedTarget, authorize, deviceId)();
+      const movedBy = action.moving && !trimmedTarget ? socket : undefined;
+      await setVolume(
+        targets,
+        action.volume,
+        permitted,
+        deviceId,
+        movedBy,
+        target
+      );
+      if (trimmedTarget) setTrim(trimmedTarget, 100, deviceId);
+    } else if (action.type === "volume") {
+      const movedBy = action.moving && socket;
+      await setVolume(targets, action.volume, permitted, deviceId, movedBy);
+      if (action.volume > 0 && targets.some(inSound))
+        unsilence(target, deviceId);
+    } else {
+      const unmuted = action.muted
+        ? []
+        : targets.filter((id) => soundOf(id).muted);
+      for (const id of targets)
+        // oxlint-disable-next-line no-await-in-loop -- sets one device after another, and none after one that was refused
+        await setSound(id, { muted: action.muted }, permitted, deviceId);
+      if (unmuted.some(inSound)) unsilence(target, deviceId);
+    }
+  };
+  const handleDevicePreferenceCommand = (
+    socket: Socket<SocketData>,
+    action: Action,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    if (action.type === "saveGroup" || action.type === "removeGroup") {
+      authorize();
+      if (action.type === "saveGroup") store.saveGroup(action.group);
+      else store.removeGroup(action.id);
+      broadcast();
+      return true;
+    }
+    if (action.type === "askEveryDevice") {
+      authorize();
+      if (
+        socket.data.deviceId &&
+        store.device(socket.data.deviceId)?.role !== "administrator"
+      )
+        throw new ControllerError(ADMIN_ONLY, 403);
+      store.saveAskEveryDevice(action.enabled);
+      common.askEveryDevice = action.enabled;
+      broadcast();
+      return true;
+    }
+    if (action.type === "sharing") {
+      if (socket.data.deviceId) {
+        shared.set(socket.data.deviceId, {
+          audio: action.sharing.audio,
+          video: action.sharing.video,
+        });
+        applyConsent();
+      }
+      return true;
+    }
+    if (action.type === "screenQuality") {
+      socket.data.quality = action.quality;
+      broadcast();
+      return true;
+    }
+    if (action.type === "selectPlayback") {
+      const picked = playbacks.get(action.playbackId);
+      if (picked) requirePlayback(picked, deviceId);
+      if (!picked || !isRunning(picked))
+        throw new Error("That isn't playing anymore.");
+      remoteControllers.delete(deviceId);
+      look(deviceId, picked);
+      broadcast();
+      return true;
+    }
+    if (action.type === "playsOn") {
+      authorize();
+      if (action.deviceId) {
+        requireControl(action.deviceId, deviceId);
+        if (!newest(action.deviceId))
+          throw new Error(`${nameOf(action.deviceId)} is offline.`);
+      }
+      savePlaysOn(deviceId, action.deviceId);
+      broadcast();
+      return true;
+    }
+    return false;
+  };
+  const handleTvRemoteCommand = async (
+    socket: Socket<SocketData>,
+    action: Action,
+    deviceId: string
+  ) => {
+    if (action.type === "control") {
+      if (action.deviceId === null) releaseRemote(socket);
+      else {
+        requireControl(action.deviceId, deviceId);
+        if (!tvSocket(action.deviceId))
+          throw new Error("The TV isn't connected. Try again when it's back.");
+        const windows =
+          remoteControllers.get(deviceId) ??
+          new Map<Socket<SocketData>, string>();
+        windows.delete(socket);
+        windows.set(socket, action.deviceId);
+        remoteControllers.set(deviceId, windows);
+      }
+      broadcast();
+      return true;
+    }
+    if (action.type === "navigate" || action.type === "text") {
+      const target = action.deviceId ?? selected(deviceId);
+      requireControl(target, deviceId);
+      if (action.deviceId && selected(deviceId) !== target)
+        throw new Error("Remote moved to another TV. Choose this one again.");
+      const tv = tvSocket(target);
+      if (!tv)
+        throw new Error("The TV isn't connected. Try again when it's back.");
+      if (action.type === "navigate")
+        send(
+          tv,
+          JSON.stringify({
+            type: "navigation",
+            key: action.key,
+          } satisfies ServerMessage)
+        );
+      else
+        await remote.text(
+          tv,
+          action.token,
+          action.text,
+          action.submit === true
+        );
+      return true;
+    }
+    return false;
+  };
+  const handleRemoteAndAudioCommand = async (
+    socket: Socket<SocketData>,
+    action: Action,
+    deviceId: string,
+    authorize: () => void
+  ) => {
+    if (await handleTvRemoteCommand(socket, action, deviceId)) return true;
+    if (action.type === "compressor") {
+      await handleCompressorCommand(action, deviceId, authorize);
+      return true;
+    }
+    if (action.type === "fx") {
+      await handleFxCommand(action, deviceId, authorize);
+      return true;
+    }
+    if (action.type === "tone") {
+      if (lockedByLive(deviceId, action.deviceId))
+        throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
+      await setTone(
+        action.deviceId,
+        { bass: action.bass, treble: action.treble },
+        authorize,
+        deviceId
+      );
+      return true;
+    }
+    if (action.type === "inSync") {
+      const target = addressed(action.playbackId, deviceId);
+      authorizePlayback(target, authorize, deviceId)();
+      requireAction(target, action, deviceId);
+      store.playback(target.id).saveInSync(action.inSync);
+      target.inSync = action.inSync;
+      reconcile(target);
+      broadcast();
+      return true;
+    }
+    if (action.type === "arrange") {
+      const target = addressed(action.playbackId, deviceId);
+      const permitted = authorizePlayback(target, authorize, deviceId);
+      permitted();
+      requireAction(target, action, deviceId);
+      await arrange(target, action.outputs, permitted, deviceId);
+      return true;
+    }
+    if (
+      action.type === "solo" ||
+      action.type === "allSpeakers" ||
+      action.type === "output"
+    ) {
+      await handleOutputArrangementCommand(action, deviceId, authorize);
+      return true;
+    }
+    if (action.type === "volume" || action.type === "mute") {
+      await handleVolumeMuteCommand(socket, action, deviceId, authorize);
+      return true;
+    }
+    return false;
+  };
+  const resolveSessionPlayback = (
+    action: Action,
+    deviceId: string,
+    playedBy: PlaybackActor | undefined,
+    remoteTarget: string | undefined
+  ) => {
+    if (remoteTarget && action.type !== "enqueue" && !servedBy(remoteTarget))
+      throw new Error("Nothing plays on the TV now.");
+    let playback =
+      "playbackId" in action && action.playbackId
+        ? playing(action.playbackId)
+        : "entryId" in action
+          ? holding(action.entryId, action.type === "play")
+          : undefined;
+    if (!playback && "playbackId" in action && action.playbackId)
+      throw new Error("This isn't playing anymore.");
+    if (action.type === "undoStop") {
+      playback = all().find(
+        (item) => item.session.stoppedId === action.stoppedId
+      );
+      if (
+        !playback ||
+        (!mixOf(playback).length && lookedAt(deviceId) !== playback)
+      )
+        throw new Error(TOO_LATE);
+    }
+    if (action.type === "restoreRemoved")
+      playback = all().find((item) => item.session.canRestore(action.token));
+    if (action.type === "unqueue") {
+      const taken = new Set(action.entryIds);
+      playback = all().find((item) =>
+        stateOf(item).queue.some((entry) => taken.has(entry.id))
+      );
+    }
+    return (
+      playback ??
+      (action.type === "enqueue"
+        ? mediaPlayback(playedBy, !!action.playNow)
+        : action.type === "preferences"
+          ? (lookedAt(deviceId) ?? createPlayback())
+          : viewed(playedBy))
+    );
+  };
+  const abortRemovedInspections = (playback: Playback, action: Action) => {
+    if (action.type === "clearUpNext") {
+      const state = stateOf(playback);
+      for (const entry of state.queue.slice(queueCursorIndex(state) + 1))
+        inspections.get(entry.id)?.abort();
+    }
+    if (action.type === "unqueue")
+      for (const id of action.entryIds) inspections.get(id)?.abort();
+    if (action.type === "remove") {
+      inspections.get(action.entryId)?.abort();
+      return stateOf(playback).queue.find(
+        (entry) => entry.id === action.entryId
+      )?.title;
+    }
+    return undefined;
+  };
+  const finishSessionPlaybackAction = (
+    playback: Playback,
+    action: Action,
+    deviceId: string,
+    wasEmpty: boolean,
+    inView: boolean
+  ) => {
+    let removal: SessionState["queueRemoval"];
+    if (
+      action.type === "stop" ||
+      ((action.type === "remove" || action.type === "clearUpNext") &&
+        !stateOf(playback).queue.length)
+    ) {
+      if (action.type !== "stop") removal = stateOf(playback).queueRemoval;
+      if (inView && !views.has(deviceId) && !remoteControllers.has(deviceId)) {
+        views.set(deviceId, { had: playback.id });
+        broadcast();
+      }
+    }
+    if (wasEmpty || action.type === "undoStop") {
+      if (!remoteControllers.has(deviceId)) look(deviceId, playback);
+      broadcast();
+    }
+    if (
+      action.type === "preferences" ||
+      action.type === "savePlaybackDefault" ||
+      action.type === "audioDelay"
+    )
+      setViewing(common.activeProfile);
+    return removal;
+  };
+  const handleSessionPlaybackCommand = async (
+    socket: Socket<SocketData>,
+    action: Action,
+    deviceId: string,
+    playedBy: PlaybackActor | undefined,
+    remoteTarget: string | undefined,
+    authorize: () => void
+  ) => {
+    const playback = resolveSessionPlayback(
+      action,
+      deviceId,
+      playedBy,
+      remoteTarget
+    );
+    const permitted = authorizePlayback(
+      playback,
+      () => {
+        authorize();
+        if (!remoteTarget) return;
+        if (selected(deviceId) !== remoteTarget)
+          throw new Error("Remote moved to another TV. Choose this one again.");
+        requireControl(remoteTarget, deviceId);
+        if (!tvSocket(remoteTarget))
+          throw new Error("The TV isn't connected. Try again when it's back.");
+        if (servedBy(remoteTarget) !== playback)
+          throw new Error("What plays on the TV changed. Try again.");
+      },
+      deviceId
+    );
+    permitted();
+    requireAction(playback, action, deviceId);
+    if (
+      action.type === "play" ||
+      (action.type === "undoStop" && !mixOf(playback).length)
+    )
+      present(playback, playedBy);
+    const removed = abortRemovedInspections(playback, action);
+    const wasEmpty =
+      action.type === "restoreRemoved" && !stateOf(playback).queue.length;
+    const inView = lookedAt(deviceId) === playback;
+    if (action.type === "holdSpeed") {
+      if (socket.data.speedHold?.playbackId !== action.playbackId) {
+        const previous = socket.data.speedHold;
+        delete socket.data.speedHold;
+        previous?.release();
+        socket.data.speedHold = playback.session.holdSpeed(action.playbackId);
+      }
+    } else if (
+      action.type === "pause" &&
+      !action.paused &&
+      !playback.outputs.length &&
+      !playback.moving &&
+      !sourceOf(playback)
+    )
+      await resume(playback, permitted, deviceId);
+    else {
+      await playback.session.command(action, permitted, playedBy);
+      if (action.type === "pause" && !action.paused) await playback.resuming;
+    }
+    const removal = finishSessionPlaybackAction(
+      playback,
+      action,
+      deviceId,
+      wasEmpty,
+      inView
+    );
+    return { playback, removed, removal };
+  };
+  const emitCommandNotice = (
+    playback: Playback,
+    action: Action,
+    playedBy: PlaybackActor,
+    removed: string | undefined
+  ) => {
+    const titleOf = (entryId: string) =>
+      stateOf(playback).queue.find((entry) => entry.id === entryId)?.title;
+    const added = "playNow" in action && action.playNow ? "played" : "queued";
+    const label =
+      action.type === "pause"
+        ? action.paused
+          ? "paused"
+          : "resumed"
+        : action.type === "stop"
+          ? "stopped playback"
+          : action.type === "remove"
+            ? `removed ${removed || "an item"}`
+            : action.type === "clearUpNext"
+              ? "cleared Up next"
+              : action.type === "enqueue"
+                ? `${added} ${action.entry.title}`
+                : action.type === "enqueueProvider" ||
+                    action.type === "enqueueWeb"
+                  ? `${added} ${action.title || "media"}`
+                  : action.type === "enqueueRadio"
+                    ? `${added} ${titleOf(action.entryId) || "media"}`
+                    : action.type === "play"
+                      ? `played ${titleOf(action.entryId) || "media"}`
+                      : null;
+    if (label) playback.session.notice(playedBy, `${playedBy.name} ${label}`);
+  };
+  const dispatchSocketCommand = async (
+    socket: Socket<SocketData>,
+    action: Action,
+    deviceId: string,
+    playedBy: PlaybackActor | undefined,
+    remoteTarget: string | undefined,
+    explicitPlayOn: PlayOutput[] | undefined,
+    authorize: () => void
+  ): Promise<{
+    closed?: boolean;
+    playback?: Playback;
+    removed?: string;
+    removal?: SessionState["queueRemoval"];
+  }> => {
+    if (action.type === "holdSpeed" && !action.held) {
+      if (socket.data.speedHold?.playbackId === action.playbackId) {
+        const { release: letGo } = socket.data.speedHold;
+        delete socket.data.speedHold;
+        letGo();
+      }
+      return {};
+    }
+    const enqueued = enqueueMedia(
+      action,
+      authorize,
+      playedBy,
+      explicitPlayOn ? undefined : remoteTarget
+    );
+    if (enqueued) {
+      await enqueued;
+      return closed ? { closed: true } : { playback: lookedAt(deviceId) };
+    }
+    if (handleDevicePreferenceCommand(socket, action, deviceId, authorize))
+      return {};
+    const liveResult = await handleLiveCommand(
+      socket,
+      action,
+      deviceId,
+      authorize,
+      playedBy
+    );
+    if (liveResult.handled) return { playback: liveResult.playback };
+    if (await handleRemoteAndAudioCommand(socket, action, deviceId, authorize))
+      return {};
+    return await handleSessionPlaybackCommand(
+      socket,
+      action,
+      deviceId,
+      playedBy,
+      remoteTarget,
+      authorize
+    );
+  };
+  const resolveSocketCommandContext = (
+    socket: Socket<SocketData>,
+    command: ReturnType<typeof parseCommand>
+  ) => {
+    const action = byItem(command.action);
+    const explicitPlayOn =
+      "playNow" in action && action.playNow
+        ? ("outputs" in action && action.outputs) ||
+          (action.deviceId ? [{ deviceId: action.deviceId }] : undefined)
+        : undefined;
+    const playedBy = playingOn(
+      playbackActor(socket.data.deviceId, socket.data.tab),
+      explicitPlayOn
+    );
+    const deviceId = deviceOf(socket);
+    const guardedTarget = command.targetDeviceId;
+    const remoteTarget =
+      guardedTarget ??
+      (remoteControllers.has(deviceId) && !explicitPlayOn
+        ? selected(deviceId)
+        : undefined);
+    const releasing = action.type === "holdSpeed" && !action.held;
+    return {
+      action,
+      explicitPlayOn,
+      playedBy,
+      deviceId,
+      guardedTarget,
+      remoteTarget,
+      releasing,
+    };
+  };
+  const handleSocketCommand = async (
+    socket: Socket<SocketData>,
+    command: ReturnType<typeof parseCommand>
+  ) => {
+    let result: ServerMessage = {
+      type: "result",
+      requestId: command.requestId,
+      ok: true,
+    };
+    let playedBy: PlaybackActor | undefined;
+    try {
+      const ctx = resolveSocketCommandContext(socket, command);
+      playedBy = ctx.playedBy;
+      if (ctx.guardedTarget && !ctx.releasing)
+        validateGuardedRemoteCommand(
+          ctx.deviceId,
+          ctx.guardedTarget,
+          ctx.action
+        );
+      const outcome = await dispatchSocketCommand(
+        socket,
+        ctx.action,
+        ctx.deviceId,
+        playedBy,
+        ctx.remoteTarget,
+        ctx.explicitPlayOn,
+        socket.data.authorize
+      );
+      if (outcome.closed) return;
+      if (outcome.removal !== undefined)
+        result = { ...result, removal: outcome.removal };
+      if (playedBy && outcome.playback && playbacks.has(outcome.playback.id))
+        emitCommandNotice(
+          outcome.playback,
+          ctx.action,
+          playedBy,
+          outcome.removed
+        );
+    } catch (error) {
+      result = {
+        ...result,
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Couch couldn't do that. Try again.",
+      };
+    } finally {
+      const { action } = command;
+      if (
+        action.type === "output" ||
+        (action.type === "volume" && !action.moving)
+      )
+        endMoving(socket, action.deviceId);
+      for (const playback of all())
+        if (playedBy && playback.createdFor === playedBy) {
+          delete playback.createdFor;
+          settle(playback);
+        }
+    }
+    send(socket, JSON.stringify(result));
+  };
   const serveOptions = {
     hostname,
     port: options.port ?? 3800,
@@ -6666,38 +9238,9 @@ export async function createHub(options: HubOptions) {
       const { pathname } = new URL(request.url);
       const route = routes[pathname] ?? routes[`${request.method} ${pathname}`];
       if (route) return route(request);
-      const audioToken =
-        /^\/api\/audio\/(?<token>[^/]+)\/sendspin$/u.exec(pathname)?.[1] ??
-        (pathname === "/sendspin"
-          ? /(?:^|;\s*)couch_audio=(?<token>[^;]*)/u.exec(
-              request.headers.get("cookie") ?? ""
-            )?.[1]
-          : undefined);
-      if (audioToken || pathname === "/sendspin") {
-        if (!allowed(request, false))
-          return json(
-            {
-              error:
-                "This address doesn't work. Open Couch at the address it shows.",
-            },
-            403
-          );
-        const host =
-          audioToken === options.hostToken &&
-          loopbackPeer(requestPeer(request));
-        const device = host
-          ? store.hostDevice()
-          : store.remoteControlEnabled()
-            ? store.deviceForToken(audioToken ?? "")
-            : null;
-        if (!device) return json({ error: "Pair this device first." }, 401);
-        return upgrade({
-          rawUpgrade: (req, socket, head) =>
-            sendspin.upgrade(req, socket, head, device.id),
-        })
-          ? undefined
-          : json({ error: "WebSocket upgrade required." }, 426);
-      }
+      const audioToken = audioSendspinToken(request, pathname);
+      if (audioToken || pathname === "/sendspin")
+        return handleSendspinRoute(request, audioToken, upgrade);
       if (
         request.method === "GET" &&
         /^\/api\/subtitles\/[\w-]+\.vtt$/u.test(pathname)
@@ -6707,52 +9250,8 @@ export async function createHub(options: HubOptions) {
         return allowed(request, false)
           ? passThrough.serve(request)
           : new Response(null, { status: 403 });
-      if (request.method === "GET" && pathname.startsWith("/api/live/media/")) {
-        if (!allowed(request, false))
-          return new Response(null, { status: 403 });
-        const [
-          sourceId = "",
-          playbackId = "",
-          principal = "",
-          rendition = "",
-          signature = "",
-          file = "",
-          ...extra
-        ] = pathname.slice("/api/live/media/".length).split("/");
-        const expected = Buffer.from(
-            liveSignature(sourceId, playbackId, principal, rendition)
-          ),
-          supplied = Buffer.from(signature);
-        const playback = playing(playbackId),
-          peer = requestPeer(request).replace(/^::ffff:/u, "");
-        const source = live.source(sourceId);
-        const entitled =
-          principal === "core"
-            ? rendition === "av" && (loopbackPeer(peer) || peer === hostname)
-            : !!playback?.outputs.some((output) => {
-                if (output.deviceId !== principal) return false;
-                const picture = output.picture && !!source?.video,
-                  hasSound = output.sound && !!source?.audio;
-                return playback.synced
-                  ? picture && rendition === "video"
-                  : live.relayed(sourceId, principal) &&
-                      (picture || hasSound) &&
-                      rendition === liveRendition(picture, hasSound);
-              });
-        if (
-          extra.length ||
-          !playback ||
-          sourceOf(playback) !== sourceId ||
-          expected.length !== supplied.length ||
-          !timingSafeEqual(expected, supplied) ||
-          !entitled
-        )
-          return new Response(null, { status: 404 });
-        return cors(
-          request,
-          await liveStreams.response(sourceId, file, rendition as LiveRendition)
-        );
-      }
+      if (request.method === "GET" && pathname.startsWith("/api/live/media/"))
+        return await handleLiveMediaRoute(request, pathname);
       const page =
         ["GET", "HEAD"].includes(request.method) &&
         !pathname.startsWith("/api/")
@@ -6785,7 +9284,7 @@ export async function createHub(options: HubOptions) {
           } satisfies ServerMessage)
         );
         store.saveDeviceTv(deviceOf(socket), socket.data.tv);
-        log(`device online ${nameOf(deviceOf(socket))}`);
+        logLine(`device online ${nameOf(deviceOf(socket))}`);
         if (socket.data.updates && !socket.data.trusted)
           clientUpdates.set(
             socket,
@@ -6813,62 +9312,24 @@ export async function createHub(options: HubOptions) {
       },
       close(socket: Socket<SocketData>) {
         if (sockets.delete(socket) && !closed)
-          log(`device offline ${nameOf(deviceOf(socket))}`);
+          logLine(`device offline ${nameOf(deviceOf(socket))}`);
         remote.close(socket);
         clientUpdates.get(socket)?.close();
         clientUpdates.delete(socket);
         if (closed) return;
-        for (const [deviceId, { volume, by, before }] of moving)
-          if (
-            by === socket &&
-            (deviceId === deviceOf(socket) || sharingOf(deviceId).audio)
-          ) {
-            const playback = servedBy(deviceId);
-            if (playback && !volume && before !== undefined)
-              (playback.silenced ??= new Map()).set(deviceId, before);
-            store.saveDeviceSound(deviceId, { volume });
-          }
-        endMoving(socket);
+        saveSocketMovingSound(socket);
         try {
           socket.data.speedHold?.release();
         } catch {}
         releaseRemote(socket);
         const next = newest(deviceOf(socket));
         if (next) store.saveDeviceTv(deviceOf(socket), next.data.tv);
-        const receiving = new Set(
-          all().filter((playback) =>
-            live.receivers(playback.id).includes(socket)
-          )
-        );
-        const { failedAt } = socket.data;
-        const brokeOff =
-          failedAt !== undefined && Date.now() - failedAt < LEAVING_MS
-            ? all().find((playback) => playback.renderer === socket)
-            : undefined;
-        live.disconnect(socket);
-        for (const playback of all())
-          if (
-            sourceOf(playback) &&
-            (playback.renderer === socket || receiving.has(playback))
-          )
-            reconcile(playback);
-          else if (playback.renderer === socket) {
-            const tab = newest(deviceOf(socket));
-            if (tab) handOver(playback, tab);
-            else playback.renderer = null;
-          } else if (playback.screens.delete(socket)) show(playback);
-        for (const playback of all())
-          if (
-            playback.outputs.some(
-              (output) => output.deviceId === deviceOf(socket)
-            )
-          )
-            offline(playback, deviceOf(socket), playback === brokeOff);
+        disconnectSocketPlaybacks(socket);
         devicesChanged([deviceOf(socket)]);
         if (socket.data.deviceId)
           void options
             .nativeBluetooth?.({ op: "cancel", owner: socket.data.deviceId })
-            .catch(() => {});
+            .catch(() => undefined);
       },
       async message(socket: Socket<SocketData>, message: string | null) {
         if (socket.readyState !== 1) return;
@@ -6885,39 +9346,7 @@ export async function createHub(options: HubOptions) {
         }
         const signal = parseLiveSignal(message);
         if (signal) {
-          if (
-            !socket.data.signaling ||
-            Date.now() - socket.data.signaling.window >= 1000
-          )
-            socket.data.signaling = {
-              window: Date.now(),
-              count: 0,
-              bytes: 0,
-              peers: new Map(),
-            };
-          const budget = socket.data.signaling;
-          let peer = budget.peers.get(signal.peerId);
-          if (!peer) {
-            peer = { descriptions: 0, candidates: 0 };
-            budget.peers.set(signal.peerId, peer);
-          }
-          const excess = signal.signal.description
-            ? ++peer.descriptions > 4
-            : ++peer.candidates > 64;
-          if (
-            ++budget.count > 8192 ||
-            (budget.bytes += Buffer.byteLength(message)) > 8 * 1024 * 1024 ||
-            budget.peers.size > 256 ||
-            excess
-          ) {
-            socket.close(1008, "Too much live signaling.");
-            return;
-          }
-          try {
-            live.receive(socket, signal);
-          } catch {
-            socket.close(1008, "No permission for that live peer.");
-          }
+          handleLiveSignalingMessage(socket, message, signal);
           return;
         }
         if (Date.now() - socket.data.window >= 1000) {
@@ -6928,187 +9357,7 @@ export async function createHub(options: HubOptions) {
           socket.close(1008, "Too many commands.");
           return;
         }
-        if (message === aliveMessage) {
-          send(socket, aliveMessage);
-          return;
-        }
-        if (clientUpdates.has(socket)) {
-          try {
-            const reply = JSON.parse(message);
-            if (reply?.type === "updates") {
-              clientUpdates.get(socket)!.receive(reply);
-              return;
-            }
-          } catch {}
-        }
-        if (remote.receive(socket, message)) return;
-        const uploadFailure = parseLiveUploadFailed(message);
-        if (uploadFailure) {
-          let accepted;
-          try {
-            accepted = live.acceptsUploadFailure(
-              socket,
-              uploadFailure.sourceId,
-              uploadFailure.uploadId
-            );
-          } catch {
-            socket.close(1008, "No permission for that live upload.");
-            return;
-          }
-          if (accepted) {
-            const { sourceId, error } = uploadFailure;
-            if (live.source(sourceId)?.audioDelivery !== "pcm")
-              liveStreams.fail(sourceId, error);
-            else {
-              sendspin.endSource(sourceId);
-              for (const playback of all())
-                if (sourceOf(playback) === sourceId)
-                  unavailable(playback, error);
-              live.upload(sourceId, false);
-              live.end(socket, sourceId);
-            }
-          }
-          return;
-        }
-        const unreachable = parseLiveFailed(message);
-        if (unreachable) {
-          let peer;
-          try {
-            peer = live.unreachable(socket, unreachable.peerId);
-          } catch {
-            socket.close(1008, "No permission for that live peer.");
-            return;
-          }
-          liveFailed(peer, unreachable.error);
-          return;
-        }
-        const behind = parseBehind(message);
-        if (behind) {
-          const before = behindOf.get(socket);
-          behindOf.set(socket, behind);
-          if (
-            before?.picture !== behind.picture ||
-            before?.sound !== behind.sound
-          )
-            devicesChanged([deviceOf(socket)]);
-          return;
-        }
-        const player = parsePlayer(message);
-        if (player) {
-          socket.data.failedAt =
-            player.status === "error"
-              ? (socket.data.failedAt ?? Date.now())
-              : undefined;
-          const loaded = browserLoads.get(socket);
-          if (player.playbackId && relaying.get(socket) === player.playbackId)
-            return;
-          if (
-            player.status === "error" &&
-            player.playbackId &&
-            loaded?.playbackId === player.playbackId &&
-            relayFallback(socket, loaded, player)
-          )
-            return;
-          const refused =
-            player.status === "error" &&
-            player.playbackId &&
-            loaded?.playbackId === player.playbackId
-              ? (passThrough.refused(player.playbackId, loaded.source) ??
-                (loaded.audioSource
-                  ? passThrough.refused(player.playbackId, loaded.audioSource)
-                  : undefined))
-              : undefined;
-          if (player.status === "playing" && player.playbackId && loaded)
-            passThrough.plays(player.playbackId, loaded.source);
-          const limit =
-            player.playbackId &&
-            loaded &&
-            passThrough.limit(player.playbackId, loaded.source);
-          const playback = all().find(
-            (item) =>
-              item.renderer === socket ||
-              item.carrying === socket ||
-              item.screens.has(socket)
-          );
-          if (player.status === "error" && limit) player.error = limit;
-          else if (refused && refused >= 500 && playback)
-            player.error = sourceFailure(playback);
-          else if (refused)
-            player.error = "The website refused to send this. Try again.";
-          const echoed =
-            playback?.synced &&
-            playback.heard?.status === "error" &&
-            player.playbackId === playback.heard.playbackId &&
-            player.error === playback.heard.error?.slice(0, 300);
-          const problem =
-            player.status === "error"
-              ? `${player.playbackId} ${player.error}`
-              : "";
-          if (
-            playback &&
-            problem &&
-            !echoed &&
-            !failures.get(socket)?.has(problem)
-          ) {
-            logPlaybackError(
-              playback.id,
-              `on ${nameOf(deviceOf(socket))}`,
-              playback.media?.source,
-              `${player.error ?? ""}${refused ? ` HTTP ${refused}` : ""}`
-            );
-            if (!failures.has(socket)) failures.set(socket, new Set());
-            failures.get(socket)!.add(problem);
-          }
-          const screen = playback?.screens.get(socket);
-          if (screen?.playbackId === player.playbackId) {
-            screen.playing = player.status === "playing" && !player.buffering;
-            const started = screen.started || player.status === "playing";
-            const error =
-              player.status === "error"
-                ? (player.error ?? undefined)
-                : undefined;
-            if (started !== screen.started || error !== screen.error) {
-              Object.assign(screen, { started, error });
-              broadcast();
-            }
-          }
-          if (
-            playback &&
-            player.playbackId === playback.loaded?.playbackId &&
-            (playback.renderer === socket || playback.carrying === socket)
-          ) {
-            if (player.status === "paused") playback.asked = undefined;
-            else if (
-              player.status === "loading" &&
-              !player.buffering &&
-              player.tracks
-            )
-              playback.asked ??= Date.now();
-            playback.place =
-              player.status === "playing" && !player.buffering
-                ? { position: player.position, at: Date.now() }
-                : undefined;
-          }
-          if (playback?.carrying === socket && player.status === "playing")
-            playback.session.observe(player);
-          if (playback?.synced) {
-            if (player.tracks?.some((track) => track.kind === "video")) {
-              playback.seen = player;
-              observeSynced(playback);
-            }
-            if (
-              player.playbackId &&
-              player.duration !== null &&
-              playback.heard?.duration == null
-            )
-              playback.synced.duration(player.playbackId, player.duration);
-          } else if (playback && mpvPlayback !== playback) {
-            const { cantMix } = stateOf(playback).player;
-            playback.session.observe(player);
-            if (player.cantMix !== cantMix) level(playback);
-          }
-          return;
-        }
+        if (handleAuxiliarySocketMessage(socket, message)) return;
         let command;
         try {
           command = parseCommand(message);
@@ -7116,918 +9365,7 @@ export async function createHub(options: HubOptions) {
           socket.close(1008, "Couch can't play this.");
           return;
         }
-        let result: ServerMessage = {
-          type: "result",
-          requestId: command.requestId,
-          ok: true,
-        };
-        let playedBy: PlaybackActor | undefined;
-        try {
-          const action = byItem(command.action);
-          const explicitPlayOn =
-            "playNow" in action && action.playNow
-              ? ("outputs" in action && action.outputs) ||
-                (action.deviceId ? [{ deviceId: action.deviceId }] : undefined)
-              : undefined;
-          playedBy = playingOn(
-            playbackActor(socket.data.deviceId, socket.data.tab),
-            explicitPlayOn
-          );
-          const deviceId = deviceOf(socket);
-          const authorize = socket.data.authorize;
-          const guardedTarget = command.targetDeviceId;
-          const remoteTarget =
-            guardedTarget ??
-            (remoteControllers.has(deviceId) && !explicitPlayOn
-              ? selected(deviceId)
-              : undefined);
-          const releasing = action.type === "holdSpeed" && !action.held;
-          if (guardedTarget && !releasing) {
-            if (selected(deviceId) !== guardedTarget)
-              throw new Error(
-                "Remote moved to another TV. Choose this one again."
-              );
-            requireControl(guardedTarget, deviceId);
-            if (!tvSocket(guardedTarget))
-              throw new Error(
-                "The TV isn't connected. Try again when it's back."
-              );
-            if (
-              (action.type === "volume" ||
-                action.type === "mute" ||
-                action.type === "navigate" ||
-                action.type === "text") &&
-              action.deviceId &&
-              action.deviceId !== guardedTarget
-            )
-              throw new Error(
-                "Remote moved to another TV. Choose this one again."
-              );
-            if (
-              action.type !== "selectPlayback" &&
-              "playbackId" in action &&
-              action.playbackId &&
-              servedBy(guardedTarget) !== named(action.playbackId)
-            )
-              throw new Error("What plays on the TV changed. Try again.");
-            if (
-              "entryId" in action &&
-              servedBy(guardedTarget) !==
-                holding(action.entryId, action.type === "play")
-            )
-              throw new Error("Up next on the TV changed. Try again.");
-          }
-          let playback: Playback | undefined;
-          let removed: string | undefined;
-          const enqueued = enqueueMedia(
-            action,
-            authorize,
-            playedBy,
-            explicitPlayOn ? undefined : remoteTarget
-          );
-          if (releasing) {
-            if (socket.data.speedHold?.playbackId === action.playbackId) {
-              const { release: letGo } = socket.data.speedHold;
-              delete socket.data.speedHold;
-              letGo();
-            }
-          } else if (enqueued) {
-            await enqueued;
-            if (closed) return;
-            playback = lookedAt(deviceId);
-          } else if (
-            action.type === "saveGroup" ||
-            action.type === "removeGroup"
-          ) {
-            authorize();
-            if (action.type === "saveGroup") store.saveGroup(action.group);
-            else store.removeGroup(action.id);
-            broadcast();
-          } else if (action.type === "askEveryDevice") {
-            authorize();
-            if (
-              socket.data.deviceId &&
-              store.device(socket.data.deviceId)?.role !== "administrator"
-            )
-              throw new ControllerError(ADMIN_ONLY, 403);
-            store.saveAskEveryDevice(action.enabled);
-            common.askEveryDevice = action.enabled;
-            broadcast();
-          } else if (action.type === "publishLive") {
-            if (action.intent === "live" && !socket.data.trusted)
-              throw new ControllerError(
-                "Live starts only in the Couch app, on the computer that runs Couch.",
-                403
-              );
-            const source = live.publish(socket, action);
-            if (source.audioDelivery === "pcm") {
-              sendspin.registerSource(source.id, source);
-              live.upload(source.id, true);
-            }
-          } else if (action.type === "updateLiveMetadata") {
-            const source = live.updateMetadata(
-              socket,
-              action.sourceId,
-              action.metadata
-            );
-            sendspin.updateSource(source);
-          } else if (action.type === "removeLiveListener") {
-            authorize();
-            if (
-              socket.data.deviceId &&
-              store.device(socket.data.deviceId)?.role !== "administrator"
-            )
-              throw new ControllerError(ADMIN_ONLY, 403);
-            playback = playbacks.get(action.playbackId);
-            const sourceId =
-              playback && intentOf(playback) === "live"
-                ? sourceOf(playback)
-                : undefined;
-            if (
-              !playback ||
-              !sourceId ||
-              !playback.outputs.some(
-                (output) => output.deviceId === action.deviceId
-              )
-            )
-              throw new ControllerError("That device stopped listening.", 409);
-            const remover = socket.data.deviceId ?? hostId();
-            const source = live.source(sourceId);
-            playback.session.notice(
-              { deviceId: remover, name: nameOf(remover) },
-              `${nameOf(remover)} removed this device from ${source ? liveTitle(source) : "the Live"}.`,
-              "listener-removed",
-              action.deviceId
-            );
-            flush();
-            leave(playback, action.deviceId);
-            reconcile(playback);
-            broadcast();
-          } else if (action.type === "leave") {
-            playback = named(action.playbackId);
-            if (
-              !playback ||
-              !playback.outputs.some((output) => output.deviceId === deviceId)
-            )
-              throw new ControllerError(
-                "This device doesn't play that anymore.",
-                409
-              );
-            leave(playback, deviceId);
-            reconcile(playback);
-            broadcast();
-          } else if (action.type === "endLive") {
-            live.end(socket, action.sourceId);
-          } else if (action.type === "playLive") {
-            const source = live.source(action.sourceId);
-            if (!source) throw new Error("That isn't shared anymore.");
-            const playNow = action.playNow !== false;
-            const target = action.deviceId ?? playsOn(deviceId).deviceId,
-              mayPlay = outputFor(target, deviceId),
-              output = {
-                ...mayPlay,
-                picture: action.picture ?? mayPlay.picture,
-                sound: action.sound ?? mayPlay.sound,
-              };
-            const publisher = heldOutOf(source);
-            const usable = (one: Output) =>
-              one.deviceId !== publisher &&
-              ((one.picture && source.video) || (one.sound && source.audio));
-            const sharedBy = all().filter(
-              (item) =>
-                sourceOf(item) === source.id &&
-                active(stateOf(item).player.status)
-            );
-            const receiving = sharedBy.filter((item) => item.outputs.length),
-              waiting = sharedBy.findLast((item) => !item.outputs.length);
-            const viewable =
-              playNow && target === publisher && receiving.length === 1
-                ? receiving[0]!.outputs.find((one) =>
-                    shares(one.deviceId, deviceId)
-                  )
-                : undefined;
-            const there = playNow
-              ? receiving.find((item) =>
-                  mixOf(item).some(
-                    (one) => one.deviceId === (viewable?.deviceId ?? target)
-                  )
-                )
-              : undefined;
-            const joining =
-              playNow && !there && target !== publisher
-                ? receiving.length
-                  ? receiving
-                  : waiting
-                    ? [waiting]
-                    : []
-                : [];
-            if (playNow) {
-              requireControl(target, deviceId);
-              requireOutput(output, deviceId);
-            }
-            if (joining.length > 1)
-              throw new ControllerError(
-                `${liveTitle(source)} plays in several places. Open one in Playing now and switch on ${nameOf(target)} in Devices.`,
-                409
-              );
-            let fresh = false,
-              resumes = false;
-            if (there) playback = there;
-            else if (joining[0]) {
-              playback = joining[0];
-              if (!usable(output))
-                throw new ControllerError(
-                  `${nameOf(target)} doesn't let others play this there.`,
-                  403
-                );
-              if (source.intent !== "live" && !controls(playback, deviceId))
-                throw new ControllerError(
-                  `${liveTitle(source)} is private on ${playback.outputs.map((one) => nameOf(one.deviceId)).join(", ")}. ${nameOf(target)} can join once others may play there.`,
-                  403
-                );
-              await setOutput(
-                playback,
-                target,
-                { picture: output.picture, sound: output.sound },
-                authorizePlayback(
-                  playback,
-                  authorize,
-                  deviceId,
-                  source.intent === "live"
-                ),
-                deviceId
-              );
-            } else if (playNow && target === publisher && waiting) {
-              playback = waiting;
-              authorizePlayback(playback, authorize, deviceId)();
-              choose(playback, source.deviceId);
-            } else if (playNow) {
-              fresh = true;
-              requireReplacement(target, deviceId);
-              const mix = memberOf(target),
-                outputs = (
-                  action.deviceId ? [output] : mix ? mixOf(mix) : [output]
-                ).filter((one) => one.deviceId !== publisher);
-              if (outputs.length && !outputs.some(usable))
-                throw new Error(
-                  `${nameOf(target)} doesn't let others play this there.`
-                );
-              if (
-                outputs.length &&
-                !outputs.some((one) => usable(one) && newest(one.deviceId))
-              )
-                throw new Error(`${nameOf(target)} is offline.`);
-              resumes =
-                !!action.deviceId &&
-                source.intent === "live" &&
-                !!mix &&
-                intentOf(mix) === "live";
-              playback = resumes
-                ? createPlayback()
-                : own(
-                    playingOn(
-                      playedBy,
-                      action.deviceId ? [{ deviceId: action.deviceId }] : []
-                    ),
-                    source
-                  );
-              if (resumes) playback.createdFor = playedBy;
-            } else {
-              fresh = true;
-              playback = mediaPlayback(playedBy, false);
-            }
-            const select = (shown: Playback) => {
-              remoteControllers.delete(deviceId);
-              look(deviceId, shown);
-            };
-            if (
-              there &&
-              live.relayed(source.id, target) &&
-              bufferFailed(there)
-            ) {
-              there.bufferFailure = undefined;
-              there.session.reload();
-            }
-            if (!fresh && playNow) {
-              select(playback);
-              broadcast([deviceId]);
-            }
-            if (fresh) {
-              const entering = playback;
-              if (playNow)
-                entering.entered = () => {
-                  if (resumes) entering.state = entering.session.state;
-                  if (action.deviceId) assign(entering, [output], source);
-                  else transition(entering, source);
-                  select(entering);
-                  if (resumes) reconcile(entering);
-                };
-              try {
-                await entering.session.command(
-                  {
-                    type: "enqueue",
-                    entry: {
-                      id: SecureRandom.uuidV4Unsafe(),
-                      title: source.name,
-                      source: `live:${source.id}`,
-                      endless: true,
-                      liveSourceId: source.id,
-                    },
-                    playNow,
-                    ...(action.placement
-                      ? { placement: action.placement }
-                      : {}),
-                  },
-                  () => {
-                    authorize();
-                    if (live.source(source.id) !== source)
-                      throw new Error("That isn't shared anymore.");
-                    if (source.intent !== "live")
-                      requirePlayback(entering, deviceId);
-                  },
-                  playedBy
-                );
-              } finally {
-                entering.entered = undefined;
-              }
-            }
-            if (fresh && playNow) reconcile(playback);
-          } else if (action.type === "sharing") {
-            if (socket.data.deviceId) {
-              shared.set(socket.data.deviceId, {
-                audio: action.sharing.audio,
-                video: action.sharing.video,
-              });
-              applyConsent();
-            }
-          } else if (action.type === "screenQuality") {
-            socket.data.quality = action.quality;
-            broadcast();
-          } else if (action.type === "selectPlayback") {
-            const picked = playbacks.get(action.playbackId);
-            if (picked) requirePlayback(picked, deviceId);
-            if (!picked || !isRunning(picked))
-              throw new Error("That isn't playing anymore.");
-            remoteControllers.delete(deviceId);
-            look(deviceId, picked);
-            broadcast();
-          } else if (action.type === "playsOn") {
-            authorize();
-            if (action.deviceId) {
-              requireControl(action.deviceId, deviceId);
-              if (!newest(action.deviceId))
-                throw new Error(`${nameOf(action.deviceId)} is offline.`);
-            }
-            savePlaysOn(deviceId, action.deviceId);
-            broadcast();
-          } else if (action.type === "control") {
-            if (action.deviceId === null) releaseRemote(socket);
-            else {
-              requireControl(action.deviceId, deviceId);
-              if (!tvSocket(action.deviceId))
-                throw new Error(
-                  "The TV isn't connected. Try again when it's back."
-                );
-              const windows =
-                remoteControllers.get(deviceId) ??
-                new Map<Socket<SocketData>, string>();
-              windows.delete(socket);
-              windows.set(socket, action.deviceId);
-              remoteControllers.set(deviceId, windows);
-            }
-            broadcast();
-          } else if (action.type === "navigate" || action.type === "text") {
-            const target = action.deviceId ?? selected(deviceId);
-            requireControl(target, deviceId);
-            if (action.deviceId && selected(deviceId) !== target)
-              throw new Error(
-                "Remote moved to another TV. Choose this one again."
-              );
-            const tv = tvSocket(target);
-            if (!tv)
-              throw new Error(
-                "The TV isn't connected. Try again when it's back."
-              );
-            if (action.type === "navigate")
-              send(
-                tv,
-                JSON.stringify({
-                  type: "navigation",
-                  key: action.key,
-                } satisfies ServerMessage)
-              );
-            else
-              await remote.text(
-                tv,
-                action.token,
-                action.text,
-                action.submit === true
-              );
-          } else if (action.type === "compressor") {
-            const target = lookedAt(deviceId);
-            if (
-              !target ||
-              stateOf(target).player.playbackId !== action.playbackId
-            )
-              throw new Error("This isn't playing anymore.");
-            const permitted = authorizePlayback(target, authorize, deviceId);
-            permitted();
-            if (sourceOf(target))
-              throw new Error(
-                "Compressor doesn't work with what a device shares."
-              );
-            const previous = target.compressor,
-              settings = { ...previous, ...action.settings },
-              renderer = target.renderer;
-            const direct = !target.synced && mpvPlayback !== target;
-            const media =
-              settings.enabled &&
-              direct &&
-              renderer &&
-              needsReadable(renderer, action.playbackId)
-                ? await compressionMedia(target, renderer, action.playbackId)
-                : undefined;
-            permitted();
-            if (
-              lookedAt(deviceId) !== target ||
-              stateOf(target).player.playbackId !== action.playbackId ||
-              target.compressor !== previous ||
-              renderer !== target.renderer ||
-              direct !== (!target.synced && mpvPlayback !== target)
-            )
-              throw new Error("What plays changed meanwhile. Try again.");
-            store.playback(target.id).saveCompressor(settings);
-            target.compressor = settings;
-            if (target.loaded) target.loaded.compressor = settings;
-            if (
-              media ||
-              (!settings.enabled && stateOf(target).player.status === "error")
-            )
-              target.session.reload(media, !settings.enabled);
-            else if (target.media?.live && target.synced && !grouped(target))
-              reconcile(target, false);
-            else
-              sendPlayer(target, {
-                type: "compressor",
-                playbackId: action.playbackId,
-                settings,
-              });
-            broadcast();
-          } else if (action.type === "fx") {
-            const target = lookedAt(deviceId);
-            if (
-              !target ||
-              stateOf(target).player.playbackId !== action.playbackId
-            )
-              throw new Error("This isn't playing anymore.");
-            const permitted = authorizePlayback(target, authorize, deviceId);
-            permitted();
-            if (sourceOf(target))
-              throw new Error("FX doesn't work with what a device shares.");
-            if (grouped(target) || mpvPlayback === target)
-              throw new Error("FX works only while one device plays alone.");
-            const edit = (target.fxEdits = (target.fxEdits ?? 0) + 1),
-              { settings } = action,
-              renderer = target.renderer;
-            const media =
-              fxActive(settings) &&
-              renderer &&
-              needsReadable(renderer, action.playbackId)
-                ? await compressionMedia(target, renderer, action.playbackId)
-                : undefined;
-            permitted();
-            if (
-              lookedAt(deviceId) !== target ||
-              stateOf(target).player.playbackId !== action.playbackId ||
-              renderer !== target.renderer ||
-              grouped(target) ||
-              mpvPlayback === target
-            )
-              throw new Error("What plays changed meanwhile. Try again.");
-            if (target.fxEdits === edit) {
-              store.playback(target.id).saveFx(settings);
-              target.fx = settings;
-              if (target.loaded) target.loaded.fx = settings;
-              if (media) target.session.reload(media);
-              else if (target.synced) reconcile(target);
-              else
-                sendPlayer(target, {
-                  type: "fx",
-                  playbackId: action.playbackId,
-                  settings,
-                });
-              broadcast();
-            }
-          } else if (action.type === "tone") {
-            if (lockedByLive(deviceId, action.deviceId))
-              throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
-            const { bass, treble } = action;
-            await setTone(
-              action.deviceId,
-              { bass, treble },
-              authorize,
-              deviceId
-            );
-          } else if (action.type === "inSync") {
-            const target = addressed(action.playbackId, deviceId);
-            authorizePlayback(target, authorize, deviceId)();
-            requireAction(target, action, deviceId);
-            store.playback(target.id).saveInSync(action.inSync);
-            target.inSync = action.inSync;
-            reconcile(target);
-            broadcast();
-          } else if (action.type === "arrange") {
-            const target = addressed(action.playbackId, deviceId);
-            const permitted = authorizePlayback(target, authorize, deviceId);
-            permitted();
-            requireAction(target, action, deviceId);
-            await arrange(target, action.outputs, permitted, deviceId);
-          } else if (
-            action.type === "solo" ||
-            action.type === "allSpeakers" ||
-            action.type === "output"
-          ) {
-            const target = addressed(
-              action.type === "allSpeakers" ? undefined : action.playbackId,
-              deviceId
-            );
-            const permitted = authorizePlayback(
-              target,
-              authorize,
-              deviceId,
-              action.type === "output"
-            );
-            permitted();
-            requireAction(target, action, deviceId);
-            if (
-              action.type === "output" &&
-              lockedByLive(deviceId, action.deviceId, target)
-            )
-              throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
-            if (action.type === "solo") {
-              requireControl(action.deviceId, deviceId);
-              const mayPlay = outputFor(action.deviceId, deviceId);
-              const output = {
-                ...mayPlay,
-                picture:
-                  mayPlay.picture &&
-                  (!target.outputs.length ||
-                    target.outputs.some((one) => one.picture)),
-              };
-              if (!output.picture && !output.sound)
-                throw new ControllerError(
-                  `${nameOf(action.deviceId)} doesn't let others use its speakers.`,
-                  403
-                );
-              const exclusive = () => {
-                permitted();
-                const kept = target.outputs.filter(
-                  (item) =>
-                    item.deviceId !== action.deviceId && !allows(item, deviceId)
-                );
-                if (kept.length)
-                  throw new ControllerError(
-                    `Can't move it here while ${kept.map((item) => nameOf(item.deviceId)).join(", ")} plays it privately.`,
-                    403
-                  );
-                if (
-                  target.held &&
-                  target.held.deviceId !== action.deviceId &&
-                  !allows(target.held, deviceId)
-                )
-                  throw new ControllerError(
-                    `Can't move it here while ${nameOf(target.held.deviceId)} keeps it privately.`,
-                    403
-                  );
-              };
-              exclusive();
-              const left = target.outputs
-                .map((item) => item.deviceId)
-                .filter((id) => id !== action.deviceId);
-              if (target.outputs.length && !left.length) {
-                if (output.sound && !target.outputs[0]!.sound)
-                  await setOutput(
-                    target,
-                    action.deviceId,
-                    { sound: true },
-                    exclusive,
-                    deviceId
-                  );
-              } else await sendTo(target, output, exclusive, deviceId);
-              target.held = undefined;
-              if (!sourceOf(target)) savePlaysOn(deviceId, action.deviceId);
-              broadcast();
-            } else if (action.type === "allSpeakers") {
-              setTrim(target, action.level, deviceId);
-            } else {
-              if (
-                (action.picture || action.level) &&
-                !target.outputs.some(
-                  (output) => output.deviceId === action.deviceId
-                )
-              )
-                requireReplacement(action.deviceId, deviceId);
-              if (action.picture !== undefined)
-                requireOutput(
-                  { deviceId: action.deviceId, picture: true, sound: false },
-                  deviceId
-                );
-              if (action.picture || action.level)
-                requireReceiver(target, action.deviceId);
-              if (action.delay !== undefined)
-                requireOutputDelay(target, action.deviceId);
-              if (action.level)
-                await setSound(
-                  action.deviceId,
-                  { volume: action.level },
-                  permitted,
-                  deviceId
-                );
-              await setOutput(
-                target,
-                action.deviceId,
-                {
-                  picture: action.picture,
-                  sound:
-                    action.level === undefined ? undefined : action.level > 0,
-                  delay: action.delay,
-                },
-                permitted,
-                deviceId
-              );
-              if (action.level) unsilence(target, deviceId);
-            }
-          } else if (action.type === "volume" || action.type === "mute") {
-            const remoteVolume =
-              action.deviceId &&
-              remoteControllers.has(deviceId) &&
-              selected(deviceId) === action.deviceId
-                ? action.deviceId
-                : undefined;
-            const permitted = () => {
-              authorize();
-              if (remoteVolume) {
-                if (
-                  !remoteControllers.has(deviceId) ||
-                  selected(deviceId) !== remoteVolume ||
-                  action.deviceId !== remoteVolume
-                )
-                  throw new Error(
-                    "Remote moved to another TV. Choose this one again."
-                  );
-                requireControl(remoteVolume, deviceId);
-                if (!tvSocket(remoteVolume))
-                  throw new Error(
-                    "The TV isn't connected. Try again when it's back."
-                  );
-              }
-              if (
-                action.deviceId &&
-                lockedByLive(deviceId, action.deviceId) &&
-                remoteVolume !== action.deviceId
-              )
-                throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
-            };
-            permitted();
-            const target = lookedAt(deviceId),
-              targets = action.deviceId
-                ? [action.deviceId]
-                : controlled(target, deviceId).filter(
-                    (id) => !lockedByLive(deviceId, id)
-                  );
-            if (target) requireAction(target, action, deviceId);
-            const inSound = (id: string) =>
-              !!target?.outputs.some(
-                (output) => output.deviceId === id && output.sound
-              );
-            if (action.type === "volume" && !action.deviceId) {
-              const trimmed =
-                !!target &&
-                targets.some((id) => inSound(id) && trimOf(target, id) !== 100);
-              if (trimmed) authorizePlayback(target!, authorize, deviceId)();
-              const movedBy = action.moving && !trimmed ? socket : undefined;
-              await setVolume(
-                targets,
-                action.volume,
-                permitted,
-                deviceId,
-                movedBy,
-                target
-              );
-              if (trimmed) setTrim(target!, 100, deviceId);
-            } else if (action.type === "volume") {
-              const movedBy = action.moving && socket;
-              await setVolume(
-                targets,
-                action.volume,
-                permitted,
-                deviceId,
-                movedBy
-              );
-              if (action.volume > 0 && targets.some(inSound))
-                unsilence(target, deviceId);
-            } else {
-              const unmuted = action.muted
-                ? []
-                : targets.filter((id) => soundOf(id).muted);
-              for (const id of targets)
-                // oxlint-disable-next-line no-await-in-loop -- sets one device after another, and none after one that was refused
-                await setSound(
-                  id,
-                  { muted: action.muted },
-                  permitted,
-                  deviceId
-                );
-              if (unmuted.some(inSound)) unsilence(target, deviceId);
-            }
-          } else {
-            if (
-              remoteTarget &&
-              action.type !== "enqueue" &&
-              !servedBy(remoteTarget)
-            )
-              throw new Error("Nothing plays on the TV now.");
-            playback =
-              "playbackId" in action && action.playbackId
-                ? playing(action.playbackId)
-                : "entryId" in action
-                  ? holding(action.entryId, action.type === "play")
-                  : undefined;
-            if (!playback && "playbackId" in action && action.playbackId)
-              throw new Error("This isn't playing anymore.");
-            if (action.type === "undoStop") {
-              playback = all().find(
-                (item) => item.session.stoppedId === action.stoppedId
-              );
-              if (
-                !playback ||
-                (!mixOf(playback).length && lookedAt(deviceId) !== playback)
-              )
-                throw new Error(TOO_LATE);
-            }
-            if (action.type === "restoreRemoved")
-              playback = all().find((item) =>
-                item.session.canRestore(action.token)
-              );
-            if (action.type === "unqueue") {
-              const taken = new Set(action.entryIds);
-              playback = all().find((item) =>
-                stateOf(item).queue.some((entry) => taken.has(entry.id))
-              );
-            }
-            playback ??=
-              action.type === "enqueue"
-                ? mediaPlayback(playedBy, !!action.playNow)
-                : action.type === "preferences"
-                  ? (lookedAt(deviceId) ?? createPlayback())
-                  : viewed(playedBy);
-            const permitted = authorizePlayback(
-              playback,
-              () => {
-                authorize();
-                if (!remoteTarget) return;
-                if (selected(deviceId) !== remoteTarget)
-                  throw new Error(
-                    "Remote moved to another TV. Choose this one again."
-                  );
-                requireControl(remoteTarget, deviceId);
-                if (!tvSocket(remoteTarget))
-                  throw new Error(
-                    "The TV isn't connected. Try again when it's back."
-                  );
-                if (servedBy(remoteTarget) !== playback)
-                  throw new Error("What plays on the TV changed. Try again.");
-              },
-              deviceId
-            );
-            permitted();
-            requireAction(playback, action, deviceId);
-            if (
-              action.type === "play" ||
-              (action.type === "undoStop" && !mixOf(playback).length)
-            )
-              present(playback, playedBy);
-            if (action.type === "clearUpNext") {
-              const state = stateOf(playback);
-              for (const entry of state.queue.slice(
-                queueCursorIndex(state) + 1
-              ))
-                inspections.get(entry.id)?.abort();
-            }
-            if (action.type === "unqueue")
-              for (const id of action.entryIds) inspections.get(id)?.abort();
-            if (action.type === "remove") {
-              inspections.get(action.entryId)?.abort();
-              removed = stateOf(playback).queue.find(
-                (entry) => entry.id === action.entryId
-              )?.title;
-            }
-            const wasEmpty =
-              action.type === "restoreRemoved" &&
-              !stateOf(playback).queue.length;
-            const inView = lookedAt(deviceId) === playback;
-            if (action.type === "holdSpeed") {
-              if (socket.data.speedHold?.playbackId !== action.playbackId) {
-                const previous = socket.data.speedHold;
-                delete socket.data.speedHold;
-                previous?.release();
-                socket.data.speedHold = playback.session.holdSpeed(
-                  action.playbackId
-                );
-              }
-            } else if (
-              action.type === "pause" &&
-              !action.paused &&
-              !playback.outputs.length &&
-              !playback.moving &&
-              !sourceOf(playback)
-            )
-              await resume(playback, permitted, deviceId);
-            else {
-              await playback.session.command(action, permitted, playedBy);
-              if (action.type === "pause" && !action.paused)
-                await playback.resuming;
-            }
-            if (
-              action.type === "stop" ||
-              ((action.type === "remove" || action.type === "clearUpNext") &&
-                !stateOf(playback).queue.length)
-            ) {
-              if (action.type !== "stop")
-                result = { ...result, removal: stateOf(playback).queueRemoval };
-              if (
-                inView &&
-                !views.has(deviceId) &&
-                !remoteControllers.has(deviceId)
-              ) {
-                views.set(deviceId, { had: playback.id });
-                broadcast();
-              }
-            }
-            if (wasEmpty || action.type === "undoStop") {
-              if (!remoteControllers.has(deviceId)) look(deviceId, playback);
-              broadcast();
-            }
-            if (
-              action.type === "preferences" ||
-              action.type === "savePlaybackDefault" ||
-              action.type === "audioDelay"
-            )
-              setViewing(common.activeProfile);
-          }
-          if (playedBy && playback && playbacks.has(playback.id)) {
-            const titleOf = (entryId: string) =>
-              stateOf(playback!).queue.find((entry) => entry.id === entryId)
-                ?.title;
-            const added =
-              "playNow" in action && action.playNow ? "played" : "queued";
-            const label =
-              action.type === "pause"
-                ? action.paused
-                  ? "paused"
-                  : "resumed"
-                : action.type === "stop"
-                  ? "stopped playback"
-                  : action.type === "remove"
-                    ? `removed ${removed || "an item"}`
-                    : action.type === "clearUpNext"
-                      ? "cleared Up next"
-                      : action.type === "enqueue"
-                        ? `${added} ${action.entry.title}`
-                        : action.type === "enqueueProvider" ||
-                            action.type === "enqueueWeb"
-                          ? `${added} ${action.title || "media"}`
-                          : action.type === "enqueueRadio"
-                            ? `${added} ${titleOf(action.entryId) || "media"}`
-                            : action.type === "play"
-                              ? `played ${titleOf(action.entryId) || "media"}`
-                              : null;
-            if (label)
-              playback.session.notice(playedBy, `${playedBy.name} ${label}`);
-          }
-        } catch (error) {
-          result = {
-            ...result,
-            ok: false,
-            error:
-              error instanceof Error
-                ? error.message
-                : "Couch couldn't do that. Try again.",
-          };
-        } finally {
-          const { action } = command;
-          if (
-            action.type === "output" ||
-            (action.type === "volume" && !action.moving)
-          )
-            endMoving(socket, action.deviceId);
-          for (const playback of all())
-            if (playedBy && playback.createdFor === playedBy) {
-              delete playback.createdFor;
-              settle(playback);
-            }
-        }
-        send(socket, JSON.stringify(result));
+        await handleSocketCommand(socket, command);
       },
     },
   };
@@ -8038,40 +9376,16 @@ export async function createHub(options: HubOptions) {
     hostname === "0.0.0.0" || hostname === "::" ? "127.0.0.1" : hostname,
     port
   );
-  const local = [origin, urlFor("localhost", port)];
-  const secureAdvertised = advertised.map((url) => secureOrigin(url, port));
-  const allowedHosts = new Set(
-    options.managedLan
-      ? local.map((url) => new URL(url).host)
-      : [...addresses]
-          .map((address) => new URL(urlFor(address, port)).host)
-          .concat(secureAdvertised.map((url) => new URL(url).host))
-  );
-  const allowedOrigins = new Set(
-    options.managedLan
-      ? local
-      : [...addresses]
-          .map((address) => new URL(urlFor(address, port)).origin)
-          .concat(secureAdvertised)
-  );
-  const urls: string[] = secureAdvertised.length
-    ? [...new Set(secureAdvertised)]
-    : hostname === "0.0.0.0" || hostname === "::"
-      ? [...lanAddresses]
-          .filter((address) => hostname === "::" || !address.includes(":"))
-          .map((address) => urlFor(address, port))
-      : [origin];
-  if (urls.length === 0) urls.push(origin);
-  const connectionUrls: string[] = [
-    ...new Set([
-      ...urls,
-      ...(hostname === "0.0.0.0" || hostname === "::"
-        ? [...lanAddresses]
-            .filter((address) => hostname === "::" || !address.includes(":"))
-            .map((address) => urlFor(address, port))
-        : [origin]),
-    ]),
-  ];
+  const { local, allowedHosts, allowedOrigins, urls, connectionUrls } =
+    buildInitialOrigins(
+      hostname,
+      port,
+      origin,
+      !!options.managedLan,
+      addresses,
+      lanAddresses,
+      advertised
+    );
   const retainedOrigins = new Set<string>();
   const withHttp = (origins: string[]) =>
     allowLanHttp
@@ -8147,10 +9461,7 @@ export async function createHub(options: HubOptions) {
         if (listenPort !== port) return listener;
         const stun = await serveLiveStun(network, port).catch(
           (error: unknown) => {
-            console.error(
-              "Couch: live address discovery is unavailable.",
-              error
-            );
+            logFailure("Couch: live address discovery is unavailable.", error);
             return null;
           }
         );

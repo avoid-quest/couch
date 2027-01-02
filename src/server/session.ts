@@ -113,6 +113,124 @@ const QUEUE_ERRORS: Record<AudioQueueError["code"], string> = {
 };
 const checked = <A>(change: Result.Result<A, AudioQueueError>): A =>
   Result.getOrThrowWith(change, ({ code }) => new Error(QUEUE_ERRORS[code]));
+const isQueueAction = (
+  action: Action
+): action is Extract<
+  Action,
+  {
+    type:
+      | "enqueue"
+      | "remove"
+      | "clearUpNext"
+      | "restoreRemoved"
+      | "unqueue"
+      | "move"
+      | "play";
+  }
+> =>
+  action.type === "enqueue" ||
+  action.type === "remove" ||
+  action.type === "clearUpNext" ||
+  action.type === "restoreRemoved" ||
+  action.type === "unqueue" ||
+  action.type === "move" ||
+  action.type === "play";
+const isSettingsAction = (
+  action: Action
+): action is Extract<
+  Action,
+  { type: "preferences" | "savePlaybackDefault" | "audioDelay" }
+> =>
+  action.type === "preferences" ||
+  action.type === "savePlaybackDefault" ||
+  action.type === "audioDelay";
+const isTransportAction = (
+  action: Action
+): action is Extract<
+  Action,
+  {
+    type:
+      | "pause"
+      | "speed"
+      | "subtitleDelay"
+      | "track"
+      | "seek"
+      | "mute"
+      | "next"
+      | "stop"
+      | "undoStop";
+  }
+> =>
+  action.type === "pause" ||
+  action.type === "speed" ||
+  action.type === "subtitleDelay" ||
+  action.type === "track" ||
+  action.type === "seek" ||
+  action.type === "mute" ||
+  action.type === "next" ||
+  action.type === "stop" ||
+  action.type === "undoStop";
+const isRadio = (entry: QueueEntry | undefined) =>
+  entry?.kind === "radio" || entry?.source.startsWith("radio:") === true;
+const listEnd = (list: PlaybackContinuation | null, current: string | null) =>
+  list ? (list.entries.at(-1)?.id ?? current) : undefined;
+const onWire = (
+  command: Extract<PlaybackCommand, { type: "load" }> &
+    Partial<
+      Pick<
+        MediaSource,
+        | "preview"
+        | "audioManifest"
+        | "credentialOrigin"
+        | "publicNetwork"
+        | "hasAudio"
+        | "renewal"
+        | "audioOnly"
+        | "metadata"
+        | "subtitleWarning"
+        | "expiry"
+        | "videoQualities"
+        | "chapters"
+      >
+    > & {
+      headers?: Record<string, string>;
+      audioSelection?: AudioSelection;
+    }
+) => {
+  const {
+    preview: _preview,
+    headers: _headers,
+    audioManifest: _audioManifest,
+    audioSelection: _audioSelection,
+    credentialOrigin: _credentialOrigin,
+    publicNetwork: _publicNetwork,
+    hasAudio: _hasAudio,
+    renewal: _renewal,
+    audioOnly: _audioOnly,
+    metadata: _metadata,
+    subtitleWarning: _subtitleWarning,
+    expiry: _expiry,
+    videoQualities: _videoQualities,
+    chapters: _chapters,
+    mimeType,
+    ...wire
+  } = command;
+  return { wire, mimeType };
+};
+const stripRecovered = (
+  fresh: (MediaSource | WebMediaSource) & { headers?: Record<string, string> }
+) => {
+  const {
+    metadata: _metadata,
+    expiry: _expiry,
+    renewal: _renewal,
+    headers: _headers,
+    publicNetwork: _publicNetwork,
+    videoQualities: _videoQualities,
+    ...media
+  } = fresh;
+  return media;
+};
 export function createSession(
   store: PlaybackStore,
   sendPlayer: (command: PlaybackCommand) => void,
@@ -209,17 +327,18 @@ export function createSession(
   let published: Omit<SessionState, "player"> | undefined;
   let publishedPlayer: string | undefined;
   let publishedClock: PlaybackClock | undefined;
-  let reported = { position: NaN, at: 0 };
+  let reported = { position: Number.NaN, at: 0 };
   const publishState = (observation = false, suppressClock = false) => {
     const { player, ...rest } = state;
     const { position, duration, volume: _volume, ...details } = player;
     const playerDetails = JSON.stringify(details);
+    const previousPublished = published;
     const clockOnly =
       observation &&
-      published &&
+      !!previousPublished &&
       playerDetails === publishedPlayer &&
-      Object.keys({ ...published, ...rest }).every(
-        (key) => Reflect.get(published!, key) === Reflect.get(rest, key)
+      Object.keys({ ...previousPublished, ...rest }).every(
+        (key) => Reflect.get(previousPublished, key) === Reflect.get(rest, key)
       );
     const at = (options.now ?? Date.now)(),
       rate =
@@ -260,26 +379,30 @@ export function createSession(
     if (now - at > 3000) return position;
     return positionAt({ position, at, rate: speed, duration }, now);
   };
-  const broadcast = (observation = false, suppressClock = false) => {
+  const syncAutoplayState = () => {
     const enabled = state.preferences?.profile.autoplay !== false;
     const upcoming = continuation?.entries.slice(0, AUTOPLAY_PREVIEW) ?? [];
     const pending = continuationResolution !== null;
-    if (
+    const contextTitle = continuation?.title ?? null;
+    const total = continuation?.entries.length ?? 0;
+    const changed =
       state.autoplay?.enabled !== enabled ||
       state.autoplay.upcoming.map((entry) => entry.id).join() !==
         upcoming.map((entry) => entry.id).join() ||
-      state.autoplay.contextTitle !== (continuation?.title ?? null) ||
-      state.autoplay.total !== (continuation?.entries.length ?? 0) ||
-      (state.autoplay.pending === true) !== pending
-    ) {
-      state.autoplay = {
-        enabled,
-        contextTitle: continuation?.title ?? null,
-        upcoming,
-        total: continuation?.entries.length ?? 0,
-        ...(pending ? { pending: true } : {}),
-      };
-    }
+      state.autoplay.contextTitle !== contextTitle ||
+      state.autoplay.total !== total ||
+      (state.autoplay.pending === true) !== pending;
+    if (!changed) return;
+    state.autoplay = {
+      enabled,
+      contextTitle,
+      upcoming,
+      total,
+      ...(pending ? { pending: true } : {}),
+    };
+  };
+  const broadcast = (observation = false, suppressClock = false) => {
+    syncAutoplayState();
     if (
       state.radioProgramme &&
       (state.radioProgramme.playbackId !== state.player.playbackId ||
@@ -292,8 +415,6 @@ export function createSession(
     radioRetry.cancel(isSameStation);
     state.radioRetry = null;
   };
-  const isRadio = (entry: QueueEntry | undefined) =>
-    entry?.kind === "radio" || entry?.source.startsWith("radio:") === true;
   const invalidate = (...domains: Domain[]) => {
     if (admitted()) options.invalidate?.(...domains);
   };
@@ -334,7 +455,7 @@ export function createSession(
     if (
       stopped &&
       (next.entries.length !== queue.entries.length ||
-        next.entries.some((entry, i) => entry.id !== queue.entries[i]!.id))
+        next.entries.some((entry, i) => entry.id !== queue.entries[i]?.id))
     )
       stopped.changed = true;
     show(next);
@@ -374,7 +495,7 @@ export function createSession(
       if (completingProgress) throw error;
       state.queueError = STORAGE_ERROR("your place in Up next");
       broadcast();
-      throw new Error(state.queueError);
+      throw new Error(state.queueError, { cause: error });
     }
     show(next);
     continuation = context;
@@ -400,8 +521,6 @@ export function createSession(
     continuation?.entries[0]?.source === entry.source
       ? { ...continuation, entries: continuation.entries.slice(1) }
       : continuation;
-  const listEnd = (list: PlaybackContinuation | null, current: string | null) =>
-    list ? (list.entries.at(-1)?.id ?? current) : undefined;
   const cancelContinuation = (keepPart = false) => {
     if (
       keepPart &&
@@ -415,7 +534,8 @@ export function createSession(
     awaitingContinuation = false;
   };
   const resolveContinuation = (entry: QueueEntry) => {
-    if (!options.resolveContinuation) return;
+    const resolver = options.resolveContinuation;
+    if (!resolver) return;
     const controller = new AbortController();
     const manualSources: string[] = [];
     continuationManualSources = manualSources;
@@ -424,7 +544,7 @@ export function createSession(
     void Promise.resolve()
       .then(() => {
         controller.signal.throwIfAborted();
-        return options.resolveContinuation!(entry, controller.signal);
+        return resolver(entry, controller.signal);
       })
       .then((context) => {
         if (
@@ -549,14 +669,15 @@ export function createSession(
   const takeChapters = (chapters: MediaSource["chapters"]) => {
     if (!chapters || state.player.chapters?.length) return;
     if (typeof chapters === "function") {
-      const { signal } = resolution!;
+      const signal = resolution?.signal;
+      if (!signal) return;
       void chapters(signal).then(
         (found) => {
           if (!found.length || !admitted() || signal.aborted) return;
           takeChapters(found);
           broadcast();
         },
-        () => {}
+        () => undefined
       );
       return;
     }
@@ -567,50 +688,30 @@ export function createSession(
       chapters: chapters.filter(({ startSec }) => startSec < end),
     };
   };
-  const onWire = (command: Extract<PlaybackCommand, { type: "load" }>) => {
-    const {
-      preview: _preview,
-      headers: _headers,
-      audioManifest: _audioManifest,
-      audioSelection: _audioSelection,
-      credentialOrigin: _credentialOrigin,
-      publicNetwork: _publicNetwork,
-      hasAudio: _hasAudio,
-      renewal: _renewal,
-      audioOnly: _audioOnly,
-      metadata: _metadata,
-      subtitleWarning: _subtitleWarning,
-      expiry: _expiry,
-      videoQualities: _videoQualities,
-      chapters: _chapters,
-      mimeType,
-      ...wire
-    } = command as typeof command &
-      MediaSource & {
-        headers?: Record<string, string>;
-        audioSelection?: AudioSelection;
-      };
-    return { wire, mimeType };
-  };
   let isNextReady = false;
   const send = (command: PlaybackCommand) => {
     isNextReady = false;
+    let outbound = command;
     if (command.type === "load") {
       const { wire, mimeType } = onWire(command);
-      command = wire;
       const entry = state.queue.find(
         (item) => item.id === state.currentEntryId
       );
-      if (entry?.endless || isRadio(entry) || command.radio)
-        command = {
-          ...command,
-          mimeType,
-          preferences: { ...command.preferences!, speed: 1 },
-        };
-      loaded = command;
+      const nextLoad =
+        entry?.endless || isRadio(entry) || wire.radio
+          ? {
+              ...wire,
+              mimeType,
+              ...(wire.preferences
+                ? { preferences: { ...wire.preferences, speed: 1 } }
+                : {}),
+            }
+          : wire;
+      outbound = nextLoad;
+      loaded = nextLoad;
     }
     try {
-      sendPlayer(command);
+      sendPlayer(outbound);
     } catch (error) {
       pendingAudioSelection = false;
       playIntent++;
@@ -633,7 +734,7 @@ export function createSession(
         error: message,
       };
       broadcast();
-      throw new Error(message);
+      throw new Error(message, { cause: error });
     }
   };
   const cancelReconnect = (message: string) => {
@@ -742,15 +843,7 @@ export function createSession(
           throw new Error(
             failure.error || "The website stopped sending this. Try again."
           );
-        const {
-          metadata: _metadata,
-          expiry: _expiry,
-          renewal: _renewal,
-          headers: _headers,
-          publicNetwork: _publicNetwork,
-          videoQualities: _videoQualities,
-          ...media
-        } = fresh as MediaSource & { headers?: Record<string, string> };
+        const media = stripRecovered(fresh);
         webRecovery = null;
         webRetried = true;
         pendingPause = recovery.paused;
@@ -782,12 +875,12 @@ export function createSession(
   };
   const failRadio = (
     error: string,
-    _authorize = () => {},
+    _authorize: () => void = () => undefined,
     playedBy = state.playedBy
   ) => {
     if (!admitted()) return false;
     const entry = state.queue.find((item) => item.id === state.currentEntryId);
-    if (!isRadio(entry)) return false;
+    if (!entry || !isRadio(entry)) return false;
     resolution?.abort();
     qualityResolution?.abort();
     finishProgress();
@@ -796,7 +889,7 @@ export function createSession(
         ? radioRetry.schedule(() => {
             if (!admitted()) return;
             try {
-              play(entry!.id, 0, "retry", () => {}, playedBy);
+              play(entry.id, 0, "retry", () => undefined, playedBy);
             } catch {}
           })
         : null;
@@ -804,7 +897,11 @@ export function createSession(
       ...state.player,
       lasting: undefined,
       playbackId: SecureRandom.uuidV4Unsafe(),
-      status: state.radioRetry?.retryAt != null ? "loading" : "error",
+      status:
+        state.radioRetry?.retryAt !== undefined &&
+        state.radioRetry.retryAt !== null
+          ? "loading"
+          : "error",
       nowPlaying: null,
       seekable: false,
       tracks: [],
@@ -825,24 +922,192 @@ export function createSession(
   const assertCurrentPlay = (intent: number) => {
     if (intent !== reservation) throw new Error(PLAY_CANCELED);
   };
-  const play = (
-    entryId: string,
-    startAt?: number,
-    reason: "play" | "next" | "retry" | "undoStop" = "play",
-    authorize = () => {},
-    playedBy?: PlaybackActor,
-    selectedEntryIds: string[] = [],
-    proposedQueue = queue,
-    context?: PlaybackContinuation | null,
-    preserveContext = false
+  const resetPlaybackForLoad = (
+    entry: QueueEntry,
+    reason: "play" | "next" | "retry" | "undoStop",
+    playbackId: string
   ) => {
-    authorize();
-    available();
-    audioInterrupted = false;
+    if (reason === "retry")
+      state.radioRetry = state.radioRetry
+        ? { ...state.radioRetry, retryAt: null }
+        : null;
+    else cancelRadioRetry(entry.id === state.currentEntryId);
+    if (reason === "play" || reason === "undoStop") reservation++;
+    activePlayIntent = ++playIntent;
+    webRecovery = null;
+    state.webRetry = null;
+    state.videoQualities = null;
+    expiry = undefined;
+    pendingPause = null;
+    webRetried = false;
+    resolution?.abort();
+    qualityResolution?.abort();
+    resolution = new AbortController();
+    subtitleWarning = null;
+    audioSelection = undefined;
+    pendingAudioSelection = false;
+    addedSubtitles = [];
+    state.playedBy = undefined;
+    state.currentEntryId = entry.id;
+    state.presentationId =
+      reason === "play" || reason === "undoStop" ? playbackId : null;
+    state.player = {
+      ...state.player,
+      lasting: undefined,
+      playbackId,
+      status: "loading",
+      buffering: false,
+      position: 0,
+      duration: null,
+      seekable: false,
+      tracks: [],
+      chapters: [],
+      speed: undefined,
+      audioDelay: undefined,
+      subtitleDelay: undefined,
+      subtitleError: null,
+      nowPlaying: null,
+      error: null,
+    };
+  };
+  const handlePlayFailure = (
+    playbackId: string,
+    authorize: () => void,
+    playedBy: PlaybackActor | undefined,
+    error: unknown
+  ) => {
+    if (!admitted() || state.player.playbackId !== playbackId) return;
+    const message =
+      error instanceof Error ? error.message : "Couch couldn't open this.";
+    try {
+      authorize();
+      if (failRadio(message, authorize, playedBy)) return;
+    } catch {
+      cancelRadioRetry();
+    }
+    resolution?.abort();
+    qualityResolution?.abort();
+    try {
+      send({ type: "stop" });
+    } catch {
+      return;
+    }
+    state.player = {
+      ...state.player,
+      status: "error",
+      nowPlaying: null,
+      error: message,
+      lasting: error instanceof UnavailableError || undefined,
+    };
+    broadcast();
+  };
+  const startPositionFor = (
+    currentEntry: QueueEntry,
+    mediaStartPosition: number | undefined,
+    startAt: number | undefined,
+    resume: PlayerState | undefined
+  ) => {
+    if (resume?.seekable) return resume.position;
+    if (mediaStartPosition !== undefined) return mediaStartPosition;
+    const mediaId = playbackMediaId(currentEntry);
+    const position =
+      startAt ??
+      (mediaId ? store.sharedProgress(mediaId)?.position : undefined);
+    return position !== undefined && position > 0 ? position : undefined;
+  };
+  const beginEntryProgress = (
+    currentEntry: QueueEntry,
+    playbackId: string,
+    profileId: string,
+    playedBy: PlaybackActor | undefined
+  ) => {
+    const mediaId = playbackMediaId(currentEntry);
+    const ownerProfileId = mediaId
+      ? (store.progressOwner(mediaId) ?? profileId)
+      : profileId;
+    const actor = playedBy ? { ...playedBy } : undefined;
+    progressContext = { profileId: ownerProfileId, playedBy: actor };
+    progress.begin(currentEntry, playbackId, ownerProfileId, actor);
+    return actor;
+  };
+  const applyLoadedSource = (
+    entry: QueueEntry,
+    playbackId: string,
+    sourceMedia: MediaSource,
+    details: {
+      startAt?: number;
+      authorize: () => void;
+      playedBy?: PlaybackActor;
+      profileId: string;
+      preferences: NonNullable<SessionState["preferences"]>["profile"];
+      resume?: PlayerState;
+    }
+  ) => {
+    const {
+      audioOnly: sourceAudioOnly,
+      metadata,
+      radio,
+      subtitleWarning: warning,
+      expiry: sourceExpiry,
+      videoQualities,
+      ...media
+    } = sourceMedia;
+    if (!admitted() || state.player.playbackId !== playbackId) return;
+    audioOnly = sourceAudioOnly === true;
+    state.videoQualities = videoQualities ?? null;
+    details.authorize();
+    subtitleWarning = warning ?? null;
+    expiry = sourceExpiry;
+    if (metadata || radio)
+      enrichEntry(entry.id, entry.source, {
+        ...metadata,
+        ...(radio ? { kind: "radio", endless: true } : {}),
+      });
+    const currentEntry =
+      state.queue.find((candidate) => candidate.id === entry.id) ?? entry;
+    const startPosition = startPositionFor(
+      currentEntry,
+      media.startPosition,
+      details.startAt,
+      details.resume
+    );
+    const actor = beginEntryProgress(
+      currentEntry,
+      playbackId,
+      details.profileId,
+      details.playedBy
+    );
+    options.prepareAudio?.(currentEntry);
+    const paused = pendingPause ?? details.resume?.status === "paused";
+    send({
+      type: "load",
+      playbackId,
+      ...media,
+      ...(startPosition === undefined ? {} : { startPosition }),
+      ...(paused ? { paused: true } : {}),
+      ...(isRadio(currentEntry) ? { radio: true } : {}),
+      preferences: { ...details.preferences, ...state.preferences.device },
+    });
+    state.player = {
+      ...state.player,
+      position: loaded?.startPosition ?? 0,
+    };
+    takeChapters(media.chapters);
+    state.playedBy = actor;
+    broadcast();
+  };
+  const prepareQueueForPlay = (
+    entryId: string,
+    selectedEntryIds: string[],
+    proposedQueue: Queue.Queue<QueueEntry>,
+    context: PlaybackContinuation | null | undefined,
+    preserveContext: boolean
+  ) => {
     const playing = checked(
       Queue.playNow(proposedQueue, entryId, selectedEntryIds)
     );
-    const entry = Queue.current(playing)!;
+    const entry = Queue.current(playing);
+    if (!entry) throw new Error("It's no longer in Up next.");
     options.prepareAudio?.(entry);
     const endedAt = listEnd(continuation, state.currentEntryId);
     const isOfList =
@@ -866,161 +1131,95 @@ export function createSession(
       cancelContinuation(
         endedAt !== undefined && listEnd(continuation, entry.id) === endedAt
       );
-    if (reason === "retry")
-      state.radioRetry = { ...state.radioRetry!, retryAt: null };
-    else cancelRadioRetry(entry.id === state.currentEntryId);
-    if (reason === "play" || reason === "undoStop") reservation++;
-    activePlayIntent = ++playIntent;
-    webRecovery = null;
-    state.webRetry = null;
-    state.videoQualities = null;
-    expiry = undefined;
-    pendingPause = null;
-    webRetried = false;
-    resolution?.abort();
-    qualityResolution?.abort();
-    resolution = new AbortController();
+    return entry;
+  };
+  const startResolvingPlay = (
+    entry: QueueEntry,
+    playbackId: string,
+    ready: { playbackId: string; media: MediaSource } | undefined,
+    hadPlayback: boolean,
+    details: {
+      startAt?: number;
+      authorize: () => void;
+      playedBy?: PlaybackActor;
+      profileId: string;
+      preferences: NonNullable<SessionState["preferences"]>["profile"];
+      resume?: PlayerState;
+    }
+  ) => {
+    try {
+      const source = ready?.media ??
+        (resolution
+          ? options.resolveSource?.(entry, playbackId, resolution.signal)
+          : undefined) ?? {
+          source: entry.source,
+        };
+      if (source instanceof Promise) {
+        if (hadPlayback) send({ type: "stop" });
+        void (async () => {
+          try {
+            applyLoadedSource(entry, playbackId, await source, details);
+          } catch (reason) {
+            handlePlayFailure(
+              playbackId,
+              details.authorize,
+              details.playedBy,
+              reason
+            );
+          }
+        })();
+      } else applyLoadedSource(entry, playbackId, source, details);
+    } catch (reason) {
+      handlePlayFailure(
+        playbackId,
+        details.authorize,
+        details.playedBy,
+        reason
+      );
+      throw reason;
+    }
+  };
+  const play = (
+    entryId: string,
+    startAt?: number,
+    reason: "play" | "next" | "retry" | "undoStop" = "play",
+    authorize: () => void = () => undefined,
+    playedBy?: PlaybackActor,
+    selectedEntryIds: string[] = [],
+    proposedQueue = queue,
+    context?: PlaybackContinuation | null,
+    preserveContext = false
+  ) => {
+    authorize();
+    available();
+    audioInterrupted = false;
+    const entry = prepareQueueForPlay(
+      entryId,
+      selectedEntryIds,
+      proposedQueue,
+      context,
+      preserveContext
+    );
     const ready = reason === "next" ? options.takeNext?.(entry) : undefined;
     const playbackId = ready?.playbackId ?? SecureRandom.uuidV4Unsafe();
-    subtitleWarning = null;
-    audioSelection = undefined;
-    pendingAudioSelection = false;
-    addedSubtitles = [];
     const profileId = state.activeProfile.id;
     const preferences = { ...state.preferences.profile };
-    state.playedBy = undefined;
-    state.currentEntryId = entry.id;
     const resume = reason === "undoStop" ? stopped?.player : undefined;
     forgetStop();
     const hadPlayback = state.player.status !== "idle";
-    state.presentationId =
-      reason === "play" || reason === "undoStop" ? playbackId : null;
-    state.player = {
-      ...state.player,
-      lasting: undefined,
-      playbackId,
-      status: "loading",
-      buffering: false,
-      position: 0,
-      duration: null,
-      seekable: false,
-      tracks: [],
-      chapters: [],
-      speed: undefined,
-      audioDelay: undefined,
-      subtitleDelay: undefined,
-      subtitleError: null,
-      nowPlaying: null,
-      error: null,
-    };
+    resetPlaybackForLoad(entry, reason, playbackId);
     options.entered?.();
     broadcast();
     if (!preserveContext && context === undefined && reason !== "retry")
       resolveContinuation(entry);
-    const failed = (error: unknown) => {
-      if (!admitted() || state.player.playbackId !== playbackId) return;
-      const message =
-        error instanceof Error ? error.message : "Couch couldn't open this.";
-      try {
-        authorize();
-        if (failRadio(message, authorize, playedBy)) return;
-      } catch {
-        cancelRadioRetry();
-      }
-      resolution?.abort();
-      qualityResolution?.abort();
-      try {
-        send({ type: "stop" });
-      } catch {
-        return;
-      }
-      state.player = {
-        ...state.player,
-        status: "error",
-        nowPlaying: null,
-        error: message,
-        lasting: error instanceof UnavailableError || undefined,
-      };
-      broadcast();
-    };
-    try {
-      const source = ready?.media ??
-        options.resolveSource?.(entry, playbackId, resolution.signal) ?? {
-          source: entry.source,
-        };
-      const load = ({
-        audioOnly: sourceAudioOnly,
-        metadata,
-        radio,
-        subtitleWarning: warning,
-        expiry: sourceExpiry,
-        videoQualities,
-        ...media
-      }: MediaSource) => {
-        if (!admitted() || state.player.playbackId !== playbackId) return;
-        audioOnly = sourceAudioOnly === true;
-        state.videoQualities = videoQualities ?? null;
-        authorize();
-        subtitleWarning = warning ?? null;
-        expiry = sourceExpiry;
-        if (metadata || radio)
-          enrichEntry(entry.id, entry.source, {
-            ...metadata,
-            ...(radio ? { kind: "radio", endless: true } : {}),
-          });
-        const currentEntry = state.queue.find(
-          (candidate) => candidate.id === entry.id
-        )!;
-        const mediaId = playbackMediaId(currentEntry);
-        const position =
-          startAt ??
-          (mediaId ? store.sharedProgress(mediaId)?.position : undefined);
-        if (
-          media.startPosition === undefined &&
-          position !== undefined &&
-          position > 0
-        )
-          media.startPosition = position;
-        progressContext = {
-          profileId: mediaId
-            ? (store.progressOwner(mediaId) ?? profileId)
-            : profileId,
-          playedBy: playedBy ? { ...playedBy } : undefined,
-        };
-        progress.begin(
-          currentEntry,
-          playbackId,
-          progressContext.profileId,
-          progressContext.playedBy
-        );
-        options.prepareAudio?.(currentEntry);
-        send({
-          type: "load",
-          playbackId,
-          ...media,
-          ...(resume?.seekable ? { startPosition: resume.position } : {}),
-          ...((pendingPause ?? resume?.status === "paused")
-            ? { paused: true }
-            : {}),
-          ...(isRadio(currentEntry) ? { radio: true } : {}),
-          preferences: { ...preferences, ...state.preferences.device },
-        });
-        state.player = {
-          ...state.player,
-          position: loaded?.startPosition ?? 0,
-        };
-        takeChapters(media.chapters);
-        state.playedBy = playedBy ? { ...playedBy } : undefined;
-        broadcast();
-      };
-      if (source instanceof Promise) {
-        if (hadPlayback) send({ type: "stop" });
-        void source.then(load).catch(failed);
-      } else load(source);
-    } catch (error) {
-      failed(error);
-      throw error;
-    }
+    startResolvingPlay(entry, playbackId, ready, hadPlayback, {
+      startAt,
+      authorize,
+      playedBy,
+      profileId,
+      preferences,
+      resume,
+    });
   };
   const carried = (player: PlayerState) => {
     const audio =
@@ -1073,7 +1272,9 @@ export function createSession(
       state.currentEntryId === entry.id &&
       started();
     try {
-      const fresh = await options.resolveSource!(entry, playbackId, signal);
+      const resolveSource = options.resolveSource;
+      if (!resolveSource) throw new Error("This has only one quality.");
+      const fresh = await resolveSource(entry, playbackId, signal);
       if (!current())
         throw new Error("What plays changed meanwhile. Try again.");
       authorize();
@@ -1151,17 +1352,18 @@ export function createSession(
     currentPlayback(action.playbackId);
     const entry = state.queue.find((item) => item.id === state.currentEntryId);
     if (
+      !entry ||
       audioOnly ||
       !supportsCurrentVideoQuality(entry, state.player) ||
       !options.resolveSource
     )
       throw new Error("This has only one quality.");
-    await reopen({ ...entry!, quality: action.quality }, authorize, (fresh) => {
+    await reopen({ ...entry, quality: action.quality }, authorize, (fresh) => {
       if (fresh.audioOnly || fresh.radio)
         throw new Error("This has only one quality.");
       saveQueue(
         Queue.update(queue, (item) =>
-          item.id === entry!.id ? { ...item, quality: action.quality } : item
+          item.id === entry.id ? { ...item, quality: action.quality } : item
         )
       );
     });
@@ -1226,11 +1428,15 @@ export function createSession(
     const after = Queue.next(withAutoplay());
     return after ? Queue.current(after) : undefined;
   };
-  const advanceNext = (authorize = () => {}, playedBy?: PlaybackActor) => {
+  const advanceNext = (
+    authorize: () => void = () => undefined,
+    playedBy?: PlaybackActor
+  ) => {
     const after = Queue.next(withAutoplay());
     if (!after) return false;
     const { autoplay, ...following } = after;
-    const entry = Queue.current(following)!;
+    const entry = Queue.current(following);
+    if (!entry) return false;
     const manual = Queue.upNext(queue)[0] === entry;
     play(
       entry.id,
@@ -1242,12 +1448,17 @@ export function createSession(
       following,
       manual
         ? afterManualEntry(entry)
-        : { ...continuation!, entries: autoplay!.entries },
+        : continuation && autoplay
+          ? { ...continuation, entries: autoplay.entries }
+          : null,
       manual
     );
     return true;
   };
-  const next = (authorize = () => {}, playedBy?: PlaybackActor) => {
+  const next = (
+    authorize: () => void = () => undefined,
+    playedBy?: PlaybackActor
+  ) => {
     reservation++;
     if (!advanceNext(authorize, playedBy)) {
       if (
@@ -1278,7 +1489,7 @@ export function createSession(
     {
       intent,
       startAt,
-      authorize = () => {},
+      authorize = () => undefined,
       playedBy,
       continuation: context,
     }: {
@@ -1297,8 +1508,10 @@ export function createSession(
       ...entry,
       addedBy: playedBy ? { ...playedBy } : entry.addedBy,
     }));
+    const [first] = added;
+    if (!first) throw new Error("This list is empty.");
     play(
-      added[0]!.id,
+      first.id,
       startAt,
       "play",
       authorize,
@@ -1308,6 +1521,552 @@ export function createSession(
       context
     );
     return added;
+  };
+  const renameActor = (actor: PlaybackActor) => {
+    const name = store.device(actor.deviceId)?.name;
+    return name && name !== actor.name ? { ...actor, name } : actor;
+  };
+  const reloadStartPosition = (
+    playbackId: string | null,
+    held?: { paused: boolean; pauses: number; position: number }
+  ) =>
+    held && pendingSeek?.playbackId === playbackId
+      ? pendingSeek.position
+      : (held?.position ?? positionNow());
+  const reloadPaused = (
+    status: PlayerState["status"],
+    held?: { paused: boolean; pauses: number; position: number }
+  ) =>
+    pendingPause ??
+    (held?.pauses === pauses ? held.paused : status === "paused");
+  const handleQueueCommand = (
+    action: Extract<
+      Action,
+      {
+        type:
+          | "enqueue"
+          | "remove"
+          | "clearUpNext"
+          | "restoreRemoved"
+          | "unqueue"
+          | "move"
+          | "play";
+      }
+    >,
+    authorize: () => void,
+    playedBy?: PlaybackActor
+  ) => {
+    switch (action.type) {
+      case "enqueue": {
+        if (action.playNow) available();
+        const entry = {
+          ...action.entry,
+          title: action.entry.title.trim(),
+          addedBy: playedBy ? { ...playedBy } : undefined,
+        };
+        if (action.playNow)
+          playNewEntries([entry], { startAt: 0, authorize, playedBy });
+        else {
+          saveQueue(checked(Queue.add(queue, [entry], action.placement)));
+          broadcast();
+        }
+        break;
+      }
+      case "remove": {
+        const { queue: rest, removed } = checked(
+          Queue.remove(queue, [action.entryId])
+        );
+        saveQueue(rest);
+        offerUndo(action.entryId, removed);
+        if (state.currentEntryId === action.entryId) stop();
+        else broadcast();
+        break;
+      }
+      case "clearUpNext": {
+        const waiting = Queue.upNext(queue).map((item) => item.id);
+        const [firstWaiting] = waiting;
+        if (!firstWaiting) break;
+        const { queue: rest, removed } = checked(Queue.remove(queue, waiting));
+        saveQueue(rest);
+        offerUndo(firstWaiting, removed);
+        broadcast();
+        break;
+      }
+      case "restoreRemoved": {
+        const undo = removedEntries.get(action.token);
+        if (!undo) throw new Error(TOO_LATE);
+        saveQueue(checked(Queue.undoRemove(queue, undo.removed)));
+        clearTimeout(undo.timer);
+        removedEntries.delete(action.token);
+        broadcast();
+        break;
+      }
+      case "unqueue": {
+        const taken = new Set(action.entryIds);
+        const waiting = Queue.upNext(queue)
+          .map((item) => item.id)
+          .filter((id) => taken.has(id));
+        if (!waiting.length) throw new Error(TOO_LATE);
+        saveQueue(checked(Queue.remove(queue, waiting)).queue);
+        broadcast();
+        break;
+      }
+      case "move": {
+        const moved = Queue.move(queue, action.entryId, action.beforeEntryId);
+        if (Result.isFailure(moved))
+          throw new Error("Up next changed. Try the move again.");
+        saveQueue(moved.success);
+        broadcast();
+        break;
+      }
+      case "play": {
+        const { autoplay, ...playing } = checked(
+          Queue.playNow(withAutoplay(), action.entryId)
+        );
+        const picked = !queue.entries.some(
+          (item) => item.id === action.entryId
+        );
+        play(
+          action.entryId,
+          action.fromStart ? 0 : undefined,
+          "play",
+          authorize,
+          playedBy,
+          [],
+          playing,
+          picked && continuation && autoplay
+            ? { ...continuation, entries: autoplay.entries }
+            : undefined
+        );
+        break;
+      }
+    }
+  };
+  const handleSettingsCommand = (
+    action: Extract<
+      Action,
+      { type: "preferences" | "savePlaybackDefault" | "audioDelay" }
+    >
+  ) => {
+    if (action.type === "audioDelay") {
+      currentPlayback(action.playbackId);
+      store.saveAudioDelay(action.delay);
+      state.preferences = {
+        ...state.preferences,
+        device: { audioDelay: action.delay },
+      };
+      broadcast();
+      send(action);
+      return;
+    }
+    if (action.profileId !== state.activeProfile.id)
+      throw new Error("Something changed meanwhile. Try again.");
+    if (action.type === "savePlaybackDefault")
+      currentPlayback(action.playbackId);
+    const patch =
+      action.type === "preferences"
+        ? action.preferences
+        : playbackDefault(chosenPlayer(), action.setting);
+    if (!patch) throw new Error("Can't save this as a default.");
+    const profile = { ...state.preferences.profile, ...patch };
+    store.saveProfilePreferences(action.profileId, profile);
+    state.preferences = { ...state.preferences, profile };
+    broadcast();
+  };
+  const handlePauseCommand = (action: Extract<Action, { type: "pause" }>) => {
+    currentPlayback(action.playbackId);
+    if (!action.paused) {
+      options.prepareAudio?.();
+      audioInterrupted = false;
+      state.player.error = null;
+    }
+    pendingPause = action.paused;
+    pauses++;
+    if (state.webRetry) {
+      state.webRetry = { paused: action.paused };
+      broadcast();
+    }
+    if (webRecovery) {
+      webRecovery.paused = action.paused;
+      return;
+    }
+    if (!action.paused && loadsPaused && state.player.status === "paused") {
+      state.player = { ...state.player, status: "loading" };
+      broadcast();
+    }
+    send(action);
+  };
+  const handleTrackCommand = (action: Extract<Action, { type: "track" }>) => {
+    currentPlayback(action.playbackId);
+    if (
+      !(action.kind === "subtitle" && action.index === -1) &&
+      !state.player.tracks?.some(
+        (track) => track.kind === action.kind && track.index === action.index
+      )
+    )
+      throw new Error("This doesn't have that audio or subtitle.");
+    send(action);
+    if (action.kind !== "audio") return;
+    const track = state.player.tracks?.find(
+      (one) => one.kind === "audio" && one.index === action.index
+    );
+    if (!track) return;
+    audioSelection = {
+      index: track.index,
+      language: track.language,
+      label: track.label,
+    };
+    pendingAudioSelection = true;
+  };
+  const handleSeekCommand = (action: Extract<Action, { type: "seek" }>) => {
+    currentPlayback(action.playbackId);
+    if (!state.player.seekable) throw new Error("You can't skip in this one.");
+    const from =
+      pendingSeek?.playbackId === action.playbackId
+        ? pendingSeek.position
+        : state.player.position;
+    const position = Math.max(
+      0,
+      Math.min(
+        action.position + (action.relative ? from : 0),
+        state.player.duration ?? Infinity
+      )
+    );
+    send({ type: "seek", playbackId: action.playbackId, position });
+    pendingSeek =
+      position !== state.player.position ||
+      pendingSeek?.playbackId === action.playbackId
+        ? {
+            playbackId: action.playbackId,
+            position,
+            from: state.player.position,
+          }
+        : null;
+    progress.seek(position);
+  };
+  const handleStopCommand = (action: Extract<Action, { type: "stop" }>) => {
+    if (action.playbackId !== undefined) currentPlayback(action.playbackId);
+    const { currentEntryId } = state;
+    const player = chosenPlayer();
+    stop();
+    if (!currentEntryId || !player.playbackId) return;
+    const timer = setTimeout(() => {
+      stopped = undefined;
+      broadcast();
+    }, undoMs).unref();
+    stopped = { entryId: currentEntryId, player, timer };
+  };
+  const syncAudioSelection = (observed: PlayerState) => {
+    const requestedAudio = pendingAudioSelection ? audioSelection : null;
+    const audio =
+        observed.tracks?.filter((track) => track.kind === "audio") ?? [],
+      selected = audio.find((track) => track.selected);
+    const matchedSelection =
+      selected &&
+      audioSelection &&
+      (audioSelection.language || audioSelection.label !== "Audio"
+        ? selected.language === audioSelection.language &&
+          selected.label === audioSelection.label
+        : selected.index === audioSelection.index);
+    if (
+      ["error", "unavailable", "idle", "ended"].includes(observed.status) ||
+      matchedSelection
+    )
+      pendingAudioSelection = false;
+    if (
+      !pendingAudioSelection &&
+      selected &&
+      (audio.length > 1 ||
+        selected.index > 0 ||
+        selected.language ||
+        (selected.label && selected.label !== "Audio"))
+    )
+      audioSelection = {
+        index: selected.index,
+        language: selected.language,
+        label: selected.label,
+      };
+    return requestedAudio;
+  };
+  const settlePendingTransport = (observed: PlayerState) => {
+    if (!["playing", "paused"].includes(observed.status)) return;
+    if (
+      pendingSeek?.playbackId === observed.playbackId &&
+      Math.abs(observed.position - pendingSeek.position) <= 2 &&
+      (pendingSeek.position < pendingSeek.from
+        ? observed.position < pendingSeek.from
+        : pendingSeek.position > pendingSeek.from
+          ? observed.position > pendingSeek.from
+          : observed.position !== pendingSeek.from)
+    )
+      pendingSeek = null;
+    if (pendingPause === (observed.status === "paused")) pendingPause = null;
+    state.webRetry = null;
+  };
+  const handleTerminalObservation = (
+    observed: PlayerState,
+    wasUnavailable: boolean,
+    ended: boolean
+  ) => {
+    if ((observed.status === "unavailable" && !wasUnavailable) || ended) {
+      playIntent++;
+      qualityResolution?.abort();
+    }
+    if (observed.status === "unavailable") {
+      cancelContinuation();
+      cancelRadioRetry();
+      resolution?.abort();
+      qualityResolution?.abort();
+    }
+    if (["unavailable", "error", "idle"].includes(observed.status)) {
+      state.playedBy = undefined;
+      if (observed.broken)
+        persistProgress(() =>
+          progress.stepBack(loaded?.startPosition ?? 0, observed.duration)
+        );
+      finishProgress();
+    }
+  };
+  const reloadSpeed = (playbackId: string | null) =>
+    rate?.playbackId === playbackId && rate.holds ? 2 : chosenPlayer().speed;
+  const resumeProgressOnRetry = (
+    entry: QueueEntry | undefined,
+    playbackId: string
+  ) => {
+    if (!entry || !progressContext) return;
+    progress.begin(
+      entry,
+      playbackId,
+      progressContext.profileId,
+      progressContext.playedBy
+    );
+    state.playedBy = progressContext.playedBy
+      ? { ...progressContext.playedBy }
+      : undefined;
+  };
+  const handleTransportCommand = (
+    action: Extract<
+      Action,
+      {
+        type:
+          | "pause"
+          | "speed"
+          | "subtitleDelay"
+          | "track"
+          | "seek"
+          | "mute"
+          | "next"
+          | "stop"
+          | "undoStop";
+      }
+    >,
+    authorize: () => void,
+    playedBy?: PlaybackActor
+  ) => {
+    switch (action.type) {
+      case "pause":
+        handlePauseCommand(action);
+        break;
+      case "speed":
+        currentPlayback(action.playbackId);
+        rate = {
+          playbackId: action.playbackId,
+          speed: action.speed,
+          holds: 0,
+        };
+        send(action);
+        break;
+      case "subtitleDelay":
+        currentPlayback(action.playbackId);
+        send(action);
+        break;
+      case "track":
+        handleTrackCommand(action);
+        break;
+      case "seek":
+        handleSeekCommand(action);
+        break;
+      case "mute":
+        throw new Error("Mute isn't available on this Couch.");
+      case "next":
+        currentPlayback(action.playbackId);
+        next(authorize, playedBy);
+        break;
+      case "stop":
+        handleStopCommand(action);
+        break;
+      case "undoStop":
+        if (
+          !stopped ||
+          stopped.changed ||
+          stopped.player.playbackId !== action.stoppedId
+        )
+          throw new Error(TOO_LATE);
+        play(stopped.entryId, undefined, "undoStop", authorize, playedBy);
+        break;
+    }
+  };
+  const handleAudioInterrupted = (observed: PlayerState) => {
+    if (
+      observed.playbackId === state.player.playbackId &&
+      observed.status === "paused"
+    ) {
+      const paused = { ...observed, volume: state.player.volume };
+      state.player = { ...paused, error: state.player.error };
+      publishState(true);
+      persistProgress(() => progress.observe(paused));
+      options.observe?.(paused);
+    }
+  };
+  const resumeRecoveredProgress = (
+    observed: PlayerState,
+    recovered: boolean
+  ) => {
+    const resumed = state.queue.find(
+      (entry) => entry.id === state.currentEntryId
+    );
+    if (
+      !recovered ||
+      progress.mediaId ||
+      !progressContext ||
+      !resumed ||
+      !observed.playbackId
+    )
+      return;
+    progress.begin(
+      resumed,
+      observed.playbackId,
+      progressContext.profileId,
+      progressContext.playedBy
+    );
+    state.playedBy = progressContext.playedBy
+      ? { ...progressContext.playedBy }
+      : undefined;
+  };
+  const prepareObservedPlayer = (player: PlayerState) => {
+    let observed =
+      player.playbackId === state.player.playbackId
+        ? { ...player, chapters: state.player.chapters }
+        : player;
+    loadsPaused =
+      observed.status === "loading" &&
+      !observed.buffering &&
+      state.player.status === "paused" &&
+      pendingPause !== false;
+    if (loadsPaused) observed = { ...state.player, error: null };
+    if (
+      rate &&
+      (rate.playbackId !== observed.playbackId ||
+        (!rate.holds && rate.speed === observed.speed))
+    )
+      rate = undefined;
+    const requestedAudio = syncAudioSelection(observed);
+    const wasUnavailable = state.player.status === "unavailable";
+    const recovered =
+      ["playing", "paused"].includes(observed.status) &&
+      observed.playbackId !== null &&
+      observed.playbackId === failedPlaybackId;
+    if (observed.status === "error") failedPlaybackId = observed.playbackId;
+    else if (recovered) failedPlaybackId = null;
+    const earlyEnd =
+      observed.status === "ended" &&
+      observed.duration !== null &&
+      observed.position + 2 < observed.duration;
+    if (earlyEnd && webRetried) observed = { ...observed, status: "error" };
+    const ended =
+      observed.status === "ended" && state.player.status !== "ended";
+    return {
+      observed,
+      requestedAudio,
+      wasUnavailable,
+      recovered,
+      earlyEnd,
+      ended,
+    };
+  };
+  const commitObservedPlayer = (
+    observed: PlayerState,
+    recovered: boolean,
+    suppressClock: boolean
+  ) => {
+    state.player = {
+      ...observed,
+      broken: undefined,
+      ...(options.systemAudio
+        ? { volume: state.systemAudio?.volume ?? state.player.volume }
+        : {}),
+      ...(["unavailable", "error", "idle", "ended"].includes(observed.status)
+        ? { nowPlaying: null }
+        : {}),
+      ...(subtitleWarning
+        ? { subtitleError: observed.subtitleError || subtitleWarning }
+        : {}),
+    };
+    resumeRecoveredProgress(observed, recovered);
+    try {
+      progress.observe(observed);
+    } catch {
+      state.progressError = STORAGE_ERROR("your progress");
+    }
+    options.observe?.(state.player);
+    const left = suppressClock
+        ? Infinity
+        : (observed.duration ?? Infinity) - observed.position,
+      entry = observed.status === "playing" && left < aheadSeconds && upNext();
+    if (entry) options.comesNext?.(entry);
+    broadcast(true, suppressClock);
+  };
+  const shouldObservePlayer = (player: PlayerState) => {
+    if (!admitted()) return false;
+    if (player.status === "idle" && player.playbackId === null)
+      options.stopped?.(
+        ["loading", "playing", "paused"].includes(state.player.status)
+          ? state.player.playbackId
+          : null
+      );
+    if (player.status === "unavailable") audioInterrupted = false;
+    if (audioInterrupted) {
+      handleAudioInterrupted(
+        player.playbackId === state.player.playbackId
+          ? { ...player, chapters: state.player.chapters }
+          : player
+      );
+      return false;
+    }
+    return (
+      player.status === "unavailable" ||
+      player.playbackId === state.player.playbackId
+    );
+  };
+  const maybeRecoverObserved = (
+    observed: PlayerState,
+    earlyEnd: boolean,
+    requestedAudio: AudioSelection | null | undefined
+  ) => {
+    if ((observed.status === "error" || earlyEnd) && recoverWeb(observed)) {
+      if (requestedAudio) {
+        audioSelection = requestedAudio;
+        pendingAudioSelection = true;
+      }
+      return true;
+    }
+    return false;
+  };
+  const maybeAdvanceAfterEnd = (earlyEnd: boolean) => {
+    const manual =
+      state.queue[
+        state.queue.findIndex((item) => item.id === state.currentEntryId) + 1
+      ];
+    try {
+      if (manual || !earlyEnd || isNextReady) {
+        if (
+          !advanceNext() &&
+          continuationResolution &&
+          state.preferences?.profile.autoplay !== false
+        )
+          awaitingContinuation = "ended";
+      }
+    } catch {}
   };
 
   return {
@@ -1424,32 +2183,17 @@ export function createSession(
       held?: { paused: boolean; pauses: number; position: number }
     ) {
       const { playbackId, status } = state.player;
-      const speed =
-        rate?.playbackId === playbackId && rate.holds
-          ? 2
-          : chosenPlayer().speed;
-      if (
-        !loaded ||
-        loaded.playbackId !== playbackId ||
-        (!["loading", "playing", "paused"].includes(status) &&
-          !(retry && status === "error"))
-      )
-        return;
+      const activeStatus =
+        ["loading", "playing", "paused"].includes(status) ||
+        (retry && status === "error");
+      if (!loaded || loaded.playbackId !== playbackId || !activeStatus) return;
+      const speed = reloadSpeed(playbackId);
       const entry = state.queue.find(
         (item) => item.id === state.currentEntryId
       );
       const live = loaded.radio || entry?.endless;
-      if (retry && status === "error" && entry && progressContext) {
-        progress.begin(
-          entry,
-          loaded.playbackId,
-          progressContext.profileId,
-          progressContext.playedBy
-        );
-        state.playedBy = progressContext.playedBy
-          ? { ...progressContext.playedBy }
-          : undefined;
-      }
+      if (retry && status === "error")
+        resumeProgressOnRetry(entry, loaded.playbackId);
       if (media) state.videoQualities = media.videoQualities ?? null;
       const {
         startPosition: _start,
@@ -1463,18 +2207,13 @@ export function createSession(
         ...command,
         ...(live
           ? {}
-          : {
-              startPosition:
-                held && pendingSeek?.playbackId === playbackId
-                  ? pendingSeek.position
-                  : (held?.position ?? positionNow()),
-            }),
-        paused:
-          pendingPause ??
-          (held?.pauses === pauses ? held.paused : status === "paused"),
+          : { startPosition: reloadStartPosition(playbackId, held) }),
+        paused: reloadPaused(status, held),
         subtitles: withAdded(command.subtitles),
         ...carried(state.player),
-        ...(speed ? { preferences: { ...command.preferences!, speed } } : {}),
+        ...(speed && command.preferences
+          ? { preferences: { ...command.preferences, speed } }
+          : {}),
       });
     },
     wait(message: string, brokeOff = false) {
@@ -1494,7 +2233,10 @@ export function createSession(
       };
       broadcast();
     },
-    async move(switchOver: () => void, authorize = () => {}) {
+    async move(
+      switchOver: () => void,
+      authorize: () => void = () => undefined
+    ) {
       assertAdmitted();
       const entry = state.queue.find(
         (item) => item.id === state.currentEntryId
@@ -1527,22 +2269,19 @@ export function createSession(
       broadcast();
     },
     renamed() {
-      const renamed = (actor: PlaybackActor) => {
-        const name = store.device(actor.deviceId)?.name;
-        return name && name !== actor.name ? { ...actor, name } : actor;
-      };
-      if (state.playedBy) state.playedBy = renamed(state.playedBy);
+      if (state.playedBy) state.playedBy = renameActor(state.playedBy);
       if (progressContext?.playedBy)
-        progressContext.playedBy = renamed(progressContext.playedBy);
+        progressContext.playedBy = renameActor(progressContext.playedBy);
       if (
         state.queue.some(
-          (entry) => entry.addedBy && renamed(entry.addedBy) !== entry.addedBy
+          (entry) =>
+            entry.addedBy && renameActor(entry.addedBy) !== entry.addedBy
         )
       ) {
         show(
           Queue.update(queue, (entry) =>
             entry.addedBy
-              ? { ...entry, addedBy: renamed(entry.addedBy) }
+              ? { ...entry, addedBy: renameActor(entry.addedBy) }
               : entry
           )
         );
@@ -1701,7 +2440,7 @@ export function createSession(
     loadQueue(
       entries: QueueEntry[],
       mode: "append" | "replace" | "play",
-      authorize = () => {},
+      authorize: () => void = () => undefined,
       playedBy?: PlaybackActor,
       placement?: "next",
       contextTitle = "Playlist"
@@ -1720,6 +2459,7 @@ export function createSession(
         ...(playedBy ? { addedBy: { ...playedBy } } : {}),
       }));
       if (mode === "play") {
+        const [first] = added;
         try {
           playNewEntries(added.slice(0, 1), {
             startAt: 0,
@@ -1728,7 +2468,7 @@ export function createSession(
             continuation: { title: contextTitle, entries: added.slice(1) },
           });
         } catch (error) {
-          if (state.currentEntryId === added[0]!.id && !state.radioRetry)
+          if (first && state.currentEntryId === first.id && !state.radioRetry)
             stop();
           throw error;
         }
@@ -1802,7 +2542,7 @@ export function createSession(
       intent: number,
       entryId: string,
       startAt?: number,
-      authorize = () => {},
+      authorize: () => void = () => undefined,
       playedBy?: PlaybackActor,
       selectedEntryIds: string[] = []
     ) {
@@ -1812,7 +2552,7 @@ export function createSession(
     playHistory(
       mediaId: string,
       startAt?: number,
-      authorize = () => {},
+      authorize: () => void = () => undefined,
       playedBy?: PlaybackActor,
       selection?: HistorySelection
     ) {
@@ -1865,455 +2605,58 @@ export function createSession(
       if (!quiescing) end(false);
     },
     invalidate,
-    command(action: Action, authorize = () => {}, playedBy?: PlaybackActor) {
+    command(
+      action: Action,
+      authorize: () => void = () => undefined,
+      playedBy?: PlaybackActor
+    ) {
       assertAdmitted();
       authorize();
-      switch (action.type) {
-        case "enqueue":
-          if (action.playNow) available();
-          const entry = {
-            ...action.entry,
-            title: action.entry.title.trim(),
-            addedBy: playedBy ? { ...playedBy } : undefined,
-          };
-          if (action.playNow)
-            playNewEntries([entry], { startAt: 0, authorize, playedBy });
-          else {
-            saveQueue(checked(Queue.add(queue, [entry], action.placement)));
-            broadcast();
-          }
-          break;
-        case "remove": {
-          const { queue: rest, removed } = checked(
-            Queue.remove(queue, [action.entryId])
-          );
-          saveQueue(rest);
-          offerUndo(action.entryId, removed);
-          if (state.currentEntryId === action.entryId) stop();
-          else broadcast();
-          break;
-        }
-        case "clearUpNext": {
-          const waiting = Queue.upNext(queue).map((item) => item.id);
-          if (!waiting.length) break;
-          const { queue: rest, removed } = checked(
-            Queue.remove(queue, waiting)
-          );
-          saveQueue(rest);
-          offerUndo(waiting[0]!, removed);
-          broadcast();
-          break;
-        }
-        case "restoreRemoved": {
-          const undo = removedEntries.get(action.token);
-          if (!undo) throw new Error(TOO_LATE);
-          saveQueue(checked(Queue.undoRemove(queue, undo.removed)));
-          clearTimeout(undo.timer);
-          removedEntries.delete(action.token);
-          broadcast();
-          break;
-        }
-        case "unqueue": {
-          const taken = new Set(action.entryIds);
-          const waiting = Queue.upNext(queue)
-            .map((item) => item.id)
-            .filter((id) => taken.has(id));
-          if (!waiting.length) throw new Error(TOO_LATE);
-          saveQueue(checked(Queue.remove(queue, waiting)).queue);
-          broadcast();
-          break;
-        }
-        case "move": {
-          const moved = Queue.move(queue, action.entryId, action.beforeEntryId);
-          if (Result.isFailure(moved))
-            throw new Error("Up next changed. Try the move again.");
-          saveQueue(moved.success);
-          broadcast();
-          break;
-        }
-        case "videoQuality":
-          return changeVideoQuality(action, authorize);
-        case "play": {
-          const { autoplay, ...playing } = checked(
-            Queue.playNow(withAutoplay(), action.entryId)
-          );
-          const picked = !queue.entries.some(
-            (item) => item.id === action.entryId
-          );
-          play(
-            action.entryId,
-            action.fromStart ? 0 : undefined,
-            "play",
-            authorize,
-            playedBy,
-            [],
-            playing,
-            picked
-              ? { ...continuation!, entries: autoplay!.entries }
-              : undefined
-          );
-          break;
-        }
-        case "preferences":
-        case "savePlaybackDefault": {
-          if (action.profileId !== state.activeProfile.id)
-            throw new Error("Something changed meanwhile. Try again.");
-          if (action.type === "savePlaybackDefault")
-            currentPlayback(action.playbackId);
-          const patch =
-            action.type === "preferences"
-              ? action.preferences
-              : playbackDefault(chosenPlayer(), action.setting);
-          if (!patch) throw new Error("Can't save this as a default.");
-          const profile = { ...state.preferences.profile, ...patch };
-          store.saveProfilePreferences(action.profileId, profile);
-          state.preferences = { ...state.preferences, profile };
-          broadcast();
-          break;
-        }
-        case "audioDelay":
-          currentPlayback(action.playbackId);
-          store.saveAudioDelay(action.delay);
-          state.preferences = {
-            ...state.preferences,
-            device: { audioDelay: action.delay },
-          };
-          broadcast();
-          send(action);
-          break;
-        case "pause":
-          currentPlayback(action.playbackId);
-          if (!action.paused) {
-            options.prepareAudio?.();
-            audioInterrupted = false;
-            state.player.error = null;
-          }
-          pendingPause = action.paused;
-          pauses++;
-          if (state.webRetry) {
-            state.webRetry = { paused: action.paused };
-            broadcast();
-          }
-          if (webRecovery) webRecovery.paused = action.paused;
-          else {
-            if (
-              !action.paused &&
-              loadsPaused &&
-              state.player.status === "paused"
-            ) {
-              state.player = { ...state.player, status: "loading" };
-              broadcast();
-            }
-            send(action);
-          }
-          break;
-        case "speed":
-          currentPlayback(action.playbackId);
-          rate = {
-            playbackId: action.playbackId,
-            speed: action.speed,
-            holds: 0,
-          };
-          send(action);
-          break;
-        case "subtitleDelay":
-          currentPlayback(action.playbackId);
-          send(action);
-          break;
-        case "track":
-          currentPlayback(action.playbackId);
-          if (
-            !(action.kind === "subtitle" && action.index === -1) &&
-            !state.player.tracks?.some(
-              (track) =>
-                track.kind === action.kind && track.index === action.index
-            )
-          )
-            throw new Error("This doesn't have that audio or subtitle.");
-          send(action);
-          if (action.kind === "audio") {
-            const track = state.player.tracks!.find(
-              (one) => one.kind === "audio" && one.index === action.index
-            )!;
-            audioSelection = {
-              index: track.index,
-              language: track.language,
-              label: track.label,
-            };
-            pendingAudioSelection = true;
-          }
-          break;
-        case "seek":
-          currentPlayback(action.playbackId);
-          if (!state.player.seekable)
-            throw new Error("You can't skip in this one.");
-          const from =
-            pendingSeek?.playbackId === action.playbackId
-              ? pendingSeek.position
-              : state.player.position;
-          const position = Math.max(
-            0,
-            Math.min(
-              action.position + (action.relative ? from : 0),
-              state.player.duration ?? Infinity
-            )
-          );
-          send({ type: "seek", playbackId: action.playbackId, position });
-          pendingSeek =
-            position !== state.player.position ||
-            pendingSeek?.playbackId === action.playbackId
-              ? {
-                  playbackId: action.playbackId,
-                  position,
-                  from: state.player.position,
-                }
-              : null;
-          progress.seek(position);
-          break;
-        case "mute":
-          throw new Error("Mute isn't available on this Couch.");
-        case "next":
-          currentPlayback(action.playbackId);
-          next(authorize, playedBy);
-          break;
-        case "stop": {
-          if (action.playbackId !== undefined)
-            currentPlayback(action.playbackId);
-          const { currentEntryId } = state;
-          const player = chosenPlayer();
-          stop();
-          if (currentEntryId && player.playbackId) {
-            const timer = setTimeout(() => {
-              stopped = undefined;
-              broadcast();
-            }, undoMs).unref();
-            stopped = { entryId: currentEntryId, player, timer };
-          }
-          break;
-        }
-        case "undoStop": {
-          if (
-            !stopped ||
-            stopped.changed ||
-            stopped.player.playbackId !== action.stoppedId
-          )
-            throw new Error(TOO_LATE);
-          play(stopped.entryId, undefined, "undoStop", authorize, playedBy);
-          break;
-        }
-        case "enqueueRadio":
-        case "enqueueWeb":
-          throw new Error(
-            "Resolve this catalog item before adding it to the queue."
-          );
-      }
+      if (isQueueAction(action))
+        return handleQueueCommand(action, authorize, playedBy);
+      if (action.type === "videoQuality")
+        return changeVideoQuality(action, authorize);
+      if (isSettingsAction(action)) return handleSettingsCommand(action);
+      if (isTransportAction(action))
+        return handleTransportCommand(action, authorize, playedBy);
+      if (action.type === "enqueueRadio" || action.type === "enqueueWeb")
+        throw new Error(
+          "Resolve this catalog item before adding it to the queue."
+        );
     },
     observe(player: PlayerState) {
-      if (!admitted()) return;
-      if (player.playbackId === state.player.playbackId)
-        player = { ...player, chapters: state.player.chapters };
-      if (player.status === "idle" && player.playbackId === null)
-        options.stopped?.(
-          ["loading", "playing", "paused"].includes(state.player.status)
-            ? state.player.playbackId
-            : null
-        );
-      if (player.status === "unavailable") audioInterrupted = false;
-      if (audioInterrupted) {
-        if (
-          player.playbackId === state.player.playbackId &&
-          player.status === "paused"
-        ) {
-          const paused = { ...player, volume: state.player.volume };
-          state.player = { ...paused, error: state.player.error };
-          publishState(true);
-          persistProgress(() => progress.observe(paused));
-          options.observe?.(paused);
-        }
+      if (!shouldObservePlayer(player)) return;
+      const prepared = prepareObservedPlayer(player);
+      const { requestedAudio, wasUnavailable, recovered, earlyEnd, ended } =
+        prepared;
+      if (maybeRecoverObserved(prepared.observed, earlyEnd, requestedAudio))
         return;
-      }
-      if (
-        player.status !== "unavailable" &&
-        player.playbackId !== state.player.playbackId
-      )
-        return;
-      loadsPaused =
-        player.status === "loading" &&
-        !player.buffering &&
-        state.player.status === "paused" &&
-        pendingPause !== false;
-      if (loadsPaused) player = { ...state.player, error: null };
-      if (
-        rate &&
-        (rate.playbackId !== player.playbackId ||
-          (!rate.holds && rate.speed === player.speed))
-      )
-        rate = undefined;
-      const requestedAudio = pendingAudioSelection ? audioSelection : null;
-      const audio =
-          player.tracks?.filter((track) => track.kind === "audio") ?? [],
-        selected = audio.find((track) => track.selected);
-      if (
-        ["error", "unavailable", "idle", "ended"].includes(player.status) ||
-        (selected &&
-          audioSelection &&
-          (audioSelection.language || audioSelection.label !== "Audio"
-            ? selected.language === audioSelection.language &&
-              selected.label === audioSelection.label
-            : selected.index === audioSelection.index))
-      )
-        pendingAudioSelection = false;
-      if (
-        !pendingAudioSelection &&
-        selected &&
-        (audio.length > 1 ||
-          selected.index > 0 ||
-          selected.language ||
-          (selected.label && selected.label !== "Audio"))
-      )
-        audioSelection = {
-          index: selected.index,
-          language: selected.language,
-          label: selected.label,
-        };
-      const wasUnavailable = state.player.status === "unavailable";
-      const recovered =
-        ["playing", "paused"].includes(player.status) &&
-        player.playbackId !== null &&
-        player.playbackId === failedPlaybackId;
-      if (player.status === "error") failedPlaybackId = player.playbackId;
-      else if (recovered) failedPlaybackId = null;
-      const earlyEnd =
-        player.status === "ended" &&
-        player.duration !== null &&
-        player.position + 2 < player.duration;
-      if (earlyEnd && webRetried) player = { ...player, status: "error" };
-      const ended =
-        player.status === "ended" && state.player.status !== "ended";
-      if ((player.status === "error" || earlyEnd) && recoverWeb(player)) {
-        if (requestedAudio) {
-          audioSelection = requestedAudio;
-          pendingAudioSelection = true;
-        }
-        return;
-      }
-      if (["playing", "paused"].includes(player.status)) {
-        if (
-          pendingSeek?.playbackId === player.playbackId &&
-          Math.abs(player.position - pendingSeek.position) <= 2 &&
-          (pendingSeek.position < pendingSeek.from
-            ? player.position < pendingSeek.from
-            : pendingSeek.position > pendingSeek.from
-              ? player.position > pendingSeek.from
-              : player.position !== pendingSeek.from)
-        )
-          pendingSeek = null;
-        if (pendingPause === (player.status === "paused")) pendingPause = null;
+      settlePendingTransport(prepared.observed);
+      const observed =
+        prepared.observed.status === "error" && webRetried
+          ? {
+              ...prepared.observed,
+              error: "The website stopped sending this. Try again.",
+            }
+          : prepared.observed;
+      if (["error", "unavailable", "idle", "ended"].includes(observed.status))
         state.webRetry = null;
-      }
-      if (player.status === "error" && webRetried)
-        player = {
-          ...player,
-          error: "The website stopped sending this. Try again.",
-        };
-      if (["error", "unavailable", "idle", "ended"].includes(player.status))
-        state.webRetry = null;
-      if (
-        (player.status === "error" || ended) &&
-        isRadio(state.queue.find((entry) => entry.id === state.currentEntryId))
-      ) {
-        options.observe?.(player);
-        failRadio(player.error || "The station stopped sending.");
-        return;
-      }
-      if ((player.status === "unavailable" && !wasUnavailable) || ended) {
-        playIntent++;
-        qualityResolution?.abort();
-      }
-      if (player.status === "unavailable") cancelContinuation();
-      if (player.status === "unavailable") {
-        cancelRadioRetry();
-        resolution?.abort();
-        qualityResolution?.abort();
-      }
-      if (["unavailable", "error", "idle"].includes(player.status)) {
-        state.playedBy = undefined;
-        if (player.broken)
-          persistProgress(() =>
-            progress.stepBack(loaded?.startPosition ?? 0, player.duration)
-          );
-        finishProgress();
-      }
-      radioRetry.observe(player);
-      if (player.status === "playing") state.radioRetry = null;
       const current = state.queue.find(
         (entry) => entry.id === state.currentEntryId
       );
+      if ((observed.status === "error" || ended) && isRadio(current)) {
+        options.observe?.(observed);
+        failRadio(observed.error || "The station stopped sending.");
+        return;
+      }
+      handleTerminalObservation(observed, wasUnavailable, ended);
+      radioRetry.observe(observed);
+      if (observed.status === "playing") state.radioRetry = null;
       const suppressClock =
         (isRadio(current) || current?.endless === true) &&
-        ["playing", "paused"].includes(player.status);
-      state.player = {
-        ...player,
-        broken: undefined,
-        ...(options.systemAudio
-          ? { volume: state.systemAudio?.volume ?? state.player.volume }
-          : {}),
-        ...(["unavailable", "error", "idle", "ended"].includes(player.status)
-          ? { nowPlaying: null }
-          : {}),
-        ...(subtitleWarning
-          ? { subtitleError: player.subtitleError || subtitleWarning }
-          : {}),
-      };
-      const resumed = state.queue.find(
-        (entry) => entry.id === state.currentEntryId
-      );
-      if (
-        recovered &&
-        !progress.mediaId &&
-        progressContext &&
-        resumed &&
-        player.playbackId
-      ) {
-        progress.begin(
-          resumed,
-          player.playbackId,
-          progressContext.profileId,
-          progressContext.playedBy
-        );
-        state.playedBy = progressContext.playedBy
-          ? { ...progressContext.playedBy }
-          : undefined;
-      }
-      try {
-        progress.observe(player);
-      } catch {
-        state.progressError = STORAGE_ERROR("your progress");
-      }
-      options.observe?.(state.player);
-      const left = suppressClock
-          ? Infinity
-          : (player.duration ?? Infinity) - player.position,
-        entry = player.status === "playing" && left < aheadSeconds && upNext();
-      if (entry) options.comesNext?.(entry);
-      broadcast(true, suppressClock);
-      if (ended) {
-        const manual =
-          state.queue[
-            state.queue.findIndex((item) => item.id === state.currentEntryId) +
-              1
-          ];
-        try {
-          if (manual || !earlyEnd || isNextReady) {
-            if (
-              !advanceNext() &&
-              continuationResolution &&
-              state.preferences?.profile.autoplay !== false
-            )
-              awaitingContinuation = "ended";
-          }
-        } catch {}
-      }
+        ["playing", "paused"].includes(observed.status);
+      commitObservedPlayer(observed, recovered, suppressClock);
+      if (ended) maybeAdvanceAfterEnd(earlyEnd);
     },
   };
 }
