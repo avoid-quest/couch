@@ -105,7 +105,6 @@
     "src/server/web-media.ts",
     "src/server/youtube-playback.ts",
     "src/shared/playback-policy.ts",
-    "src/shared/providers.ts",
     "src/shared/radio.ts"
   ],
   "eqeqeq": [
