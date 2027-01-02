@@ -112,12 +112,57 @@ test("an address with a source, a list or a place that isn't one opens without i
     { provider: "toString", cursors: ["a", ""], page: 1.5 },
     { cursors: Array.from({ length: 101 }, () => "a"), page: 10_001 },
     { cursors: ["a", 7] },
+    { cursors: ["a", ["b"]] },
+    { cursors: ["a".repeat(4097)] },
+    { page: 0 },
   ])
     expect(readCollectionSearch(search)).toMatchObject(nothing);
   expect(
     readCollectionSearch({ provider: "bandcamp", url: channel })
   ).toMatchObject({ provider: undefined, url: channel });
+  const whole = { url: channel, cursors: ["a", "b".repeat(4096)], page: 2 };
+  expect(readCollectionSearch({ provider: "youtube", ...whole })).toMatchObject(
+    { provider: "youtube", ...whole }
+  );
+  for (const url of [undefined, ""])
+    expect(
+      readCollectionSearch({ provider: "youtube", url, page: 10_000 })
+    ).toMatchObject({ provider: "youtube", page: 10_000 });
+});
+
+test("what an address says about the page before it is taken only as far as it fits", () => {
+  const read = (context: unknown, provider = "youtube") =>
+    readCollectionSearch({ provider, url: channel, context }).context;
+  const list = { title: "Videos", url: `${channel}/videos` };
+  const holder = { title: "Example", url: channel };
+  const whole = { ...list, parent: holder, index: 3 };
+  expect(read(whole)).toEqual(whole);
+  expect(read({ ...list, index: 0 })).toEqual({ ...list, index: 0 });
+  for (const broken of [
+    null,
+    "Videos",
+    { title: "Videos" },
+    { url: list.url },
+    { ...list, title: 7 },
+    { ...list, title: ["Videos"] },
+    { ...list, title: "" },
+    { ...list, title: "x".repeat(301) },
+    { ...list, title: "Vid\u0000eos" },
+    { ...list, url: 7 },
+    { ...list, url: "https://khruangbin.bandcamp.com" },
+    { ...list, url: `${list.url}?${"x".repeat(4096)}` },
+  ]) {
+    expect(read(broken)).toBeUndefined();
+    expect(read({ ...list, parent: broken })).toEqual(list);
+  }
+  expect(read(list, "bandcamp")).toBeUndefined();
+  for (const index of ["3", -1, 1.5, 1e9])
+    expect(read({ ...list, index })).toEqual(list);
   expect(
-    readCollectionSearch({ provider: "youtube", url: channel, cursors: ["a"] })
-  ).toMatchObject({ provider: "youtube", url: channel, cursors: ["a"] });
+    readCollectionSearch({ filter: "x".repeat(201), part: "y".repeat(301) })
+  ).toMatchObject({ filter: "x".repeat(200), part: "y".repeat(300) });
+  expect(readCollectionSearch({ filter: 7, part: [] })).toMatchObject({
+    filter: "",
+    part: "",
+  });
 });

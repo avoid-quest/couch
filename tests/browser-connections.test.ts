@@ -89,7 +89,8 @@ test("what the browser saved of a Couch is used only when it says which one, and
   const connections = await import("./src/client/session/connection.ts");
   const saved = value => { values.set("couch.connection", typeof value === "string" ? value : JSON.stringify(value)); return connections.knownConnection(); };
   const known = { origin: "http://two.local:4100", details: { ...details("Kitchen"), urls: ["http://two.local:4100"] } };
-  assert.deepEqual(saved(known), known);
+  const safe = { origin: "https://couch.local", details: { ...details("Kitchen"), urls: ["https://couch.local", "http://two.local:4100"] } };
+  for (const good of [known, safe]) assert.deepEqual(saved(good), good);
   for (const broken of [
     "{", "null", "[]", '"Kitchen"', {}, { origin: known.origin },
     { ...known, origin: "http://two.local:4100/path" },
@@ -115,15 +116,32 @@ test("the names of other Couches survive one that is broken", () =>
   const { targetNames } = await import("./src/client/sections/shell/PlaybackDevice.tsx");
   const saved = value => { values.set("couch.target-names", value); return targetNames(); };
   assert.deepEqual(saved('{"http://two.local:4100":"Kitchen","http://three.local:4100":7}'), { "http://two.local:4100": "Kitchen" });
-  for (const broken of ["{", "", "null", "7", "[]"]) assert.deepEqual(saved(broken), {});
+  for (const broken of ["{", "", "null", "7", "[]", '"Kitchen"', '["Kitchen"]']) assert.deepEqual(saved(broken), {});
 `));
 
-test("the shapes of covers survive one that is broken", () =>
+const shapes = (saved: string, expected: number[]) =>
   check(`
-  values.set("couch.art-ratios", JSON.stringify([["https://img.example/wide.jpg", 2], ["https://img.example/none.jpg", "tall"], "x", null, [3, 4]]));
+  values.set("couch.art-ratios", ${JSON.stringify(saved)});
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { useArtRatio } = await import("./src/client/components/MediaArtwork.tsx");
-  const shape = name => Number(renderToStaticMarkup(createElement(() => useArtRatio("https://img.example/" + name + ".jpg", 1)[1])));
-  assert.deepEqual(["wide", "none", "new"].map(shape), [2, 1, 1]);
-`));
+  const shape = name => Number(renderToStaticMarkup(createElement(() => useArtRatio(name && "https://img.example/" + name + ".jpg", 1)[1])));
+  assert.deepEqual(["wide", "none", "new"].map(shape), ${JSON.stringify(expected)});
+`);
+
+test("the shapes of covers survive one that is broken", () =>
+  shapes(
+    JSON.stringify([
+      ["https://img.example/wide.jpg", 2],
+      ["https://img.example/none.jpg", "tall"],
+      [["https://img.example/new.jpg"], 3],
+      { 0: "https://img.example/new.jpg", 1: 3 },
+      "x",
+      null,
+    ]),
+    [2, 1, 1]
+  ));
+
+test("covers keep their usual shape when what was saved isn't a list", () => {
+  for (const broken of ["{}", "{", "null", '"wide"']) shapes(broken, [1, 1, 1]);
+});
