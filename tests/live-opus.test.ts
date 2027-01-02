@@ -1,65 +1,13 @@
 import "./vite-url.fixture";
 import { expect, test } from "bun:test";
-import { createRequire } from "node:module";
 
+import { encodeOpus, noteAt, opusFrames as frames } from "./opus.fixture";
 import { present } from "./values.fixture";
 
-const require = createRequire(import.meta.url);
-const file = (name: string) => require.resolve(`opus-encdec/dist/${name}`);
 const { loadOpusDecoder } = await import("../src/client/session/live-opus");
 
-type Encoder = {
-  isReady: boolean;
-  onready: () => void;
-  HEAPU8: Uint8Array;
-  HEAPF32: Float32Array;
-  _malloc(bytes: number): number;
-  _opus_encoder_create(
-    rate: number,
-    channels: number,
-    application: number,
-    error: number
-  ): number;
-  _opus_encode_float(
-    encoder: number,
-    sound: number,
-    frames: number,
-    packet: number,
-    most: number
-  ): number;
-};
-const frames = 240;
-async function encode(
-  count: number,
-  sound: (frame: number, channel: number) => number
-) {
-  Object.assign(globalThis, {
-    OPUS_SCRIPT_LOCATION: {
-      "libopus-encoder.wasm.min.wasm": file("libopus-encoder.wasm.min.wasm"),
-    },
-  });
-  // oxlint-disable-next-line typescript/no-unsafe-assignment -- The library has no types.
-  const lib: Encoder = require("opus-encdec/dist/libopus-encoder.wasm.min.js");
-  if (!lib.isReady) {
-    const ready = Promise.withResolvers<void>();
-    lib.onready = ready.resolve;
-    await ready.promise;
-  }
-  const encoder = lib._opus_encoder_create(48_000, 2, 2051, lib._malloc(4)),
-    input = lib._malloc(frames * 2 * 4),
-    output = lib._malloc(4000);
-  return Array.from({ length: count }, (_, packet) => {
-    for (let i = 0; i < frames * 2; i++)
-      lib.HEAPF32[(input >> 2) + i] = sound(packet * frames + (i >> 1), i % 2);
-    const bytes = lib._opus_encode_float(encoder, input, frames, output, 4000);
-    return lib.HEAPU8.slice(output, output + bytes);
-  });
-}
-
-const noteAt = (frame: number) =>
-  0.5 * Math.sin((2 * Math.PI * 440 * frame) / 48_000);
 test("Live's Opus packets come out as the sound that went in, each at once and on its own side", async () => {
-  const packets = await encode(100, (frame, channel) =>
+  const packets = await encodeOpus(100, (frame, channel) =>
       channel ? 0 : noteAt(frame)
     ),
     decoder = await loadOpusDecoder(),
@@ -81,11 +29,11 @@ test("Live's Opus packets come out as the sound that went in, each at once and o
 });
 
 test("after a reset another encoder's packets begin without the end of the last one's sound", async () => {
-  const loud = await encode(
+  const loud = await encodeOpus(
       20,
       (frame) => 0.5 * Math.sin((2 * Math.PI * 440 * frame) / 48_000)
     ),
-    [silent] = await encode(1, () => 0),
+    [silent] = await encodeOpus(1, () => 0),
     decoder = await loadOpusDecoder();
   for (const packet of loud) decoder.decode(packet);
   decoder.reset();

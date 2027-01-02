@@ -17,7 +17,8 @@ import type {
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
 import { sendspinVolume } from "../src/shared/volume";
-import { present, never, replaced } from "./values.fixture";
+import { encodeOpus, noteAt } from "./opus.fixture";
+import { present, never, replaced, standIn } from "./values.fixture";
 
 class FixtureCore {
   config!: { onStateChange(state: unknown): void };
@@ -338,6 +339,33 @@ test("a Worker that waits loads the decoder, and tells the page where that fails
   expect(told.mock.calls).toEqual([[failure]]);
 });
 
+test("a Worker turns Opus into sound with Couch's own decoder", async () => {
+  const [, second] = await encodeOpus(2, noteAt),
+    { loadOpusDecoder } = await import("../src/client/session/live-opus"),
+    heard: Float32Array[] = [],
+    port = standIn<MessagePort>({
+      postMessage: (message: WorkletMessage) => {
+        if (message.type === "chunk")
+          heard.push(present(message.chunk.channels[0]));
+      },
+      close: () => {},
+    });
+  const handle = createFeedWorker(
+    () => {},
+    () => {}
+  );
+  handle({ type: "start", config: {}, stored: [], isLive: true, pageMs: 0 });
+  handle({ type: "port", port, pageMs: 0 });
+  await loadOpusDecoder();
+  const core = present(cores[0]);
+  core.currentFormat.codec = "opus";
+  core.handleBinaryMessage(packet(200_000, second));
+  handle({ type: "destroy", pageMs: 0 });
+  expect(core.decodes).toBe(0);
+  expect(heard).toHaveLength(1);
+  expect(Math.max(...present(heard[0]))).toBeGreaterThan(0.1);
+});
+
 test("an error in a running Worker doesn't stop its player", () => {
   const player = live();
   const stopped: Error[] = [];
@@ -539,10 +567,11 @@ test("a Live listener plays the volume Core sends as loud as a lone Device, and 
   }
 });
 
-const packet = (atUs: number) => {
-  const data = new DataView(new ArrayBuffer(14));
+const packet = (atUs: number, sound = new Uint8Array(1)) => {
+  const data = new DataView(new ArrayBuffer(13 + sound.length));
   data.setUint8(0, 4);
   data.setBigInt64(1, BigInt(atUs));
+  new Uint8Array(data.buffer, 13).set(sound);
   return data.buffer;
 };
 const sent = (atUs: number) => ({

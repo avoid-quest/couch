@@ -112,7 +112,7 @@ export class LiveFeed {
     pageMs: number,
     private isLive: boolean,
     private post: (message: FromFeed) => void,
-    loadDecoder = loadOpusDecoder
+    loadDecoder: () => Promise<OpusDecoder>
   ) {
     this.page.saw(pageMs);
     const values = new Map(stored);
@@ -139,7 +139,7 @@ export class LiveFeed {
       loadDecoder().then(
         (decoder) => (core.opus = decoder),
         (reason: unknown) => {
-          // oxlint-disable-next-line no-console -- The page's log is the browser's console, and the app writes that to its own.
+          // oxlint-disable-next-line no-console -- Only the browser's console gets it, and the sound goes on with the library's decoder.
           console.error("Couch live feed: libopus didn't load.", reason);
           core.opus = null;
         }
