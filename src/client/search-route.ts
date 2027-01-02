@@ -103,14 +103,14 @@ export function searchLocation(state: SearchRouteState) {
 }
 
 export function linkOf(value: string) {
-  if (/^https?:\/\//i.test(value)) {
+  if (/^https?:\/\//iu.test(value)) {
     try {
       return new URL(value).hostname ? value : undefined;
     } catch {
       return;
     }
   }
-  if (/\s/.test(value)) return;
+  if (/\s/u.test(value)) return;
   const url = `https://${value}`;
   return providerForUrl(url) || linkTarget(url) ? url : undefined;
 }

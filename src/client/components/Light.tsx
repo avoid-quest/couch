@@ -6,7 +6,8 @@ import { SessionGateContext } from "@/session/gate-context";
 
 export function useArtwork(picture: string | undefined) {
   const credentials = useContext(SessionGateContext)?.credentials;
-  const src = picture && /^(https?|blob):/.test(picture) ? picture : undefined;
+  const src =
+    picture && /^(?:https?|blob):/u.test(picture) ? picture : undefined;
   const [art, setArt] = useState<{ src?: string; art: Art | null }>({
     art: null,
   });

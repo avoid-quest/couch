@@ -67,7 +67,7 @@ export function PaletteLink({
     if (found) onPlayStation(found);
     else window.open(url, "_blank", "noopener,noreferrer");
   });
-  const where = url.replace(/^https?:\/\//i, "");
+  const where = url.replace(/^https?:\/\//iu, "");
   const shape = target?.shape ?? "atom";
   const lead = "min-h-11! text-body! font-medium tv:min-h-14! tv:text-heading!";
   const open = target && (

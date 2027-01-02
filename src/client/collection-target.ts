@@ -12,11 +12,11 @@ export function collectionLinks(
   if (
     !parent &&
     provider === "streamingcommunity" &&
-    /\/season-\d+$/.test(url.pathname)
+    /\/season-\d+$/u.test(url.pathname)
   ) {
-    url.pathname = url.pathname.replace(/\/season-\d+$/, "");
+    url.pathname = url.pathname.replace(/\/season-\d+$/u, "");
     parent = {
-      title: collection.title.replace(/\s+-\s+Season \d+$/i, "") || "Series",
+      title: collection.title.replace(/\s+-\s+Season \d+$/iu, "") || "Series",
       url: url.href,
     };
   }

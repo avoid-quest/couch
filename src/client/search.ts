@@ -8,8 +8,8 @@ import { mediaIdentity } from "../shared/providers";
 import { isUnspaced } from "../shared/search-words";
 import type { SearchHit } from "./sections/find/SearchOnlineResults";
 
-const nonAscii = /[^\x00-\x7f]/;
-const nonAsciiWord = /[^a-z0-9]+/;
+const nonAscii = /[^\x00-\x7f]/u;
+const nonAsciiWord = /[^a-z0-9]+/u;
 function searchWords(text: string): string[] {
   if (!text) return [];
   if (nonAscii.test(text)) return unicodeSearchWords(text);
@@ -20,7 +20,7 @@ export const askAfter = 500;
 export const askFrom = 3;
 
 const isAside = (name: string) =>
-  /^(?:utm_\w+|si|t|start|feature|pp|ab_channel|index|in|ref|fbclid|gclid)$/.test(
+  /^(?:utm_\w+|si|t|start|feature|pp|ab_channel|index|in|ref|fbclid|gclid)$/u.test(
     name
   );
 const pageKeyCache = new Map<string, string | undefined>();
@@ -31,15 +31,15 @@ function pageKey(url?: string) {
   let key: string | undefined;
   try {
     const page = new URL(url);
-    const host = page.hostname.replace(/^www\./, "");
+    const host = page.hostname.replace(/^www\./u, "");
     const rawPath = page.pathname.includes("%")
       ? decodeURIComponent(page.pathname)
       : page.pathname;
-    const path = rawPath.replace(/\/$/, "");
+    const path = rawPath.replace(/\/$/u, "");
     let query = "";
     if (page.search) {
       const video =
-        /(?:^|\.)youtube\.com$/.test(host) && page.searchParams.get("v");
+        /(?:^|\.)youtube\.com$/u.test(host) && page.searchParams.get("v");
       const names = video
         ? [`v=${video}`]
         : [...page.searchParams]
@@ -91,11 +91,13 @@ export function wordsOf(hit: Named): Words {
   const before = known.get(hit);
   if (before) return before;
   const title = searchWords(hit.title);
-  const byline = bylineIsArtist(hit) ? hit.meta?.split(/ · |, /)[0] : undefined;
+  const byline = bylineIsArtist(hit)
+    ? hit.meta?.split(/ · |, /u)[0]
+    : undefined;
   const artist = searchWords(
     (
       hit.creator?.title ?? (byline === hit.source ? "" : (byline ?? ""))
-    ).replace(/ - Topic$/, "")
+    ).replace(/ - Topic$/u, "")
   );
   const rest = [
     hit.meta,
@@ -257,7 +259,7 @@ export const answering = <Hit>(
 
 export function searchRelevance(query: string, typing = false) {
   const words = searchWords(query);
-  const open = typing && !/\s$/.test(query);
+  const open = typing && !/\s$/u.test(query);
   const lastWord = words.at(-1);
   const isOpenWord = words.map((word) => open && word === lastWord);
   const wordUnspaced = words.map(isUnspaced);

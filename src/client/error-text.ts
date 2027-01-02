@@ -23,7 +23,7 @@ export function errorText(error: unknown): string {
     logWarning(error);
   }
   if (error.name === "TimeoutError") return TOO_LONG;
-  if (/failed to fetch|load failed|networkerror/i.test(error.message))
+  if (/failed to fetch|load failed|networkerror/iu.test(error.message))
     return NO_ANSWER;
   return UNKNOWN;
 }

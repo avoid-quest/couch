@@ -17,7 +17,8 @@ const tv =
   (typeof COUCH_TV_OVERRIDE !== "undefined" && COUCH_TV_OVERRIDE && optedIn());
 export const isTvPresentation = () => tv;
 export const isAndroid = () =>
-  /Android/i.test(navigator.userAgent) || navigator.platform === "Linux armv81";
+  /Android/iu.test(navigator.userAgent) ||
+  navigator.platform === "Linux armv81";
 export const isTouch = () => matchMedia("(pointer: coarse)").matches;
 export const deviceKind = () =>
   tv

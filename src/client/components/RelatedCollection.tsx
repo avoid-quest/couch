@@ -21,12 +21,12 @@ import { Shelf } from "./Shelf";
 const channelVideos = (creator?: CollectionLink): ProviderItem | undefined =>
   creator &&
   providerForUrl(creator.url) === "youtube" &&
-  /^\/(?:channel\/|@|c\/|user\/)[^/]+\/?$/.test(new URL(creator.url).pathname)
+  /^\/(?:channel\/|@|c\/|user\/)[^/]+\/?$/u.test(new URL(creator.url).pathname)
     ? {
         id: creator.url,
         provider: "youtube",
         title: creator.title,
-        url: `${creator.url.replace(/\/$/, "")}/videos`,
+        url: `${creator.url.replace(/\/$/u, "")}/videos`,
         kind: "collection",
       }
     : undefined;

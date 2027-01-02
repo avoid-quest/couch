@@ -63,7 +63,7 @@ export function placeName(
   return more > 0 ? `${first} + ${more}` : first;
 }
 
-export const lineStart = (self: string) => self.replace(/^t/, "T");
+export const lineStart = (self: string) => self.replace(/^t/u, "T");
 
 export const deviceLabel = (
   device: Pick<DeviceSummary, "id" | "name">,

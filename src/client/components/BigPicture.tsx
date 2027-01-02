@@ -86,11 +86,11 @@ export function BigPicture({
   };
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows how large a picture is that no source told.
   useLayoutEffect(measure, [large.thumbnail]);
-  const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/.test(
+  const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/u.test(
     large.thumbnail ?? ""
   );
   const isMark =
-    logo || art?.clear || /\.svg(\?|#|$)/i.test(large.thumbnail ?? "");
+    logo || art?.clear || /\.svg(?:\?|#|$)/iu.test(large.thumbnail ?? "");
   const form =
     !large.thumbnail || missing === large.thumbnail
       ? "none"
@@ -159,7 +159,8 @@ export function BigTitle({
   id?: string;
   children?: ReactNode;
 }) {
-  const isLong = title.length > 28 || /\S{15}/.test(title);
+  const isLong =
+    title.length > 28 || title.split(/\s/u).some((word) => word.length >= 15);
   return (
     <Heading
       id={id}

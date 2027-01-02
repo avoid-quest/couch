@@ -139,7 +139,7 @@ export function PastedLink({
             })}
           />
         )}
-        {/^https?:\/\/[^/]*streamingcommunity/i.test(url) &&
+        {/^https?:\/\/[^/]*streamingcommunity/iu.test(url) &&
           props.onManageSources && (
             <Button
               variant="ghost"

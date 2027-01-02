@@ -147,7 +147,7 @@ export function ShelfHeading({
         <ButtonLink
           variant="ghost"
           className="text-muted-foreground -my-1 px-2"
-          id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
+          id={`shelf-${title.toLowerCase().replace(/\W+/gu, "-")}`}
           aria-label={`All of ${title}`}
           href={detailHref(href)}
           onClick={plainClick(() => details.open(href))}

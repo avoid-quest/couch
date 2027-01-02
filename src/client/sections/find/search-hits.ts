@@ -47,7 +47,7 @@ export const collectionName = (hit: SearchHit) =>
       : hit.source === "Spotify"
         ? (spotifyLink(hit.url ?? "")?.kind ?? hit.collection)
         : hit.collection;
-const day = /^\d{4}-\d{2}-\d{2}$/;
+const day = /^\d{4}-\d{2}-\d{2}$/u;
 const hitContext = (hit: SearchHit) =>
   metaLine(
     ...(collectionSubtitle(hit.meta, hit.collection, hit.source) ?? "")

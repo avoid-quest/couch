@@ -112,7 +112,7 @@ export function endUndo(state: SessionState) {
 }
 
 const sentence = (why: string) => {
-  if (/[.!?]$/.test(why)) return why;
+  if (/[.!?]$/u.test(why)) return why;
   logWarning(why);
   return undefined;
 };
@@ -124,7 +124,7 @@ export const failed = (
   show(
     {
       kind: "failed",
-      text: text.replace(/\.$/, ""),
+      text: text.replace(/\.$/u, ""),
       detail:
         retry || reason === undefined ? undefined : sentence(errorText(reason)),
       action: retry && { label: "Try again", run: retry },

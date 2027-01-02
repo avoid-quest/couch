@@ -196,7 +196,7 @@ function Stations({ state }: { state: ClientSessionState }) {
       <p className="text-body">
         Play something on this {deviceKind()}
         {other &&
-          ` and ${/['’]s /.test(other.name) ? "" : "the "}${other.name}`}
+          ` and ${/['’]s /u.test(other.name) ? "" : "the "}${other.name}`}
         :
       </p>
       <ul className="-mx-2.5 grid">

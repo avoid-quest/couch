@@ -8,7 +8,7 @@ export function readPlayerSearch(search: Record<string, unknown>): {
     queue: search.queue === true || search.queue === "true" ? true : undefined,
     targetDeviceId:
       typeof search.targetDeviceId === "string" &&
-      /^[A-Za-z0-9_-]{43}$/.test(search.targetDeviceId)
+      /^[A-Za-z0-9_-]{43}$/u.test(search.targetDeviceId)
         ? search.targetDeviceId
         : undefined,
   };

@@ -532,7 +532,8 @@ export function useSession(
             failed: (error) => {
               if (!isCurrent()) return;
               const said = errorText(error);
-              const [, what, then] = /^(.+?)\.\s+(.+)$/s.exec(said) ?? [];
+              const { what, then } =
+                /^(?<what>.+?)\.\s+(?<then>.+)$/su.exec(said)?.groups ?? {};
               failed(what ?? "Sharing stopped", then ?? said);
             },
             published: (source) => {

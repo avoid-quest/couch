@@ -772,7 +772,7 @@ export type SourceHeader = {
 
 const pathOf = (url: string) => {
   try {
-    return new URL(url).pathname.replace(/\/$/, "");
+    return new URL(url).pathname.replace(/\/$/u, "");
   } catch {
     return undefined;
   }
@@ -832,7 +832,7 @@ export function useSourceHeader(
     page.items.every(
       (item) =>
         item.kind === "collection" &&
-        /\b(?:season|stagione)\b/i.test(`${item.title} ${item.url}`)
+        /\b(?:season|stagione)\b/iu.test(`${item.title} ${item.url}`)
     )
       ? page.items
       : undefined;
@@ -878,9 +878,9 @@ export function useSourceHeader(
     !!page?.items.length &&
     page.items.every((item) => item.kind === "media") &&
     ((provider === "streamingcommunity" &&
-      /\/titles\/\d+(?:-[\w-]+)?$/.test(new URL(selected.url).pathname)) ||
+      /\/titles\/\d+(?:-[\w-]+)?$/u.test(new URL(selected.url).pathname)) ||
       (provider === "movies123" &&
-        /^\/season\/[\w-]+-\d+\/?$/.test(new URL(selected.url).pathname)) ||
+        /^\/season\/[\w-]+-\d+\/?$/u.test(new URL(selected.url).pathname)) ||
       provider === "animesaturn" ||
       provider === "animeunity");
   const historyItems = history.data?.items ?? [];

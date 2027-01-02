@@ -136,7 +136,7 @@ export function connectionHash(
   current: KnownCouch,
   target: string
 ) {
-  const fragment = new URLSearchParams(nameHash.replace(/^#/, ""));
+  const fragment = new URLSearchParams(nameHash.replace(/^#/u, ""));
   const saved = unique([...knownConnections(), current]);
   fragment.set(
     "couches",

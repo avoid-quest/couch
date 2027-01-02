@@ -28,7 +28,7 @@ export function ApproveTv() {
   const navigate = useNavigate();
   const [code, setCode] = useState(
     () =>
-      /^\d{6}$/.exec(
+      /^\d{6}$/u.exec(
         new URLSearchParams(location.search).get("code") ?? ""
       )?.[0] ?? ""
   );

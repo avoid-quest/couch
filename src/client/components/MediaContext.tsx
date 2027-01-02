@@ -61,8 +61,8 @@ export function relatedLinks({ collection, creator, radio, source }: Related) {
         (item, _, all) =>
           !(
             all.length > 1 &&
-            /ContentSet-[a-f0-9-]+/i.test(item.url) &&
-            /^puntate$/i.test(item.title.trim())
+            /ContentSet-[a-f0-9-]+/iu.test(item.url) &&
+            /^puntate$/iu.test(item.title.trim())
           )
       )
       .map((item) => ({
@@ -123,7 +123,7 @@ export function MediaContext({
 }
 
 const sameName = (value?: string) =>
-  value?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+  value?.replace(/\s+/gu, " ").trim().toLocaleLowerCase();
 export function mediaSubtitle({
   subtitle,
   creator,
@@ -143,7 +143,7 @@ export function mediaSubtitle({
   ].map(sameName);
   const raiPlay = [
     url,
-    source?.replace(/^web:/, ""),
+    source?.replace(/^web:/u, ""),
     collection?.url,
     creator?.url,
   ].some((link) => !!link && providerForUrl(link) === "raiplay");

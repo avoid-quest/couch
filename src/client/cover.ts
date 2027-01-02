@@ -13,7 +13,7 @@ export const coverAt = (
   width: number
 ) => pickImage(coverSizes(thumbnail, images), { width })?.url ?? thumbnail;
 
-const cutDown = /^https:\/\/i\d?\.ytimg\.com\/vi\/[\w-]+\/hq720\.jpg(?=\?)/;
+const cutDown = /^https:\/\/i\d?\.ytimg\.com\/vi\/[\w-]+\/hq720\.jpg(?=\?)/u;
 export function largestCover(
   thumbnail: string | undefined,
   images: CoverSizes | undefined

@@ -584,7 +584,7 @@ function ConnectionStatus() {
     state?.installationName ??
       details?.name ??
       (remoteApp && device?.address
-        ? device.address.replace(/^https?:\/\//i, "")
+        ? device.address.replace(/^https?:\/\//iu, "")
         : undefined)
   );
   if (status === "connection-rejected")
@@ -839,7 +839,7 @@ function AppPage({ children }: PropsWithChildren) {
   const { nativeHost, tvPresentation } = useSessionGate();
   const className = "app-page flex min-w-0 flex-1 flex-col";
   const found = { "data-scroll-restoration-id": "app-page" };
-  return nativeHost && !tvPresentation && !/Mac/.test(navigator.platform) ? (
+  return nativeHost && !tvPresentation && !/Mac/u.test(navigator.platform) ? (
     <ScrollArea
       className="app-page-scroll flex min-h-0 min-w-0 flex-1 flex-col"
       viewportClassName={className}

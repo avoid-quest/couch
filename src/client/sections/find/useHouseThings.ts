@@ -10,7 +10,7 @@ import { picker } from "@/session/where-it-plays";
 import { isCalled } from "./called";
 
 const shortest = 2;
-const kindOfDevice = /\b(?:speakers?|tv|laptop|phone|tablet|computer)\b/gi;
+const kindOfDevice = /\b(?:speakers?|tv|laptop|phone|tablet|computer)\b/giu;
 
 export function useHouseThings(
   query: string,
