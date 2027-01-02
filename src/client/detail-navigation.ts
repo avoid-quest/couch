@@ -307,6 +307,7 @@ export function DetailFocusRestoration() {
       unsubscribe();
       window.removeEventListener("keydown", stop, true);
       window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("click", stop, true);
       window.removeEventListener("focusin", chosen, true);
     };
     const timer = home ? undefined : setTimeout(stop, 15_000);
@@ -324,6 +325,7 @@ export function DetailFocusRestoration() {
     });
     window.addEventListener("keydown", stop, true);
     window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("click", stop, true);
     window.addEventListener("focusin", chosen, true);
     return stop;
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each visit has a key, and the rest of its address comes with it.
