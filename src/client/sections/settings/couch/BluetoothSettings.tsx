@@ -35,29 +35,11 @@ type Change = (action: Omit<BluetoothAction, "owner">) => void;
 type Props = { credentials: ApiCredentials; connected: boolean };
 type Device = ListedBluetoothState["devices"][number];
 
-function useStopOnLeave(credentials: ApiCredentials, operation: string | null) {
-  const latest = useLatest(operation);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core stops searching for a page that is gone.
-  useEffect(
-    () => () => {
-      if (latest.current)
-        void apiFetch(credentials, "/api/bluetooth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          keepalive: true,
-          body: JSON.stringify({
-            action: { op: "cancel", token: latest.current },
-          }),
-        }).catch(ignore);
-    },
-    [credentials, latest]
-  );
-}
-
 function useBluetooth({ credentials, connected }: Props) {
   const queryClient = useQueryClient();
   const read = useQuery({ ...bluetoothQuery(credentials), enabled: connected });
   const [operation, setOperation] = useState<string | null>(null);
+  const latestOperation = useLatest(operation);
   const state = connected ? (read.data ?? null) : null;
   const current = state?.operation;
   const isActive = current?.status === "running";
@@ -84,7 +66,21 @@ function useBluetooth({ credentials, connected }: Props) {
         (previous) => bluetoothView(previous, result, action.op === "scan")
       ),
   });
-  useStopOnLeave(credentials, operation);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core stops searching for a page that is gone.
+  useEffect(
+    () => () => {
+      if (latestOperation.current)
+        void apiFetch(credentials, "/api/bluetooth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            action: { op: "cancel", token: latestOperation.current },
+          }),
+        }).catch(ignore);
+    },
+    [credentials, latestOperation]
+  );
   const isReady = connected && !mutation.isPending;
   const change: Change = (action) => {
     if (isReady) mutation.mutate(action);
