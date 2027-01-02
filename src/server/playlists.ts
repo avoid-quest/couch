@@ -283,6 +283,13 @@ function view(row: Row): SavedPlaylist {
   };
 }
 
+const requireRevision = (row: Row, revision: unknown) => {
+  if (!Number.isSafeInteger(revision) || Number(revision) < 1)
+    throw new PlaylistError("Somebody changed this list meanwhile. Try again.");
+  if (row.revision !== revision)
+    throw new PlaylistError(CHANGED_ELSEWHERE, 409);
+};
+
 export function createPlaylists({
   databasePath,
   onChange,
@@ -304,14 +311,6 @@ export function createPlaylists({
       .get(id);
     if (!row) throw new PlaylistError("That list is gone.", 404);
     return row;
-  };
-  const requireRevision = (row: Row, revision: unknown) => {
-    if (!Number.isSafeInteger(revision) || Number(revision) < 1)
-      throw new PlaylistError(
-        "Somebody changed this list meanwhile. Try again."
-      );
-    if (row.revision !== revision)
-      throw new PlaylistError(CHANGED_ELSEWHERE, 409);
   };
   const isTaken = (name: string, id = "") =>
     !!db
@@ -589,7 +588,7 @@ export function createPlaylists({
                   input.beforeEntryId === null
                     ? entries.length
                     : entries.findIndex(
-                        (entry) => entry.id === input.beforeEntryId
+                        (other) => other.id === input.beforeEntryId
                       ),
                   0,
                   entry

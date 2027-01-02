@@ -108,10 +108,10 @@ function videoCatalogue(provider: VideoSite) {
     const result = sourcePage(provider, value);
     const count = result.count ?? 0;
     if (chunk && count > chunk) {
-      const cursor = (page: number) =>
-        String(provider === "animeunity" ? page * chunk + 1 : page);
-      result.nextCursor = cursor(1);
-      result.lastCursor = cursor(Math.ceil(count / chunk) - 1);
+      const cursorOf = (index: number) =>
+        String(provider === "animeunity" ? index * chunk + 1 : index);
+      result.nextCursor = cursorOf(1);
+      result.lastCursor = cursorOf(Math.ceil(count / chunk) - 1);
     }
     return result;
   }

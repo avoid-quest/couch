@@ -5,6 +5,9 @@ import type { RadioPlaylistSummary } from "../shared/radio";
 import { ControllerError, requireAdministrator } from "./devices";
 import { RadioError, type createRadio } from "./radio";
 
+const methods = (allow: string) =>
+  new Response(null, { status: 405, headers: { Allow: allow } });
+
 export function createRadioSettings(
   radio: Pick<
     ReturnType<typeof createRadio>,
@@ -31,8 +34,6 @@ export function createRadioSettings(
           "/api/radio/programmes",
         ].includes(path) && request.method === "GET";
       const authorize = () => requireAdministrator(identity);
-      const methods = (allow: string) =>
-        new Response(null, { status: 405, headers: { Allow: allow } });
       try {
         if (!identity())
           throw new ControllerError("Pair this device first.", 401);

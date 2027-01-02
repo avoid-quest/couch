@@ -57,6 +57,33 @@ export function takeRows(
   return { count: taken.length, putBack };
 }
 
+const askedPlace = (value: unknown): KeptId => {
+  const kind =
+    Predicate.isObject(value) && keptKinds.find((own) => own === value.kind);
+  if (!kind || typeof value.id !== "string")
+    throw new ControllerError("Choose something to move.");
+  return { kind, id: value.id };
+};
+
+const askedRemoval = (value: unknown): Asked & { kind: SavedKind } => {
+  const kind =
+    Predicate.isObject(value) && savedKinds.find((own) => own === value.kind);
+  if (
+    !kind ||
+    typeof value.id !== "string" ||
+    !value.id ||
+    value.id.length > 200
+  )
+    throw new ControllerError("Choose something to remove.");
+  if (kind === "list" && !Number.isSafeInteger(value.revision))
+    throw new ControllerError("Choose the list to delete.");
+  return {
+    kind,
+    id: value.id,
+    ...(kind === "list" ? { revision: Number(value.revision) } : {}),
+  };
+};
+
 export function createSaved({
   databasePath,
   takes,
@@ -75,34 +102,10 @@ export function createSaved({
       timer: ReturnType<typeof setTimeout>;
     }
   >();
-  const kept = (value: unknown): KeptId => {
-    const kind =
-      Predicate.isObject(value) &&
-      keptKinds.find((kind) => kind === value.kind);
-    if (!kind || typeof value.id !== "string")
-      throw new ControllerError("Choose something to move.");
-    return { kind, id: value.id };
-  };
-  const read = (value: unknown): Asked & { kind: SavedKind } => {
-    const kind =
-      Predicate.isObject(value) &&
-      savedKinds.find((kind) => kind === value.kind);
-    if (
-      !kind ||
-      typeof value.id !== "string" ||
-      !value.id ||
-      value.id.length > 200
-    )
-      throw new ControllerError("Choose something to remove.");
-    if (kind === "list" && !Number.isSafeInteger(value.revision))
-      throw new ControllerError("Choose the list to delete.");
-    return {
-      kind,
-      id: value.id,
-      ...(kind === "list" ? { revision: Number(value.revision) } : {}),
-    };
-  };
-  const takeAll = async (asked: ReturnType<typeof read>[], back: Taken[]) => {
+  const takeAll = async (
+    asked: ReturnType<typeof askedRemoval>[],
+    back: Taken[]
+  ) => {
     try {
       for (const kind of savedKinds) {
         const own = asked.filter((item) => item.kind === kind);
@@ -139,8 +142,8 @@ export function createSaved({
           if (by !== -1 && by !== 1)
             throw new ControllerError("Choose up or down.");
           const changed = moveSaved(db, {
-            item: kept(item),
-            past: kept(past),
+            item: askedPlace(item),
+            past: askedPlace(past),
             by,
           });
           if (changed.length) onMove(changed);
@@ -162,7 +165,7 @@ export function createSaved({
           }
           if (!Array.isArray(items) || !items.length)
             throw new ControllerError("Choose something to remove.");
-          const asked = items.map(read);
+          const asked = items.map(askedRemoval);
           const back: Taken[] = [];
           const timer = setTimeout(() => removals.delete(token), savedUndoMs);
           timer.unref();

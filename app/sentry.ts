@@ -14,10 +14,6 @@ reportAppErrors((component, message) =>
 
 export const flushReports = () => Sentry.flush(2000);
 
-export function setDesktopReporting(enabled: boolean) {
-  setReportingEnabled(Sentry.getClient(), enabled, startDesktopMonitoring);
-}
-
 function startDesktopMonitoring() {
   const dsn = process.env.COUCH_SENTRY_DESKTOP_DSN ?? sentryDsn;
   if (!dsn) return;
@@ -62,4 +58,8 @@ function startDesktopMonitoring() {
     startup.end();
     Sentry.logger.info("Couch desktop ready");
   });
+}
+
+export function setDesktopReporting(enabled: boolean) {
+  setReportingEnabled(Sentry.getClient(), enabled, startDesktopMonitoring);
 }

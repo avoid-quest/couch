@@ -125,6 +125,27 @@ export function sourceItem(
   return item;
 }
 
+export function sourcePage(
+  provider: ProviderId,
+  value: SourceItem
+): ProviderPage {
+  const item = sourceItem(provider, value);
+  return {
+    item,
+    title: item.title,
+    thumbnail: item.thumbnail,
+    images: item.images,
+    description: item.description,
+    subtitle: item.subtitle,
+    parent: item.collection,
+    items:
+      value.type === "media"
+        ? [item]
+        : (value.items ?? []).map((row) => sourceItem(provider, row)),
+    count: value.type === "collection" ? value.count : undefined,
+  };
+}
+
 export async function browseLists(
   provider: ProviderId,
   source: Pick<typeof SoundCloud, "get" | "list">,
@@ -147,26 +168,5 @@ export async function browseLists(
     count: page.total,
     items: page.items.map((row) => sourceItem(provider, row)),
     nextCursor: page.nextCursor,
-  };
-}
-
-export function sourcePage(
-  provider: ProviderId,
-  value: SourceItem
-): ProviderPage {
-  const item = sourceItem(provider, value);
-  return {
-    item,
-    title: item.title,
-    thumbnail: item.thumbnail,
-    images: item.images,
-    description: item.description,
-    subtitle: item.subtitle,
-    parent: item.collection,
-    items:
-      value.type === "media"
-        ? [item]
-        : (value.items ?? []).map((row) => sourceItem(provider, row)),
-    count: value.type === "collection" ? value.count : undefined,
   };
 }

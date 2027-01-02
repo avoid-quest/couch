@@ -127,6 +127,16 @@ export async function currentPicture(
     : lastingYouTubeThumbnail(saved);
 }
 
+const pictureAnswer = (type: string, bytes: Uint8Array) =>
+  new Response(Buffer.from(bytes), {
+    headers: {
+      "Content-Type": type,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      "Cache-Control": "private, max-age=86400",
+    },
+  });
+
 export async function artworkResponse(
   request: Request,
   authorize: () => void,
@@ -161,15 +171,6 @@ export async function artworkResponse(
       { error: "Send a public web address." },
       { status: 400 }
     );
-  const picture = (type: string, bytes: Uint8Array) =>
-    new Response(Buffer.from(bytes), {
-      headers: {
-        "Content-Type": type,
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "sandbox; default-src 'none'",
-        "Cache-Control": "private, max-age=86400",
-      },
-    });
   const read = async (address: string, cancellation: AbortSignal) => {
     const signal = AbortSignal.any([cancellation, AbortSignal.timeout(10_000)]);
     const upstream = await fetcher(address, {
@@ -209,7 +210,7 @@ export async function artworkResponse(
       request.signal
     );
     return result
-      ? picture(result.type, result.bytes)
+      ? pictureAnswer(result.type, result.bytes)
       : Response.json(
           { error: "That address has no picture." },
           { status: 502 }

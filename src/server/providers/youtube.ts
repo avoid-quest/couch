@@ -46,9 +46,9 @@ export function youtubeChannelTitle(
   url: string | string[],
   ...titles: (string | undefined)[]
 ): string {
-  const addresses = (typeof url === "string" ? [url] : url).map((url) => {
+  const addresses = (typeof url === "string" ? [url] : url).map((page) => {
     const address =
-      new URL(url).pathname.split("/").filter(Boolean).at(-1) ?? "YouTube";
+      new URL(page).pathname.split("/").filter(Boolean).at(-1) ?? "YouTube";
     try {
       return decodeURIComponent(address);
     } catch {
@@ -96,9 +96,10 @@ function searchUrl(query: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
+const invalid = () =>
+  new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
+
 function target(value: string): Target {
-  const invalid = () =>
-    new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
   if (
     value.length > 2_048 ||
     !/^https?:\/\//i.test(value) ||
@@ -358,11 +359,11 @@ export async function newestYouTube(
     channelId(url) ??
     channelId((await browseYouTube({ url }, signal)).item?.url);
   if (!id) return [];
-  const read = Feeds.list(
+  const readFeed = Feeds.list(
     `https://www.youtube.com/feeds/videos.xml?channel_id=${id}`
   );
   const page = await runtime
-    .runPromise(read, { signal })
+    .runPromise(readFeed, { signal })
     .catch(providerFailure(signal));
   return page.items
     .filter((item) => !item.url.includes("/shorts/"))

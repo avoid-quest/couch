@@ -173,31 +173,37 @@ export async function nextEpisode(
   loadList = loadProviderList
 ): Promise<QueueEntry | undefined> {
   const season = Number(/^S(\d+)E/.exec(finished.title)?.[1]);
-  const resolve = createContinuationResolver(async (provider, url, signal) => {
-    if (provider !== "streamingcommunity" || !season)
-      return loadList(provider, url, signal);
-    const page = await loadList(provider, `${url}/season-${season}`, signal);
-    const list = { title: page.parent?.title, items: page.items };
-    const last = page.items.at(-1);
-    if (
-      last &&
-      mediaIdentity(last.url) !== mediaIdentity(finished.source.slice(4))
-    )
-      return list;
-    const after = await loadList(
-      provider,
-      `${url}/season-${season + 1}`,
-      signal
-    ).catch((error: unknown) => {
-      if (error instanceof ProviderError && error.status === 404) return;
-      throw error;
-    });
-    const isAfter = ({ title }: ProviderItem) =>
-      Number(/^S(\d+)E/.exec(title)?.[1]) === season + 1;
-    return {
-      ...list,
-      items: [...page.items, ...(after?.items.filter(isAfter) ?? [])],
-    };
-  });
+  const resolve = createContinuationResolver(
+    async (provider, url, pageSignal) => {
+      if (provider !== "streamingcommunity" || !season)
+        return loadList(provider, url, pageSignal);
+      const page = await loadList(
+        provider,
+        `${url}/season-${season}`,
+        pageSignal
+      );
+      const list = { title: page.parent?.title, items: page.items };
+      const last = page.items.at(-1);
+      if (
+        last &&
+        mediaIdentity(last.url) !== mediaIdentity(finished.source.slice(4))
+      )
+        return list;
+      const after = await loadList(
+        provider,
+        `${url}/season-${season + 1}`,
+        pageSignal
+      ).catch((error: unknown) => {
+        if (error instanceof ProviderError && error.status === 404) return;
+        throw error;
+      });
+      const isAfter = ({ title }: ProviderItem) =>
+        Number(/^S(\d+)E/.exec(title)?.[1]) === season + 1;
+      return {
+        ...list,
+        items: [...page.items, ...(after?.items.filter(isAfter) ?? [])],
+      };
+    }
+  );
   return (await resolve(finished, signal))?.entries[0];
 }

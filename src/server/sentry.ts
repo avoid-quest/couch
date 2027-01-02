@@ -23,10 +23,6 @@ export function reportPlaybackFailure(
   });
 }
 
-export function setCoreReporting(enabled: boolean) {
-  setReportingEnabled(Sentry.getClient(), enabled, startCoreMonitoring);
-}
-
 function startCoreMonitoring() {
   const dsn = process.env.COUCH_SENTRY_CORE_DSN ?? sentryDsn;
   if (!dsn) return;
@@ -52,4 +48,8 @@ function startCoreMonitoring() {
       }),
     ],
   });
+}
+
+export function setCoreReporting(enabled: boolean) {
+  setReportingEnabled(Sentry.getClient(), enabled, startCoreMonitoring);
 }

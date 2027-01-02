@@ -32,15 +32,16 @@ export type TrayStatus = {
   pair: boolean;
 };
 export type TrayAction = "pair" | "settings" | "updates" | "stop-sharing";
+const isLabel = (text: unknown) =>
+  typeof text === "string" && text.length <= trayLabelLength;
+
 export function isTrayStatus(value: unknown): value is TrayStatus {
-  const label = (text: unknown) =>
-    typeof text === "string" && text.length <= trayLabelLength;
   return (
     Predicate.isObject(value) &&
-    label(value.couch) &&
-    label(value.connection) &&
+    isLabel(value.couch) &&
+    isLabel(value.connection) &&
     typeof value.network === "boolean" &&
-    (value.sharing === null || label(value.sharing)) &&
+    (value.sharing === null || isLabel(value.sharing)) &&
     typeof value.pair === "boolean"
   );
 }

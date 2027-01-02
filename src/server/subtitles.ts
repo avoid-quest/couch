@@ -24,6 +24,16 @@ const sign = (url: string) =>
 export const sourceSubtitle = (url: string) =>
   `/api/subtitles/${sign(url)}.vtt?${new URLSearchParams({ url })}`;
 
+const json = (body: unknown, status = 200) => Response.json(body, { status });
+
+const vtt = (text: string) =>
+  new Response(text, {
+    headers: {
+      "Content-Type": "text/vtt; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+
 export function createSubtitles(
   player: (playbackId: string) => PlayerState | undefined,
   attach: (playbackId: string, subtitle: ExternalSubtitle) => void,
@@ -40,8 +50,6 @@ export function createSubtitles(
   };
   return {
     async handle(request: Request, authorize = constVoid) {
-      const json = (body: unknown, status = 200) =>
-        Response.json(body, { status });
       if (request.method !== "POST")
         return json({ error: "Use POST to add a subtitle file." }, 405);
       const url = new URL(request.url);
@@ -112,13 +120,6 @@ export function createSubtitles(
         if (file.playbackId === from) file.playbackId = to;
     },
     async serve(address: URL) {
-      const vtt = (text: string) =>
-        new Response(text, {
-          headers: {
-            "Content-Type": "text/vtt; charset=utf-8",
-            "Cache-Control": "no-store",
-          },
-        });
       const file = files.get(address.pathname);
       if (file) return vtt(file.text);
       const url = address.searchParams.get("url") ?? "";

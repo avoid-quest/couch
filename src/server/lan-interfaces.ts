@@ -1,24 +1,15 @@
-import { execFile } from "node:child_process";
 import { access, readFile, readdir, realpath } from "node:fs/promises";
-import { promisify } from "node:util";
 
 import { Predicate } from "effect";
 
+import { systemCommand } from "./system-command";
+
 export async function lanInterfacePriorities() {
   const priorities = new Map<string, number>();
-  const run = async (file: string, args: string[]) =>
-    (
-      await promisify(execFile)(file, args, {
-        encoding: "utf8",
-        timeout: 3000,
-        maxBuffer: 64 * 1024,
-        windowsHide: true,
-      })
-    ).stdout;
   try {
     if (process.platform === "win32") {
       const adapters: unknown = JSON.parse(
-        await run("powershell.exe", [
+        await systemCommand("powershell.exe", [
           "-NoProfile",
           "-NonInteractive",
           "-Command",
@@ -43,7 +34,7 @@ export async function lanInterfacePriorities() {
         );
       }
     } else if (process.platform === "darwin") {
-      const output = await run("/usr/sbin/networksetup", [
+      const output = await systemCommand("/usr/sbin/networksetup", [
         "-listallhardwareports",
       ]);
       for (const [, port = "", name = ""] of output.matchAll(

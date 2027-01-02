@@ -93,6 +93,12 @@ function savedHome(text: string): Home {
   };
 }
 
+const askedList = (value: unknown): unknown[] => {
+  if (!Array.isArray(value) || !value.length || value.length > 2 * maxRows)
+    throw new ControllerError("Choose what to change on Home.");
+  return value;
+};
+
 export function createHome({
   databasePath,
   onChange,
@@ -109,13 +115,13 @@ export function createHome({
     Date.now()
   );
   const stored = () => {
-    const row = db
+    const saved = db
       .query<{ home: string; since: number }, []>(
         "SELECT home, since FROM home WHERE id = 1"
       )
       .get();
-    if (!row) throw new Error("Couch's Home is missing from its database.");
-    return row;
+    if (!saved) throw new Error("Couch's Home is missing from its database.");
+    return saved;
   };
   const readRows = () => homeRows(savedHome(stored().home)).filter(isKnownRow);
   const write = (edit: (home: Home) => Home) => {
@@ -131,11 +137,6 @@ export function createHome({
       return next !== before;
     })();
     if (changed) onChange();
-  };
-  const list = (value: unknown): unknown[] => {
-    if (!Array.isArray(value) || !value.length || value.length > 2 * maxRows)
-      throw new ControllerError("Choose what to change on Home.");
-    return value;
   };
   return {
     async handle(
@@ -154,7 +155,7 @@ export function createHome({
             headers: { Allow: "GET, POST" },
           });
         if (path === "/api/home") {
-          const changes = list(
+          const changes = askedList(
             await settingField(request, "changes", maxBytes)
           ).map(change);
           authorize();
@@ -167,7 +168,7 @@ export function createHome({
             typeof brought.arranged !== "boolean"
           )
             throw new ControllerError("Choose the Home to bring.");
-          const rows = list(brought.rows).flatMap((value) => {
+          const rows = askedList(brought.rows).flatMap((value) => {
             try {
               return [row(value)];
             } catch {

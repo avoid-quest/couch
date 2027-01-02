@@ -543,13 +543,13 @@ export async function streamingCommunityList(
   const items: ProviderItem[] = [];
   for (const entry of resolved.items ?? []) {
     signal?.throwIfAborted();
-    const read = StreamingCommunity.get(entry.url, {
+    const readSeason = StreamingCommunity.get(entry.url, {
       servers: [server],
       locale,
     });
     // oxlint-disable-next-line no-await-in-loop -- asks the website for one season at a time
     const seasonResolved = await runtime
-      .runPromise(read, { signal })
+      .runPromise(readSeason, { signal })
       .catch(providerFailure(signal, SC_MOVED));
     if (seasonResolved.type === "collection")
       items.push(...mapSeasonCollection(seasonResolved, url.origin).items);

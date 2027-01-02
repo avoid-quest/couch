@@ -52,11 +52,6 @@ const methods = (allow: string) =>
     headers: { Allow: allow, "Cache-Control": "no-store" },
   });
 
-export const settingField = async (
-  request: Request,
-  field: string,
-  maxBytes?: number
-) => (await settingFields(request, [field], maxBytes))[field];
 export async function settingFields(
   request: Request,
   fields: string[],
@@ -97,6 +92,11 @@ export async function settingFields(
   return value;
 }
 
+export const settingField = async (
+  request: Request,
+  field: string,
+  maxBytes?: number
+) => (await settingFields(request, [field], maxBytes))[field];
 export function createDevices({
   store,
   onChange,

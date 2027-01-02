@@ -174,6 +174,13 @@ const uniqueStations = (stations: (RadioStation | null)[]) => [
   ).values(),
 ];
 
+const unavailable = (cause: unknown) =>
+  new RadioError(
+    "The Radio directory didn't answer. Try again shortly. Your saved stations still work.",
+    503,
+    { cause }
+  );
+
 export function createRadio({
   databasePath,
   fetch: given,
@@ -186,12 +193,6 @@ export function createRadio({
   onChange?: () => void;
 }) {
   const request = given ?? globalThis.fetch;
-  const unavailable = (cause: unknown) =>
-    new RadioError(
-      "The Radio directory didn't answer. Try again shortly. Your saved stations still work.",
-      503,
-      { cause }
-    );
   const kit = <A>(
     read: Effect.Effect<A, SourceError, SourceServices>,
     timeoutMs: number,
@@ -305,8 +306,8 @@ export function createRadio({
     authorize();
     const playlist = requirePlaylist(asked);
     const { id } = playlist;
-    const pending = refreshes.get(id);
-    if (pending) return pending.promise;
+    const running = refreshes.get(id);
+    if (running) return running.promise;
     const controller = new AbortController();
     const signal = AbortSignal.any([
       controller.signal,
@@ -332,10 +333,10 @@ export function createRadio({
           const updateFavorite = db.query(
             "UPDATE radio_favorites SET station = ? WHERE id = ?"
           );
-          stations.forEach((station, index) => {
-            const json = JSON.stringify(station);
-            insert.run(station.id, id, index, json);
-            updateFavorite.run(json, station.id);
+          stations.forEach((one, index) => {
+            const json = JSON.stringify(one);
+            insert.run(one.id, id, index, json);
+            updateFavorite.run(json, one.id);
           });
           db.query(
             "UPDATE radio_playlists SET updated_at = ?, discovered_guide_url = ?, error = NULL WHERE id = ?"
@@ -463,10 +464,11 @@ export function createRadio({
     let answered = false;
     const add = (
       current: RadioStation,
-      { programme, programmes }: RadioShows
+      { programme, programmes: shown }: RadioShows
     ) => {
-      if (!programme && !programmes.length) return false;
-      if (!answered) result[current.id] = { programmes, live: programme };
+      if (!programme && !shown.length) return false;
+      if (!answered)
+        result[current.id] = { programmes: shown, live: programme };
       return answered;
     };
     const waiting = new Set(stations);
@@ -599,7 +601,7 @@ export function createRadio({
       if (row) return station(JSON.parse(row.station));
       for (const { stations, expires } of [...cache.values()].reverse()) {
         const found =
-          expires > Date.now() && stations.find((station) => station.id === id);
+          expires > Date.now() && stations.find((one) => one.id === id);
         if (found) return found;
       }
       const current = await radioBrowser(
@@ -749,7 +751,7 @@ export function createRadio({
         throw new RadioError("Use a station name of up to 100 characters.");
       const query = q.trim().toLocaleLowerCase();
       return sourceStations(playlist.id).filter(
-        (station) => !query || radioMatches(station, query)
+        (one) => !query || radioMatches(one, query)
       );
     },
     programmeStation(source: string): { id: string; streamUrl: string } | null {

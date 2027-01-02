@@ -184,10 +184,10 @@ export async function serve<T>({
         response.end();
       } else {
         // oxlint-disable-next-line typescript/consistent-type-assertions -- one class in Node, which types it apart from the one of the Fetch API
-        const body = Readable.fromWeb(result.body as ReadableStream);
+        const stream = Readable.fromWeb(result.body as ReadableStream);
         await (compress
-          ? pipeline(body, compress.stream, response)
-          : pipeline(body, response));
+          ? pipeline(stream, compress.stream, response)
+          : pipeline(stream, response));
       }
     } catch {
       if (!response.headersSent) response.writeHead(500).end();

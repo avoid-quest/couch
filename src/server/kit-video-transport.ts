@@ -110,6 +110,9 @@ export type GuardedFetchOptions = {
   defaultUserAgent?: string;
 };
 
+const refused = () =>
+  new TypeError("The website sent something Couch can't play.");
+
 export function createGuardedFetch({
   allow,
   maxRedirects = 0,
@@ -117,8 +120,6 @@ export function createGuardedFetch({
   sanitizeHeaders,
   defaultUserAgent,
 }: GuardedFetchOptions): typeof fetch {
-  const refused = () =>
-    new TypeError("The website sent something Couch can't play.");
   const guarded = async (input: RequestInfo | URL, init?: RequestInit) => {
     if (input instanceof Request) throw refused();
     let hop = 0;

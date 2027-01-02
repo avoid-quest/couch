@@ -255,3 +255,8 @@ test("a station's link pressed before its source answers opens once it does, unl
   expect(opened).toHaveLength(2);
   palette.end();
 });
+
+test("what isn't an address leads nowhere, as in an empty search field", () => {
+  for (const text of ["", "https://", "big buck bunny", "https://[", "ftp://x"])
+    expect([text, linkTarget(text)]).toEqual([text, undefined]);
+});

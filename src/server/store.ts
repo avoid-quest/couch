@@ -88,6 +88,19 @@ function profileName(value: unknown) {
   return name;
 }
 
+const profileView = ({
+  id,
+  name,
+  confirmedName,
+}: WatchingProfile & { confirmedName: number }): WatchingProfile => ({
+  id,
+  name,
+  ...(confirmedName ? { personName: name } : {}),
+});
+
+const hash = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+
 export function openStore(path: string, remoteControlEnabled = false) {
   const db = openSaved(path, 5_000);
   db.exec(`
@@ -147,16 +160,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .some((column) => column.name === "continueAt")
   )
     db.exec("ALTER TABLE viewing_progress ADD COLUMN continueAt INTEGER");
-  const profileView = ({
-    id,
-    name,
-    confirmedName,
-  }: WatchingProfile & { confirmedName: number }): WatchingProfile => ({
-    id,
-    name,
-    ...(confirmedName ? { personName: name } : {}),
-  });
-
   let legacyPairedInstallation = false;
   if (
     !db
@@ -283,8 +286,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
     Number(remoteControlEnabled)
   );
 
-  const hash = (token: string) =>
-    createHash("sha256").update(token).digest("hex");
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(installation)")
@@ -375,7 +376,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
   };
   const administratorExists = () =>
     [...pairedDevices().values()].some(
-      ({ device }) => device.role === "administrator"
+      ({ device: known }) => known.role === "administrator"
     );
   const requireDevice = (id: string) => {
     const found = pairedDevice(id);
@@ -897,7 +898,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "SELECT preferences FROM watching_preferences WHERE profileId = ?"
         )
         .get(profileId);
-      const device = db
+      const player = db
         .query<{ audioDelay: number }, []>(
           "SELECT audioDelay FROM playback_device WHERE id = 1"
         )
@@ -910,7 +911,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           speed: 1,
           ...(row ? savedPreferences(row.preferences) : {}),
         },
-        device,
+        device: player,
       };
     },
     saveProfilePreferences(
@@ -1458,7 +1459,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const host = hostDevice();
       return [
         ...(host ? [host] : []),
-        ...[...pairedDevices().values()].map(({ device }) => device),
+        ...[...pairedDevices().values()].map(({ device: known }) => known),
       ];
     },
     renameDevice(id: string, value: unknown) {
@@ -1495,8 +1496,8 @@ export function openStore(path: string, remoteControlEnabled = false) {
     deviceForToken,
     touchDevice(id: string) {
       const now = Date.now(),
-        device = pairedDevice(id);
-      if (device && (device.lastSeenAt ?? 0) <= now - 60_000)
+        found = pairedDevice(id);
+      if (found && (found.lastSeenAt ?? 0) <= now - 60_000)
         writeDevices("UPDATE devices SET lastSeenAt = ? WHERE id = ?").run(
           now,
           id

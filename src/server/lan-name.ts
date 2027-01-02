@@ -1,8 +1,8 @@
-import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { isIP } from "node:net";
 import { hostname } from "node:os";
-import { promisify } from "node:util";
+
+import { systemCommand } from "./system-command";
 
 export function resolverSearchDomains(text: string, localDomain?: string) {
   let domains: string[] = [];
@@ -40,15 +40,6 @@ export function lanNames(host: string, domains: string[]) {
 }
 export async function systemLanNames() {
   let domains: string[] = [];
-  const run = async (file: string, args: string[]) =>
-    (
-      await promisify(execFile)(file, args, {
-        encoding: "utf8",
-        timeout: 3000,
-        maxBuffer: 64 * 1024,
-        windowsHide: true,
-      })
-    ).stdout;
   try {
     if (process.platform === "linux")
       domains = resolverSearchDomains(
@@ -57,13 +48,13 @@ export async function systemLanNames() {
       );
     else if (process.platform === "darwin")
       domains = [
-        ...(await run("/usr/sbin/scutil", ["--dns"])).matchAll(
+        ...(await systemCommand("/usr/sbin/scutil", ["--dns"])).matchAll(
           /^\s*search domain\[\d+\]\s*:\s*(\S+)/gm
         ),
       ].flatMap((match) => match[1] ?? []);
     else if (process.platform === "win32") {
       const value: unknown = JSON.parse(
-        await run("powershell.exe", [
+        await systemCommand("powershell.exe", [
           "-NoProfile",
           "-NonInteractive",
           "-Command",
@@ -71,7 +62,7 @@ export async function systemLanNames() {
         ])
       );
       domains = (Array.isArray(value) ? value : [value]).filter(
-        (value): value is string => typeof value === "string"
+        (domain): domain is string => typeof domain === "string"
       );
     }
   } catch {}

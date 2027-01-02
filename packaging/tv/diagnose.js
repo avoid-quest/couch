@@ -112,6 +112,177 @@ const observeMain = async (timeout, read) => {
   return observe(timeout, () => read(main));
 };
 
+async function processIdentity(id) {
+  const stat = await readFile(`/proc/${id}/stat`, "utf8");
+  const processStart = Number(
+    stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]
+  );
+  const bootId = (
+    await readFile("/proc/sys/kernel/random/boot_id", "utf8")
+  ).trim();
+  return Number.isSafeInteger(processStart) && bootId
+    ? { bootId, processStart }
+    : null;
+}
+
+async function helpers(directory) {
+  const status = await jsonFile(`${directory}/status.json`);
+  if (status.schema !== 1) throw new Error("Unknown helper status format.");
+  const names = ["ffmpeg", "mpv"];
+  const selected = Object.fromEntries(
+    names
+      .filter((name) => status.selected?.[name])
+      .map((name) => {
+        const helper = status.selected[name];
+        return [
+          name,
+          {
+            origin: ["system", "managed"].includes(helper.origin)
+              ? helper.origin
+              : null,
+            version: redact(helper.version ?? "", 80) || null,
+            sha256: word(helper.sha256, /^[\da-f]{64}$/),
+            verifiedAt: time(helper.verifiedAt),
+            latest: word(helper.latest),
+          },
+        ];
+      })
+  );
+  const managed = Object.fromEntries(
+    names
+      .filter((name) => status.managed?.[name])
+      .map((name) => [
+        name,
+        Object.entries(status.managed[name])
+          .slice(0, 8)
+          .map(([version, copy]) => ({
+            version: word(version),
+            installedAt: time(copy?.installedAt),
+          })),
+      ])
+  );
+  return { selected, managed };
+}
+
+async function display() {
+  const connectors = await Promise.all(
+    (await readdir(`${root}/sys/class/drm`).catch(() => []))
+      .filter((name) => /^card\d+-/.test(name))
+      .map(async (name) => {
+        const read = (file) =>
+          readFile(`${root}/sys/class/drm/${name}/${file}`, "utf8").then(
+            (value) => value.trim(),
+            () => null
+          );
+        return {
+          connector: name.replace(/^card\d+-/, ""),
+          status: word(await read("status")),
+          enabled: word(await read("enabled")),
+          preferred: word((await read("modes"))?.split("\n")[0]),
+        };
+      })
+  );
+  const session = properties(
+    await run("systemctl", ["--user", "show-environment"]).catch(() => "")
+  );
+  const screens = !session.DISPLAY
+    ? null
+    : await run("xrandr", ["--current"], {
+        env: {
+          PATH: process.env.PATH,
+          DISPLAY: session.DISPLAY,
+          ...(session.XAUTHORITY ? { XAUTHORITY: session.XAUTHORITY } : {}),
+        },
+      }).then(
+        (output) => [
+          ...output
+            .matchAll(
+              /^(\S+) connected( primary)? (\d+x\d+)\+\d+\+\d+.*\n((?:\s+.*\n?)*)/gm
+            )
+            .map(([, name, primary, mode, modes]) => ({
+              output: name,
+              primary: !!primary,
+              mode,
+              refresh: Number(/([\d.]+)\*/.exec(modes)?.[1]) || null,
+            })),
+        ],
+        (error) => ({ unavailable: error.message })
+      );
+  return {
+    connectors,
+    screens: screens ?? { unavailable: "No graphical session" },
+  };
+}
+
+async function log(path) {
+  const iso = "(\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z)";
+  const heading = async (file) =>
+    new RegExp(
+      `^${iso} main info: Couch (\\S+) run (\\S+) pid \\d+ log (\\d+)$`
+    ).exec((await text(file, 4096)).split("\n")[0]);
+  const header = await heading(path);
+  const earlier =
+    header &&
+    Number(header[4]) > 1 &&
+    (await heading(`${path}.1`).catch(() => null));
+  const current =
+    !!earlier &&
+    earlier[3] === header[3] &&
+    Number(earlier[4]) === Number(header[4]) - 1;
+  const tail = [
+    ...(current ? (await text(`${path}.1`, 256 * 1024, true)).split("\n") : []),
+    ...(await text(path, 256 * 1024, true)).split("\n"),
+  ];
+  const delivery = tail
+    .map((line) =>
+      new RegExp(`^${iso} playback [\\da-f]+ (Direct|Synced) on (.*)$`).exec(
+        line
+      )
+    )
+    .filter(Boolean)
+    .at(-1);
+  const playerErrors = tail
+    .map((line) =>
+      new RegExp(`^${iso} player error \\S+ .*?host=([\\w.-]+):`).exec(line)
+    )
+    .filter(Boolean);
+  const errors = tail
+    .map((line) =>
+      new RegExp(`^${iso} (main|renderer|update) error: (.*)$`).exec(line)
+    )
+    .filter(Boolean)
+    .slice(-5);
+  return {
+    run: header
+      ? {
+          at: header[1],
+          version: word(header[2]),
+          run: word(header[3]),
+          file: Number(header[4]),
+        }
+      : null,
+    rotated: current,
+    delivery: delivery
+      ? {
+          at: delivery[1],
+          route: delivery[2],
+          buffered: delivery[3].includes(" (buffered)"),
+          unavailable: delivery[3].includes(" (unavailable)"),
+        }
+      : null,
+    playerErrors: {
+      count: playerErrors.length,
+      hosts: [...new Set(playerErrors.map((match) => match[2]))].slice(-5),
+      last: playerErrors.at(-1)?.[1] ?? null,
+    },
+    errors: errors.map(([, at, component, message]) => ({
+      at,
+      component,
+      message: redact(message, 300),
+    })),
+  };
+}
+
 const observations = {
   environment: observe(limit, () => environment(root)),
   package: observe(limit, async () => ({
@@ -219,177 +390,6 @@ const observations = {
   log: observe(limit, () => log(`${data}/logs/couch.log`)),
 };
 
-async function processIdentity(pid) {
-  const stat = await readFile(`/proc/${pid}/stat`, "utf8");
-  const processStart = Number(
-    stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]
-  );
-  const bootId = (
-    await readFile("/proc/sys/kernel/random/boot_id", "utf8")
-  ).trim();
-  return Number.isSafeInteger(processStart) && bootId
-    ? { bootId, processStart }
-    : null;
-}
-
-async function helpers(directory) {
-  const status = await jsonFile(`${directory}/status.json`);
-  if (status.schema !== 1) throw new Error("Unknown helper status format.");
-  const names = ["ffmpeg", "mpv"];
-  const selected = Object.fromEntries(
-    names
-      .filter((name) => status.selected?.[name])
-      .map((name) => {
-        const helper = status.selected[name];
-        return [
-          name,
-          {
-            origin: ["system", "managed"].includes(helper.origin)
-              ? helper.origin
-              : null,
-            version: redact(helper.version ?? "", 80) || null,
-            sha256: word(helper.sha256, /^[\da-f]{64}$/),
-            verifiedAt: time(helper.verifiedAt),
-            latest: word(helper.latest),
-          },
-        ];
-      })
-  );
-  const managed = Object.fromEntries(
-    names
-      .filter((name) => status.managed?.[name])
-      .map((name) => [
-        name,
-        Object.entries(status.managed[name])
-          .slice(0, 8)
-          .map(([version, copy]) => ({
-            version: word(version),
-            installedAt: time(copy?.installedAt),
-          })),
-      ])
-  );
-  return { selected, managed };
-}
-
-async function display() {
-  const connectors = await Promise.all(
-    (await readdir(`${root}/sys/class/drm`).catch(() => []))
-      .filter((name) => /^card\d+-/.test(name))
-      .map(async (name) => {
-        const read = (file) =>
-          readFile(`${root}/sys/class/drm/${name}/${file}`, "utf8").then(
-            (value) => value.trim(),
-            () => null
-          );
-        return {
-          connector: name.replace(/^card\d+-/, ""),
-          status: word(await read("status")),
-          enabled: word(await read("enabled")),
-          preferred: word((await read("modes"))?.split("\n")[0]),
-        };
-      })
-  );
-  const session = properties(
-    await run("systemctl", ["--user", "show-environment"]).catch(() => "")
-  );
-  const screens = !session.DISPLAY
-    ? null
-    : await run("xrandr", ["--current"], {
-        env: {
-          PATH: process.env.PATH,
-          DISPLAY: session.DISPLAY,
-          ...(session.XAUTHORITY ? { XAUTHORITY: session.XAUTHORITY } : {}),
-        },
-      }).then(
-        (output) => [
-          ...output
-            .matchAll(
-              /^(\S+) connected( primary)? (\d+x\d+)\+\d+\+\d+.*\n((?:\s+.*\n?)*)/gm
-            )
-            .map(([, output, primary, mode, modes]) => ({
-              output,
-              primary: !!primary,
-              mode,
-              refresh: Number(/([\d.]+)\*/.exec(modes)?.[1]) || null,
-            })),
-        ],
-        (error) => ({ unavailable: error.message })
-      );
-  return {
-    connectors,
-    screens: screens ?? { unavailable: "No graphical session" },
-  };
-}
-
-async function log(path) {
-  const iso = "(\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z)";
-  const heading = async (file) =>
-    new RegExp(
-      `^${iso} main info: Couch (\\S+) run (\\S+) pid \\d+ log (\\d+)$`
-    ).exec((await text(file, 4096)).split("\n")[0]);
-  const header = await heading(path);
-  const earlier =
-    header &&
-    Number(header[4]) > 1 &&
-    (await heading(`${path}.1`).catch(() => null));
-  const current =
-    !!earlier &&
-    earlier[3] === header[3] &&
-    Number(earlier[4]) === Number(header[4]) - 1;
-  const tail = [
-    ...(current ? (await text(`${path}.1`, 256 * 1024, true)).split("\n") : []),
-    ...(await text(path, 256 * 1024, true)).split("\n"),
-  ];
-  const delivery = tail
-    .map((line) =>
-      new RegExp(`^${iso} playback [\\da-f]+ (Direct|Synced) on (.*)$`).exec(
-        line
-      )
-    )
-    .filter(Boolean)
-    .at(-1);
-  const playerErrors = tail
-    .map((line) =>
-      new RegExp(`^${iso} player error \\S+ .*?host=([\\w.-]+):`).exec(line)
-    )
-    .filter(Boolean);
-  const errors = tail
-    .map((line) =>
-      new RegExp(`^${iso} (main|renderer|update) error: (.*)$`).exec(line)
-    )
-    .filter(Boolean)
-    .slice(-5);
-  return {
-    run: header
-      ? {
-          at: header[1],
-          version: word(header[2]),
-          run: word(header[3]),
-          file: Number(header[4]),
-        }
-      : null,
-    rotated: current,
-    delivery: delivery
-      ? {
-          at: delivery[1],
-          route: delivery[2],
-          buffered: delivery[3].includes(" (buffered)"),
-          unavailable: delivery[3].includes(" (unavailable)"),
-        }
-      : null,
-    playerErrors: {
-      count: playerErrors.length,
-      hosts: [...new Set(playerErrors.map((match) => match[2]))].slice(-5),
-      last: playerErrors.at(-1)?.[1] ?? null,
-    },
-    errors: errors.map(([, at, component, message]) => ({
-      at,
-      component,
-      message: redact(message, 300),
-    })),
-  };
-}
-
 const results = Object.fromEntries(
   await Promise.all(
     Object.entries(observations).map(async ([name, promise]) => [
@@ -398,9 +398,9 @@ const results = Object.fromEntries(
     ])
   )
 );
-const value = (name) =>
+const observed = (name) =>
   results[name].status === "observed" ? results[name].value : null;
-const window = value("window");
+const window = observed("window");
 const report = record("diagnose", {
   setup: ["complete", "pending", "none"].includes(setup) ? setup : "unknown",
   runtime: {
@@ -409,11 +409,11 @@ const report = record("diagnose", {
     node: process.versions.node,
   },
   summary: {
-    service: value("service")?.active ?? "unknown",
-    core: !value("health")
+    service: observed("service")?.active ?? "unknown",
+    core: !observed("health")
       ? "unknown"
-      : value("health").ok
-        ? value("health").core
+      : observed("health").ok
+        ? observed("health").core
           ? "healthy"
           : "not-run"
         : "failed",
@@ -432,7 +432,7 @@ const report = record("diagnose", {
 });
 
 const lines = [],
-  print = (text) => lines.push(text);
+  print = (line) => lines.push(line);
 if (json) print(JSON.stringify(report, null, 2));
 else {
   const line = (label, name, describe) => {

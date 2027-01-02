@@ -6,10 +6,11 @@ export type ReleaseNotes = {
 };
 export type ReleaseHistory = { releases: ReleaseNotes[]; more: boolean };
 
+const numbersOf = (value: string) => value.split(/\.|-preview\./).map(Number);
+
 export function compareUpdateVersions(a: string, b: string) {
-  const parts = (value: string) => value.split(/\.|-preview\./).map(Number);
-  const left = parts(a),
-    right = parts(b);
+  const left = numbersOf(a),
+    right = numbersOf(b);
   for (let i = 0; i < 3; i++) {
     const difference = (left[i] ?? 0) - (right[i] ?? 0);
     if (difference) return difference;

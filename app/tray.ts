@@ -19,24 +19,56 @@ type Options = {
   quit: () => void;
 };
 
-export function createTray(options: Options) {
-  const tray = new Tray(options.icon);
-  const sharingIcon = withDot(options.icon);
-  let status: TrayStatus | null = null;
-  const render = () => {
-    tray.setImage(status?.sharing ? sharingIcon : options.icon);
-    tray.setToolTip(status?.sharing ?? "Couch");
-    tray.setContextMenu(Menu.buildFromTemplate(menu(status, options)));
-  };
-  render();
-  if (process.platform !== "darwin") tray.on("click", options.open);
-  return {
-    show(next: TrayStatus | null) {
-      status = next;
-      render();
-    },
-    render,
-  };
+function withDot(icon: NativeImage) {
+  const scaleFactor = icon.getScaleFactors().at(-1) ?? 1;
+  const size = icon.getSize();
+  const width = Math.round(size.width * scaleFactor),
+    height = Math.round(size.height * scaleFactor);
+  const pixels = Buffer.from(icon.toBitmap({ scaleFactor }));
+  const template = icon.isTemplateImage();
+  const colour = template ? [0, 0, 0, 255] : [0x3b, 0x30, 0xff, 255];
+  const radius = width * 0.17,
+    gap = width * 0.06;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const distance = Math.hypot(
+        x + 0.5 - (width - radius),
+        y + 0.5 - (height - radius)
+      );
+      const cleared = coverage(radius + gap, distance),
+        dot = coverage(radius, distance);
+      if (!cleared) continue;
+      const at = (y * width + x) * 4;
+      for (const [channel, value] of colour.entries())
+        pixels[at + channel] =
+          (pixels[at + channel] ?? 0) * (1 - cleared) + value * dot;
+    }
+  const image = nativeImage.createFromBitmap(pixels, {
+    width,
+    height,
+    scaleFactor,
+  });
+  image.setTemplateImage(template);
+  return image;
+}
+
+function updateItem(options: Options): MenuItemConstructorOptions {
+  const state = options.updates();
+  if (state.status === "checking")
+    return { label: "Checking for updates…", enabled: false };
+  if (state.status === "downloading")
+    return {
+      label: `Downloading update${state.progress === null ? "" : ` (${state.progress}%)`}…`,
+      enabled: false,
+    };
+  if (state.status === "installing")
+    return { label: "Installing update…", enabled: false };
+  if (state.status === "ready" && state.available)
+    return {
+      label: `Restart to update to ${state.available}`,
+      click: options.restartToUpdate,
+    };
+  return { label: "Check for updates", click: options.checkForUpdates };
 }
 
 function menu(
@@ -74,56 +106,25 @@ function menu(
   ];
 }
 
-function updateItem(options: Options): MenuItemConstructorOptions {
-  const state = options.updates();
-  if (state.status === "checking")
-    return { label: "Checking for updates…", enabled: false };
-  if (state.status === "downloading")
-    return {
-      label: `Downloading update${state.progress === null ? "" : ` (${state.progress}%)`}…`,
-      enabled: false,
-    };
-  if (state.status === "installing")
-    return { label: "Installing update…", enabled: false };
-  if (state.status === "ready" && state.available)
-    return {
-      label: `Restart to update to ${state.available}`,
-      click: options.restartToUpdate,
-    };
-  return { label: "Check for updates", click: options.checkForUpdates };
+export function createTray(options: Options) {
+  const tray = new Tray(options.icon);
+  const sharingIcon = withDot(options.icon);
+  let status: TrayStatus | null = null;
+  const render = () => {
+    tray.setImage(status?.sharing ? sharingIcon : options.icon);
+    tray.setToolTip(status?.sharing ?? "Couch");
+    tray.setContextMenu(Menu.buildFromTemplate(menu(status, options)));
+  };
+  render();
+  if (process.platform !== "darwin") tray.on("click", options.open);
+  return {
+    show(next: TrayStatus | null) {
+      status = next;
+      render();
+    },
+    render,
+  };
 }
 
-function withDot(icon: NativeImage) {
-  const scaleFactor = icon.getScaleFactors().at(-1) ?? 1;
-  const size = icon.getSize();
-  const width = Math.round(size.width * scaleFactor),
-    height = Math.round(size.height * scaleFactor);
-  const pixels = Buffer.from(icon.toBitmap({ scaleFactor }));
-  const template = icon.isTemplateImage();
-  const colour = template ? [0, 0, 0, 255] : [0x3b, 0x30, 0xff, 255];
-  const radius = width * 0.17,
-    gap = width * 0.06;
-  const coverage = (edge: number, distance: number) =>
-    Math.min(1, Math.max(0, edge + 0.5 - distance));
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const distance = Math.hypot(
-        x + 0.5 - (width - radius),
-        y + 0.5 - (height - radius)
-      );
-      const cleared = coverage(radius + gap, distance),
-        dot = coverage(radius, distance);
-      if (!cleared) continue;
-      const at = (y * width + x) * 4;
-      for (const [channel, value] of colour.entries())
-        pixels[at + channel] =
-          (pixels[at + channel] ?? 0) * (1 - cleared) + value * dot;
-    }
-  const image = nativeImage.createFromBitmap(pixels, {
-    width,
-    height,
-    scaleFactor,
-  });
-  image.setTemplateImage(template);
-  return image;
-}
+const coverage = (edge: number, distance: number) =>
+  Math.min(1, Math.max(0, edge + 0.5 - distance));

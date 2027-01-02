@@ -84,10 +84,10 @@ export async function resolveProviderMetadata(
     context.seasonUrl ?? context.titleUrl,
     signal
   );
-  const item = page.items.find((item) =>
+  const item = page.items.find((row) =>
     context.episodeId !== undefined
-      ? new URL(item.url).searchParams.get("e") === String(context.episodeId)
-      : item.url === context.titleUrl
+      ? new URL(row.url).searchParams.get("e") === String(context.episodeId)
+      : row.url === context.titleUrl
   );
   return providerMetadata(item);
 }
@@ -170,7 +170,7 @@ export function createProviderMetadata({
     load,
     refreshHistory(items: HistoryItem[]) {
       for (const item of items.filter(
-        (item) => !item.watched && item.position > 0
+        (played) => !played.watched && played.position > 0
       )) {
         const entry = store.historySource(item.mediaId);
         if (!entry || !entry.source.startsWith("web:")) continue;
