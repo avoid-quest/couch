@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
+import type { UpdateBatch } from "@/session/update-batch";
 import { useUpdateCenter } from "@/session/update-center";
 
 import { updateInterrupts, updateReady } from "./update-presentation";
@@ -15,36 +16,56 @@ const onFullscreen = (changed: () => void) => {
   return () => document.removeEventListener("fullscreenchange", changed);
 };
 
+type Cue = "busy" | "ready" | "failed" | "downloading";
+
+const hasFailed = (batch: UpdateBatch | null) =>
+  batch?.helpers === "failed" ||
+  !!batch?.items.some((item) => item.status === "failed");
+
+function busyText(batch: UpdateBatch | null) {
+  if (!batch?.items.length || ["waiting", "checking"].includes(batch.helpers))
+    return "Updating media tools";
+  const { items } = batch;
+  const updated = items.filter((item) => item.status === "updated").length;
+  return `Updating ${Math.min(updated + 1, items.length)} of ${items.length}`;
+}
+
 export function UpdateCue() {
   const { targets, batch, busy, canMaintain, checkFailed } = useUpdateCenter();
   const { state, tvPresentation } = useSessionGate();
   const fullscreen = useSyncExternalStore(onFullscreen, isFullscreen);
   const ready = targets.filter((target) => updateReady(target.state)).length;
-  const downloading = targets.some(
+  const isDownloading = targets.some(
     (target) => target.state?.status === "downloading"
   );
-  const failed =
-    checkFailed ||
-    batch?.helpers === "failed" ||
-    batch?.items.some((item) => item.status === "failed");
+  const cue: Cue | undefined = busy
+    ? "busy"
+    : ready
+      ? "ready"
+      : checkFailed || hasFailed(batch)
+        ? "failed"
+        : isDownloading
+          ? "downloading"
+          : undefined;
   if (
+    !cue ||
     (!canMaintain && !targets.length) ||
     fullscreen ||
-    (tvPresentation && updateInterrupts(state, ["app"], deviceId())) ||
-    (!ready && !busy && !downloading && !failed)
+    (tvPresentation && updateInterrupts(state, ["app"], deviceId()))
   )
     return null;
-  const label = busy
-    ? batch?.items.length && !["waiting", "checking"].includes(batch.helpers)
-      ? `Updating ${Math.min(batch.items.filter((item) => item.status === "updated").length + 1, batch.items.length)} of ${batch.items.length}`
-      : "Updating media tools"
-    : ready
-      ? ready === 1
-        ? "Update ready"
-        : `${ready} updates ready`
-      : failed
-        ? "Update failed"
-        : "Downloading update";
+  const label = {
+    busy: busyText(batch),
+    ready: ready === 1 ? "Update ready" : `${ready} updates ready`,
+    failed: "Update failed",
+    downloading: "Downloading update",
+  }[cue];
+  const Icon = {
+    busy: undefined,
+    ready: CircleArrowUp,
+    failed: CircleExclamationPoint,
+    downloading: undefined,
+  }[cue];
   return (
     <ButtonLink
       variant="ghost"
@@ -54,16 +75,8 @@ export function UpdateCue() {
       data-update-cue
       render={<Link to="/settings/couch/updates" />}
     >
-      {busy ? (
-        <Spinner
-          role="presentation"
-          aria-hidden="true"
-          aria-label={undefined}
-        />
-      ) : ready ? (
-        <CircleArrowUp aria-hidden="true" />
-      ) : failed ? (
-        <CircleExclamationPoint aria-hidden="true" />
+      {Icon ? (
+        <Icon aria-hidden="true" />
       ) : (
         <Spinner
           role="presentation"

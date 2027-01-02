@@ -77,22 +77,32 @@ function preview(releases: Release[]) {
   });
 }
 
-export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
-  const { credentials } = useSessionGate();
-  const [selected, setSelected] = useState("");
-  const [older, setOlder] = useState(false);
-  const [all, setAll] = useState(false);
-  const choices = targets.filter((target) => target.state);
-  const ranges = new Set(
-    choices.map(
-      ({ state }) => `${state?.channel} ${state?.version} ${state?.available}`
-    )
+const isNewer = (to: string | null | undefined, from: string | undefined) =>
+  isUpdateVersion(from) &&
+  isUpdateVersion(to) &&
+  compareUpdateVersions(to, from) > 0;
+
+function isBetween(version: string, from: string | undefined, to: string) {
+  if (version === to) return true;
+  if (!isUpdateVersion(from) || !isUpdateVersion(to)) return false;
+  return (
+    compareUpdateVersions(version, from) > 0 &&
+    compareUpdateVersions(version, to) <= 0
   );
-  const target =
-    choices.find((choice) => choice.id === selected) ??
-    choices.find((choice) => choice.state?.available) ??
-    choices[0];
-  const channel = target?.state?.channel ?? "latest";
+}
+
+const changesIn = (
+  releases: Release[],
+  installed: string | undefined,
+  available: string | null | undefined
+) =>
+  releases.filter((release) => {
+    if (available) return isBetween(release.version, installed, available);
+    return installed ? release.version === installed : release === releases[0];
+  });
+
+function useReleases(channel: string) {
+  const { credentials } = useSessionGate();
   const query = useInfiniteQuery({
     queryKey: ["updates", "releases", channel],
     enabled: !!credentials,
@@ -108,118 +118,133 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const releases = query.data?.pages.flatMap((page) => page.releases) ?? [];
-  const installed = target?.state?.version;
-  const available = target?.state?.available;
-  const changed = releases.filter((release) => {
-    if (!available)
-      return installed
-        ? release.version === installed
-        : release === releases[0];
-    if (release.version === available) return true;
-    if (
-      !installed ||
-      !isUpdateVersion(installed) ||
-      !isUpdateVersion(available)
-    )
-      return false;
-    const after = compareUpdateVersions(release.version, installed),
-      before = compareUpdateVersions(release.version, available);
-    return after !== null && before !== null && after > 0 && before <= 0;
-  });
-  const history = releases.filter((release) => !changed.includes(release));
-  const since =
-    available &&
-    installed &&
-    isUpdateVersion(installed) &&
-    isUpdateVersion(available) &&
-    compareUpdateVersions(available, installed) > 0;
-  const shown = all ? changed : preview(changed);
+  return { query, isPaired: !!credentials };
+}
+type Releases = ReturnType<typeof useReleases>;
+
+function DeviceChoice({
+  choices,
+  chosen,
+  onChoose,
+}: {
+  choices: UpdateCenterTarget[];
+  chosen: string | null;
+  onChoose: (id: string) => void;
+}) {
+  return (
+    <Select value={chosen} onValueChange={(id) => id && onChoose(id)}>
+      <SelectTrigger
+        aria-label="Release notes for device"
+        className="w-full sm:w-72"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectList>
+        {choices.map((item) => (
+          <SelectItem value={item.id} key={item.id}>
+            {item.name}
+          </SelectItem>
+        ))}
+      </SelectList>
+    </Select>
+  );
+}
+
+function allText(changed: Release[]) {
   const total = changed.reduce(
     (count, release) => count + release.items.length,
     0
   );
-  const more =
-    all ||
-    shown.length < changed.length ||
-    shown.some(
-      (release, index) =>
-        release.items.join("\n") !== changed[index]?.items.join("\n")
-    );
+  return total
+    ? `Read all ${total} ${total === 1 ? "change" : "changes"}`
+    : "Read all changes";
+}
+
+function ChangesHead({
+  since,
+  hasMore,
+  all,
+  onAll,
+  changed,
+}: {
+  since: string | undefined;
+  hasMore: boolean;
+  all: boolean;
+  onAll: (all: boolean) => void;
+  changed: Release[];
+}) {
+  if (!since && !hasMore) return null;
   return (
-    <div className="max-w-[72ch] space-y-5">
-      {ranges.size > 1 && (
-        <Select
-          value={target?.id ?? null}
-          onValueChange={(id) => id && setSelected(id)}
+    <div className="flex flex-wrap items-center gap-x-2">
+      {since && (
+        <p className="text-muted-foreground text-sm">Changes since {since}</p>
+      )}
+      {hasMore && (
+        <Button
+          variant="ghost"
+          className={cn(!since && "-ml-3")}
+          aria-expanded={all}
+          onClick={() => onAll(!all)}
         >
-          <SelectTrigger
-            aria-label="Release notes for device"
-            className="w-full sm:w-72"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectList>
-            {choices.map((item) => (
-              <SelectItem value={item.id} key={item.id}>
-                {item.name}
-              </SelectItem>
-            ))}
-          </SelectList>
-        </Select>
+          {all ? "Show fewer changes" : allText(changed)}
+        </Button>
       )}
-      {(since || more) && (
-        <div className="flex flex-wrap items-center gap-x-2">
-          {since && (
-            <p className="text-muted-foreground text-sm">
-              Changes since {installed}
-            </p>
-          )}
-          {more && (
-            <Button
-              variant="ghost"
-              className={cn(!since && "-ml-3")}
-              aria-expanded={all}
-              onClick={() => setAll(!all)}
-            >
-              {all
-                ? "Show fewer changes"
-                : total
-                  ? `Read all ${total} ${total === 1 ? "change" : "changes"}`
-                  : "Read all changes"}
+    </div>
+  );
+}
+
+function NotesMissing({
+  releases: { query, isPaired },
+  isEmpty,
+  version,
+}: {
+  releases: Releases;
+  isEmpty: boolean;
+  version: string | undefined;
+}) {
+  if (!isPaired || query.isError)
+    return (
+      <p className="text-muted-foreground text-sm">
+        What&apos;s new didn&apos;t load. You can still update.
+        {isPaired && (
+          <>
+            {" "}
+            <Button variant="ghost" onClick={() => void query.refetch()}>
+              Try again
             </Button>
-          )}
-        </div>
-      )}
-      {query.isPending && credentials && (
-        <output className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Spinner />
-          Loading release notes…
-        </output>
-      )}
-      {(!credentials || query.isError) && (
-        <p className="text-muted-foreground text-sm">
-          What&apos;s new didn&apos;t load. You can still update.
-          {credentials && (
-            <>
-              {" "}
-              <Button variant="ghost" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-            </>
-          )}
-        </p>
-      )}
-      {shown.map((release) => (
-        <ReleaseEntry release={release} key={release.version} />
-      ))}
-      {query.isSuccess && !changed.length && !query.hasNextPage && (
-        <p className="text-muted-foreground text-sm">
-          {available || installed
-            ? `No release notes found for Couch ${available ?? installed}. You can still update.`
-            : "No release notes found."}
-        </p>
-      )}
+          </>
+        )}
+      </p>
+    );
+  if (query.isPending)
+    return (
+      <output className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Spinner />
+        Loading release notes…
+      </output>
+    );
+  if (!isEmpty || query.hasNextPage) return null;
+  return (
+    <p className="text-muted-foreground text-sm">
+      {version
+        ? `No release notes found for Couch ${version}. You can still update.`
+        : "No release notes found."}
+    </p>
+  );
+}
+
+function OlderReleases({
+  query,
+  history,
+  isEmpty,
+}: {
+  query: Releases["query"];
+  history: Release[];
+  isEmpty: boolean;
+}) {
+  const [older, setOlder] = useState(false);
+  return (
+    <>
       {(history.length > 0 || query.hasNextPage) && (
         <Collapsible open={older} onOpenChange={setOlder}>
           <CollapsibleTrigger
@@ -234,7 +259,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           </CollapsibleContent>
         </Collapsible>
       )}
-      {query.hasNextPage && (older || !changed.length) && (
+      {query.hasNextPage && (older || isEmpty) && (
         <Button
           variant="ghost"
           className="-ml-3"
@@ -244,6 +269,65 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           {query.isFetchingNextPage ? "Loading…" : "Load older releases"}
         </Button>
       )}
+    </>
+  );
+}
+
+export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
+  const [selected, setSelected] = useState("");
+  const [all, setAll] = useState(false);
+  const choices = targets.filter((target) => target.state);
+  const ranges = new Set(
+    choices.map(
+      ({ state }) => `${state?.channel} ${state?.version} ${state?.available}`
+    )
+  );
+  const target =
+    choices.find((choice) => choice.id === selected) ??
+    choices.find((choice) => choice.state?.available) ??
+    choices[0];
+  const releases = useReleases(target?.state?.channel ?? "latest");
+  const found =
+    releases.query.data?.pages.flatMap((page) => page.releases) ?? [];
+  const installed = target?.state?.version;
+  const available = target?.state?.available;
+  const changed = changesIn(found, installed, available);
+  const shown = all ? changed : preview(changed);
+  const isCut =
+    shown.length < changed.length ||
+    shown.some(
+      (release, index) =>
+        release.items.join("\n") !== changed[index]?.items.join("\n")
+    );
+  return (
+    <div className="max-w-[72ch] space-y-5">
+      {ranges.size > 1 && (
+        <DeviceChoice
+          choices={choices}
+          chosen={target?.id ?? null}
+          onChoose={setSelected}
+        />
+      )}
+      <ChangesHead
+        since={isNewer(available, installed) ? installed : undefined}
+        hasMore={all || isCut}
+        all={all}
+        onAll={setAll}
+        changed={changed}
+      />
+      <NotesMissing
+        releases={releases}
+        isEmpty={!changed.length}
+        version={available ?? installed}
+      />
+      {shown.map((release) => (
+        <ReleaseEntry release={release} key={release.version} />
+      ))}
+      <OlderReleases
+        query={releases.query}
+        history={found.filter((release) => !changed.includes(release))}
+        isEmpty={!changed.length}
+      />
     </div>
   );
 }
