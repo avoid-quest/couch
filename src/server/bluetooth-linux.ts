@@ -19,8 +19,13 @@ const answerOf = (error: unknown) =>
 const wasKilled = (error: unknown) =>
   Predicate.hasProperty(error, "killed") && error.killed === true;
 
-async function run(args: string[], timeout: number, signal?: AbortSignal) {
-  const { stdout, error } = await exec("/usr/bin/bluetoothctl", args, {
+async function run(
+  program: string,
+  args: string[],
+  timeout: number,
+  signal?: AbortSignal
+) {
+  const { stdout, error } = await exec(program, args, {
     env: { ...process.env, LC_ALL: "C" },
     encoding: "utf8",
     timeout,
@@ -42,8 +47,12 @@ async function run(args: string[], timeout: number, signal?: AbortSignal) {
         : "Bluetooth isn't running. Check that bluez is installed on this computer.")
   );
 }
-const devices = async (filter?: string) => {
-  const list = await run(filter ? ["devices", filter] : ["devices"], 4_000);
+const devices = async (program: string, filter?: string) => {
+  const list = await run(
+    program,
+    filter ? ["devices", filter] : ["devices"],
+    4_000
+  );
   return new Set(
     list
       .matchAll(/^Device (?<address>(?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gmu)
@@ -67,29 +76,39 @@ const blocked = () => {
   }
 };
 
-const perform = async (action: BluetoothAction, signal: AbortSignal) => {
+const perform = async (
+  program: string,
+  action: BluetoothAction,
+  signal: AbortSignal
+) => {
   const { device = "" } = action;
-  if (action.op === "power") await run(["power", "on"], 10_000, signal);
+  if (action.op === "power")
+    await run(program, ["power", "on"], 10_000, signal);
   else if (action.op === "scan")
-    await run(["--timeout", "30", "scan", "on"], 35_000, signal).catch(
+    await run(program, ["--timeout", "30", "scan", "on"], 35_000, signal).catch(
       (error: unknown) => {
         if (!signal.aborted) throw error;
       }
     );
   else if (action.op === "pair") {
-    await run(["--agent", "NoInputNoOutput", "pair", device], limit, signal);
-    await run(["trust", device], 10_000, signal);
-    await run(["connect", device], limit, signal);
+    await run(
+      program,
+      ["--agent", "NoInputNoOutput", "pair", device],
+      limit,
+      signal
+    );
+    await run(program, ["trust", device], 10_000, signal);
+    await run(program, ["connect", device], limit, signal);
   } else if (action.op === "connect" || action.op === "reconnect")
-    await run(["connect", device], limit, signal);
+    await run(program, ["connect", device], limit, signal);
   else if (action.op === "disconnect")
-    await run(["disconnect", device], 10_000, signal);
+    await run(program, ["disconnect", device], 10_000, signal);
   else if (action.op === "forget")
-    await run(["remove", device], 10_000, signal);
+    await run(program, ["remove", device], 10_000, signal);
   else throw new Error("Unknown Bluetooth action.");
 };
 
-export function linuxBluetooth() {
+export function linuxBluetooth(program = "/usr/bin/bluetoothctl") {
   let owner = "";
   let operation: BluetoothOperation | null = null;
   let abort: AbortController | null = null;
@@ -107,7 +126,7 @@ export function linuxBluetooth() {
     signal: AbortSignal
   ) => {
     try {
-      await perform(action, signal);
+      await perform(program, action, signal);
       settle(id, "finished", null);
     } catch (error) {
       settle(
@@ -118,16 +137,18 @@ export function linuxBluetooth() {
     }
   };
   const inventory = async (): Promise<BluetoothState> => {
-    const controller = await run(["show"], 4_000).catch((error: unknown) => {
-      if (/No default controller/u.test(messageOf(error))) return null;
-      throw error;
-    });
+    const controller = await run(program, ["show"], 4_000).catch(
+      (error: unknown) => {
+        if (/No default controller/u.test(messageOf(error))) return null;
+        throw error;
+      }
+    );
     if (!controller) return { adapter: "absent", devices: [], operation };
     const [all, paired, trusted, connected] = await Promise.all([
-      run(["devices"], 4_000),
-      devices("Paired"),
-      devices("Trusted"),
-      devices("Connected"),
+      run(program, ["devices"], 4_000),
+      devices(program, "Paired"),
+      devices(program, "Trusted"),
+      devices(program, "Connected"),
     ]);
     return {
       adapter:
