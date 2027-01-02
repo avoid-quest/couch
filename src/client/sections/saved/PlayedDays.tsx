@@ -52,7 +52,7 @@ export function PlayedDays({ items }: { items: HistoryItem[] }) {
           className="gap-stack grid min-w-0"
         >
           <ShelfHeading title={stretch} />
-          <Wall even label={stretch}>
+          <Wall label={stretch}>
             {played.map((one, place) => (
               <PlayedTile
                 key={one[0].mediaId}
