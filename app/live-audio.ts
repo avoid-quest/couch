@@ -5,6 +5,7 @@ import {
   ipcMain,
   type IpcMainEvent,
   type WebContents,
+  type WebFrameMain,
 } from "electron";
 
 import {
@@ -14,9 +15,103 @@ import {
 import type {
   AudioCaptureFormat,
   LiveAudioAction,
+  NativeAudioInput,
 } from "../src/shared/capture";
 import type { createCapture } from "./capture";
 import { nativeAudioInput, nativeAudioInputs } from "./native-audio-input";
+
+type Prepare = Extract<LiveAudioAction, { op: "prepare" }>;
+type Command = Exclude<LiveAudioAction, { op: "prepare" | "stop" }>;
+
+function checkUpload(
+  action: Extract<LiveAudioAction, { op: "upload" }>,
+  localOrigin: string,
+  token: () => string | undefined
+) {
+  if (
+    typeof action.uploadId !== "string" ||
+    !/^[\w-]{1,128}$/u.test(action.uploadId) ||
+    typeof action.url !== "string"
+  )
+    throw new Error("Invalid audio upload.");
+  const url = new URL(action.url);
+  if (
+    url.origin !== localOrigin.replace(/^http/u, "ws") ||
+    url.pathname !== "/api/live/upload" ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    [...url.searchParams.keys()].length !== 4 ||
+    ["token", "sourceId", "key", "uploadId"].some(
+      (key) => url.searchParams.getAll(key).length !== 1
+    ) ||
+    url.searchParams.get("token") !== token() ||
+    url.searchParams.get("sourceId") !== action.id ||
+    url.searchParams.get("uploadId") !== action.uploadId ||
+    !/^[a-f0-9]{64}$/u.test(url.searchParams.get("key") ?? "")
+  )
+    throw new Error("Use this publication's local audio upload.");
+}
+
+function checkCommand(action: Command, nativeChannels: number | undefined) {
+  if (action.op === "mute") {
+    if (typeof action.muted !== "boolean")
+      throw new Error("Invalid microphone mute.");
+  } else if (action.op === "buffer") {
+    if (!isNativeInputBufferPreference(`${action.bufferFrames}`))
+      throw new Error("Choose a supported native input buffer.");
+  } else if (action.op === "channels") {
+    if (!isNativeChannelMap(action.channelMap, nativeChannels ?? 0))
+      throw new Error(
+        "Choose an available channel or stereo pair for this native input."
+      );
+  } else if (action.op !== "stop-upload" || typeof action.uploadId !== "string")
+    throw new Error("Invalid audio command.");
+}
+
+function checkInput(action: Prepare) {
+  if (
+    typeof action.deviceId !== "string" ||
+    !action.deviceId ||
+    action.deviceId.length > 512
+  )
+    throw new Error("Choose an audio input.");
+  if (
+    action.sampleRate !== undefined &&
+    ![44100, 48000].includes(action.sampleRate)
+  )
+    throw new Error("Choose a supported Live audio capture rate.");
+  if (
+    action.bufferFrames !== undefined &&
+    !isNativeInputBufferPreference(`${action.bufferFrames}`)
+  )
+    throw new Error("Choose a supported native input buffer.");
+}
+
+function nativeInput(inputs: NativeAudioInput[], action: Prepare) {
+  const input = inputs.find((one) => one.uid === action.deviceId.slice(7));
+  if (!input)
+    throw new Error("The selected native input is no longer available.");
+  if (
+    action.channelMap !== undefined &&
+    !isNativeChannelMap(action.channelMap, input.channels)
+  )
+    throw new Error(
+      "Choose an available channel or stereo pair for this native input."
+    );
+  return input;
+}
+
+function checkIsolation(helper: BrowserWindow, owner: WebContents) {
+  const pid = helper.webContents.getOSProcessId();
+  if (
+    !pid ||
+    pid === owner.getOSProcessId() ||
+    helper.isVisible() ||
+    helper.webContents.opener !== null
+  )
+    throw new Error("Couch could not isolate audio capture from its window.");
+}
 
 export function createLiveAudio(
   ownerOf: () => WebContents | null,
@@ -38,32 +133,38 @@ export function createLiveAudio(
     generation++;
     return active?.stop() ?? retiring;
   };
+  const hasLeft = (owner: WebContents, frame: WebFrameMain) =>
+    ownerOf() !== owner ||
+    owner.isDestroyed() ||
+    owner.mainFrame !== frame ||
+    frame.detached;
+  const ownerHere = (otherwise: string) => {
+    const owner = ownerOf(),
+      frame = owner?.mainFrame;
+    if (
+      !owner ||
+      !frame ||
+      owner.isDestroyed() ||
+      new URL(frame.url).origin !== localOrigin
+    )
+      throw new Error(otherwise);
+    return { owner, frame };
+  };
   return {
     stop,
     async inputs() {
-      const owner = ownerOf(),
-        frame = owner?.mainFrame;
-      if (
-        !owner ||
-        !frame ||
-        owner.isDestroyed() ||
-        new URL(frame.url).origin !== localOrigin
-      )
-        throw new Error("Choose native inputs on this computer's Couch.");
+      const { owner, frame } = ownerHere(
+        "Choose native inputs on this computer's Couch."
+      );
       const inputs = await nativeAudioInputs(nativeHelper);
-      if (
-        ownerOf() !== owner ||
-        owner.isDestroyed() ||
-        owner.mainFrame !== frame ||
-        frame.detached ||
-        new URL(frame.url).origin !== localOrigin
-      )
+      if (hasLeft(owner, frame) || new URL(frame.url).origin !== localOrigin)
         throw new Error("Input selection was canceled.");
       return inputs;
     },
     async action(value: unknown) {
       if (!value || typeof value !== "object")
         throw new Error("Choose an audio input.");
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- Each of its fields is checked below before anything uses it.
       const action = value as LiveAudioAction;
       if (typeof action.id !== "string" || !/^[\w-]{1,128}$/u.test(action.id))
         throw new Error("Invalid audio publication.");
@@ -73,89 +174,25 @@ export function createLiveAudio(
           await stop();
           return;
         }
-        if (action.op === "upload") {
-          if (
-            typeof action.uploadId !== "string" ||
-            !/^[\w-]{1,128}$/u.test(action.uploadId) ||
-            typeof action.url !== "string"
-          )
-            throw new Error("Invalid audio upload.");
-          const url = new URL(action.url);
-          if (
-            url.origin !== localOrigin.replace(/^http/u, "ws") ||
-            url.pathname !== "/api/live/upload" ||
-            url.username ||
-            url.password ||
-            url.hash ||
-            [...url.searchParams.keys()].length !== 4 ||
-            ["token", "sourceId", "key", "uploadId"].some(
-              (key) => url.searchParams.getAll(key).length !== 1
-            ) ||
-            url.searchParams.get("token") !== token() ||
-            url.searchParams.get("sourceId") !== action.id ||
-            url.searchParams.get("uploadId") !== action.uploadId ||
-            !/^[a-f0-9]{64}$/u.test(url.searchParams.get("key") ?? "")
-          )
-            throw new Error("Use this publication's local audio upload.");
-        } else if (action.op === "mute") {
-          if (typeof action.muted !== "boolean")
-            throw new Error("Invalid microphone mute.");
-        } else if (action.op === "buffer") {
-          if (!isNativeInputBufferPreference(`${action.bufferFrames}`))
-            throw new Error("Choose a supported native input buffer.");
-        } else if (action.op === "channels") {
-          if (
-            !isNativeChannelMap(action.channelMap, active.nativeChannels ?? 0)
-          )
-            throw new Error(
-              "Choose an available channel or stereo pair for this native input."
-            );
-        } else if (
-          action.op !== "stop-upload" ||
-          typeof action.uploadId !== "string"
-        )
-          throw new Error("Invalid audio command.");
+        if (action.op === "upload") checkUpload(action, localOrigin, token);
+        else checkCommand(action, active.nativeChannels);
         return active.command(action);
       }
-      const owner = ownerOf(),
-        frame = owner?.mainFrame,
-        request = generation;
-      if (
-        !owner ||
-        !frame ||
-        owner.isDestroyed() ||
-        new URL(frame.url).origin !== localOrigin
-      )
-        throw new Error("Start Live audio on this computer's Couch.");
+      const request = generation;
+      const { owner, frame } = ownerHere(
+        "Start Live audio on this computer's Couch."
+      );
       const ownerUrl = frame.url;
       await retiring;
       if (
         generation !== request ||
-        ownerOf() !== owner ||
-        owner.isDestroyed() ||
-        owner.mainFrame !== frame ||
-        frame.detached ||
+        hasLeft(owner, frame) ||
         frame.url !== ownerUrl
       )
         throw new Error("Audio capture was canceled.");
       if (active)
         throw new Error("Stop sharing before choosing another audio input.");
-      if (
-        typeof action.deviceId !== "string" ||
-        !action.deviceId ||
-        action.deviceId.length > 512
-      )
-        throw new Error("Choose an audio input.");
-      if (
-        action.sampleRate !== undefined &&
-        ![44100, 48000].includes(action.sampleRate)
-      )
-        throw new Error("Choose a supported Live audio capture rate.");
-      if (
-        action.bufferFrames !== undefined &&
-        !isNativeInputBufferPreference(`${action.bufferFrames}`)
-      )
-        throw new Error("Choose a supported native input buffer.");
+      checkInput(action);
       const helperUrl = localOrigin + "/capture-audio.html";
       let helper: BrowserWindow | undefined,
         helperFrame: typeof frame | undefined,
@@ -176,10 +213,7 @@ export function createLiveAudio(
         if (
           closed ||
           active !== state ||
-          ownerOf() !== owner ||
-          owner.isDestroyed() ||
-          owner.mainFrame !== frame ||
-          frame.detached ||
+          hasLeft(owner, frame) ||
           new URL(frame.url).origin !== localOrigin
         )
           throw new Error("Audio capture was canceled.");
@@ -246,7 +280,7 @@ export function createLiveAudio(
       ) => {
         if (main && !inPlace) void state.stop();
       };
-      const ownerGone = () => state.stop();
+      const ownerGone = () => void state.stop();
       const state: Active = {
         id: action.id,
         stop() {
@@ -311,20 +345,7 @@ export function createLiveAudio(
             );
           const inputs = await nativeAudioInputs(nativeHelper);
           ensure();
-          const input = inputs.find(
-            (one) => one.uid === action.deviceId.slice(7)
-          );
-          if (!input)
-            throw new Error(
-              "The selected native input is no longer available."
-            );
-          if (
-            action.channelMap !== undefined &&
-            !isNativeChannelMap(action.channelMap, input.channels)
-          )
-            throw new Error(
-              "Choose an available channel or stereo pair for this native input."
-            );
+          const input = nativeInput(inputs, action);
           state.nativeChannels = input.channels;
           await capture.prepare({ kind: "microphone" });
           ensure();
@@ -377,16 +398,7 @@ export function createLiveAudio(
         const ready = wait(0);
         await Promise.all([helper.loadURL(helperUrl), ready]);
         ensure();
-        const pid = helper.webContents.getOSProcessId();
-        if (
-          !pid ||
-          pid === owner.getOSProcessId() ||
-          helper.isVisible() ||
-          helper.webContents.opener !== null
-        )
-          throw new Error(
-            "Couch could not isolate audio capture from its window."
-          );
+        checkIsolation(helper, owner);
         await capture.prepare({ kind: "microphone" });
         ensure();
         capture.delegateMicrophone(helper.webContents);
