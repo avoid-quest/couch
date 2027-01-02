@@ -92,7 +92,7 @@ const mixer = (
 const isOpen = () => !!shown("dialog", "Devices");
 
 test("a closed mixer stays closed when Now Playing replaces the mini player, and a new request opens it once", async () => {
-  using _web = network(() => undefined);
+  using _web = network();
   const chooser: Chooser = { dismissed: null };
   const opens = async (state: ClientSessionState, isPlayer?: boolean) => {
     await using _page = await mixer(state, chooser, isPlayer);
@@ -168,7 +168,7 @@ test("with shared requests off, a waiting source opens only in the window that p
   expect(
     choosesHere({ type: "play", entryId: "different" }, state, state)
   ).toBe(false);
-  using _web = network(() => undefined);
+  using _web = network();
   const opens = async (
     requested: string | null,
     dismissed: string | null = null

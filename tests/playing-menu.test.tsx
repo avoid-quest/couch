@@ -18,11 +18,11 @@ test("Try again saves the song that was pressed, also once the next one plays", 
   await loadDeviceId();
   pageWidth(390);
   let saves = 0;
-  using web = network(({ method, path }) => {
-    if (method === "GET") return { items: [], favorites: [], rows: [] };
-    if (path === "/api/for-later" && ++saves === 1)
-      throw new TypeError("Load failed");
-    return { item: { id: "saved" } };
+  using web = network({
+    "POST /api/for-later": () => {
+      if (++saves === 1) throw new TypeError("Load failed");
+      return { item: { id: "saved", title: "Pelota" }, isNew: true };
+    },
   });
   await using page = await draw(
     <>
@@ -42,16 +42,10 @@ test("Try again saves the song that was pressed, also once the next one plays", 
   );
   await press(await find("button", "Options for Pelota"));
   await press(await find("menuitem", "Save"));
-  await find("button", "Try again");
+  await find("alert", "Couldn't save");
   await page.change({ shell: { current: song("Shida") } });
   await press(await find("button", "Try again"));
   await until(() => saves === 2);
-  const pelota = [
-    "/api/for-later",
-    { reference: { kind: "queue", id: "Pelota" } },
-  ];
-  expect(web.sent().filter(([path]) => path === "/api/for-later")).toEqual([
-    pelota,
-    pelota,
-  ]);
+  const pelota = { reference: { kind: "queue", id: "Pelota" } };
+  expect(web.sent("POST /api/for-later")).toEqual([pelota, pelota]);
 });

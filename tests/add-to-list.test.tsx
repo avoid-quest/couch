@@ -6,7 +6,6 @@ import { createRef } from "react";
 import { AddToList } from "../src/client/sections/now/AddToList";
 import type { QueueEntry } from "../src/shared/protocol";
 import { draw, find, network, press, until, write } from "./drawn.fixture";
-import { present } from "./values.fixture";
 
 const song = (id: string): QueueEntry => ({
   id,
@@ -18,14 +17,19 @@ test("a list gets the song it was opened for, also once the next one plays", asy
   const entry = song("Pelota");
   const offered: { text: string; undo: () => Promise<unknown> }[] = [];
   let closed = 0;
-  using web = network(({ path }) =>
-    path === "/api/playlists"
-      ? {
-          playlists: [],
-          playlist: { id: "list", revision: 1, entries: [entry] },
-        }
-      : undefined
-  );
+  using web = network({
+    "POST /api/playlists": () => ({
+      playlist: {
+        id: "list",
+        name: "Evening",
+        revision: 1,
+        updatedAt: 1,
+        source: null,
+        entries: [entry],
+      },
+    }),
+    "POST /api/saved/remove": () => ({ removed: 1 }),
+  });
   await using _page = await draw(
     <AddToList place={createRef()} entry={entry} onClose={() => closed++} />,
     {
@@ -39,16 +43,15 @@ test("a list gets the song it was opened for, also once the next one plays", asy
   );
   await write(await find("textbox", "New list"), "Evening");
   await press(await find("button", "Create"));
-  const { text, undo } = await until(() => offered[0], "offer to undo");
-  expect(text).toBe("Added to the list");
+  const { undo } = await until(() => offered[0], "offer to undo");
+  expect(offered.map(({ text }) => text)).toEqual(["Added to the list"]);
   expect(closed).toBe(1);
-  expect(web.sent()).toEqual([
-    ["/api/playlists", { name: "Evening", entryId: "Pelota" }],
+  expect(web.sent("POST /api/playlists")).toEqual([
+    { name: "Evening", entryId: "Pelota" },
   ]);
 
   await undo();
-  expect(present(web.sent().at(-1))).toMatchObject([
-    "/api/saved/remove",
+  expect(web.sent("POST /api/saved/remove")).toMatchObject([
     { items: [{ kind: "list", id: "list", revision: 1 }] },
   ]);
 });

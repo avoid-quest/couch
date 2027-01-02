@@ -15,41 +15,75 @@ import { ShellContext } from "../src/client/sections/shell/shell-context";
 import { SessionGateContext } from "../src/client/session/gate-context";
 import { createQueries } from "../src/client/session/queries";
 import type { SessionGateValue } from "../src/client/session/session-context";
+import type { ForLaterItem } from "../src/shared/for-later";
+import { defaultHomeRows, type HomeRow } from "../src/shared/home";
+import type {
+  SavedPlaylist,
+  SavedPlaylistSummary,
+} from "../src/shared/playlists";
+import type { ProviderItem } from "../src/shared/providers";
+import type { RadioStation } from "../src/shared/radio";
 import { jsonIn, standIn, urlOf } from "./values.fixture";
 
 const { createRoot } = await import("react-dom/client");
 
 export { pageWidth } from "./dom.fixture";
 
-export type Asked = { method: string; path: string; body?: unknown };
+type Places = Record<string, number>;
+type Core = {
+  "GET /api/for-later": { items: ForLaterItem[]; places: Places };
+  "POST /api/for-later": { item: ForLaterItem; isNew: boolean };
+  "GET /api/providers/favorites": { favorites: ProviderItem[]; places: Places };
+  "GET /api/radio/favorites": { favorites: RadioStation[]; places: Places };
+  "POST /api/home/bring": { rows: HomeRow[] };
+  "GET /api/playlists": { playlists: SavedPlaylistSummary[]; places: Places };
+  "POST /api/playlists": { playlist: SavedPlaylist };
+  "POST /api/saved/remove": { removed: number };
+};
+type Answers = { [Path in keyof Core]?: () => Core[Path] };
+const nothingSaved: Answers = {
+  "GET /api/for-later": () => ({ items: [], places: {} }),
+  "GET /api/providers/favorites": () => ({ favorites: [], places: {} }),
+  "GET /api/radio/favorites": () => ({ favorites: [], places: {} }),
+  "POST /api/home/bring": () => ({ rows: defaultHomeRows }),
+  "GET /api/playlists": () => ({ playlists: [], places: {} }),
+};
 
-export function network(answer: (asked: Asked) => unknown) {
-  const asked: Asked[] = [];
+export function network(answers: Answers = {}) {
+  const answerOf = new Map<string, () => unknown>(
+    Object.entries({ ...nothingSaved, ...answers })
+  );
+  const sent: [path: string, body: unknown][] = [];
+  const unanswered: string[] = [];
   const fetching = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       (input: RequestInfo | URL, init?: RequestInit) =>
-        Promise.try(async () => {
-          const { pathname, search } = new URL(urlOf(input), location.href);
-          const one: Asked = {
-            method: init?.method ?? "GET",
-            path: pathname + search,
-            ...(typeof init?.body === "string" && { body: jsonIn(init.body) }),
-          };
-          asked.push(one);
-          return Response.json((await answer(one)) ?? {});
+        Promise.try(() => {
+          const { pathname } = new URL(urlOf(input), location.href);
+          const method = init?.method ?? "GET";
+          if (typeof init?.body === "string")
+            sent.push([pathname, jsonIn(init.body)]);
+          const answer = answerOf.get(`${method} ${pathname}`);
+          if (!answer) {
+            unanswered.push(`${method} ${pathname}`);
+            throw new TypeError("Failed to fetch");
+          }
+          const body = answer();
+          return body === undefined
+            ? new Response(null, { status: 204 })
+            : Response.json(body);
         }),
       { preconnect() {} }
     )
   );
   return {
-    sent: () =>
-      asked
-        .filter(({ method }) => method !== "GET")
-        .map(({ method, path, body }) => [
-          method === "POST" ? path : `${method} ${path}`,
-          body,
-        ]),
-    [Symbol.dispose]: () => fetching.mockRestore(),
+    sent: (path: keyof Core) =>
+      sent.flatMap(([to, body]) => (path === `POST ${to}` ? [body] : [])),
+    [Symbol.dispose]: () => {
+      fetching.mockRestore();
+      if (unanswered.length)
+        throw new Error(`Core has no answer here: ${unanswered.join(", ")}`);
+    },
   };
 }
 
