@@ -55,7 +55,6 @@
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
-    "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
@@ -63,7 +62,6 @@
   ],
   "no-param-reassign": [
     "src/server/hub.ts",
-    "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/session.ts"
   ],
@@ -72,8 +70,7 @@
     "src/client/session/live-ring.ts",
     "src/client/session/now-playing.ts",
     "src/client/session/sendspin.ts",
-    "src/server/hub.ts",
-    "src/server/pass-through.ts"
+    "src/server/hub.ts"
   ],
   "no-useless-return": [
     "src/client/session/live-feed.ts"
@@ -177,7 +174,6 @@
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
-    "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/sendspin.ts",
@@ -236,7 +232,6 @@
     "src/server/audio-packets.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/session.ts",
@@ -260,8 +255,7 @@
   ],
   "unicorn/no-await-expression-member": [
     "src/server/helpers.ts",
-    "src/server/hub.ts",
-    "src/server/pass-through.ts"
+    "src/server/hub.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
     "src/client/session/parts.ts"
