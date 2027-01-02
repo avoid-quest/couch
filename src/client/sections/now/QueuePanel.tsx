@@ -42,7 +42,7 @@ import { QueueRow } from "./QueueRow";
 import { useFocusOfGoneRows } from "./useFocusOfGoneRows";
 
 const rowsAtOnce = 50;
-const rowsClass = "-mx-2.5 row-menus-always";
+const rowsClass = "-mx-2.5";
 const column = "grid min-w-0 grid-cols-1";
 
 type Props = {
@@ -156,7 +156,7 @@ function UpNextRows({
       }
     >
       {(entries) => (
-        <ul aria-label="Up next" className={rowsClass}>
+        <ul aria-label="Up next" data-row-menus="always" className={rowsClass}>
           {board(entries.slice(0, drawn), startsIn).map(
             ({ entry, time, length }) => (
               <SortableItem
@@ -260,7 +260,7 @@ function Autoplay({
         </Label>
       </div>
       {entries.length > 0 && (
-        <ul aria-label="Autoplay" className={rowsClass}>
+        <ul aria-label="Autoplay" data-row-menus="always" className={rowsClass}>
           {board(entries, doneIn).map(({ entry, time, length }) => (
             <QueueRow
               key={entry.id}
@@ -296,7 +296,11 @@ function Played({
         <ChevronDown aria-hidden="true" />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <ul aria-label="Played" className={cn(rowsClass, "mt-2")}>
+        <ul
+          aria-label="Played"
+          data-row-menus="always"
+          className={cn(rowsClass, "mt-2")}
+        >
           {previous.toReversed().map((entry) => (
             <QueueRow
               {...row}
@@ -392,7 +396,7 @@ export function QueuePanel(props: Props) {
       {current && (
         <section aria-label={label} className={cn(column, "gap-1")}>
           <h3 className="text-muted-foreground text-sm">{label}</h3>
-          <ul className={rowsClass}>
+          <ul data-row-menus="always" className={rowsClass}>
             <QueueRow
               entry={current}
               sign={rows.signOf(current)}

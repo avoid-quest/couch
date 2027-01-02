@@ -15,7 +15,6 @@
     "src/client/sections/saved/SavedPage.tsx",
     "src/client/sections/saved/kept.ts",
     "src/client/sections/share/ShareForm.tsx",
-    "src/client/session/renderer.ts",
     "src/client/video-quality.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
@@ -31,12 +30,10 @@
     "src/server/session.ts"
   ],
   "no-console": [
-    "src/client/session/renderer.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts"
   ],
   "no-empty-function": [
-    "src/client/session/renderer.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
@@ -51,7 +48,6 @@
     "src/server/session.ts"
   ],
   "no-use-before-define": [
-    "src/client/session/now-playing.ts",
     "src/server/hub.ts"
   ],
   "prefer-const": [
@@ -64,15 +60,6 @@
     "src/server/live-relay.ts",
     "src/server/live-stream.ts",
     "src/server/sendspin.ts"
-  ],
-  "react/todo": [
-    "src/client/sections/find/SearchOnlineResults.tsx",
-    "src/client/session/session.ts",
-    "src/client/session/update-center.tsx"
-  ],
-  "shadcn/no-unknown-classes": [
-    "src/client/components/MediaRow.tsx",
-    "src/client/sections/now/QueuePanel.tsx"
   ],
   "symbol-description": [
     "src/server/hub.ts"
@@ -99,8 +86,6 @@
     "src/server/audio-worker.ts"
   ],
   "typescript/no-non-null-assertion": [
-    "src/client/session/live-video.ts",
-    "src/client/session/renderer.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",

@@ -20,11 +20,8 @@ export const rowList = "-mx-3 grid content-start gap-0.5";
 export function MediaList({ className, ...props }: ComponentProps<"ul">) {
   return (
     <ul
-      className={cn(
-        rowList,
-        isTvPresentation() && "row-menus-always",
-        className
-      )}
+      data-row-menus={isTvPresentation() ? "always" : undefined}
+      className={cn(rowList, className)}
       {...props}
     />
   );

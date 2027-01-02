@@ -20,6 +20,8 @@ import type {
   PlayerState,
 } from "../../shared/protocol";
 import { toneBands } from "../../shared/tone";
+import { ignore } from "../ignore";
+import { logWarning } from "../log";
 import { failed } from "../toasts";
 import { reportBehind } from "./behind";
 import { setBuffered, setLocalMedia } from "./buffered";
@@ -163,7 +165,7 @@ const player = Effect.runSync(
       return (isRelayed && url.searchParams.get("url")) || undefined;
     },
     onChange: () => heed(),
-    onError: (error) => console.warn("FX stopped", error),
+    onError: (error) => logWarning("FX stopped", error),
   }).pipe(Scope.provide(Scope.makeUnsafe()))
 );
 const channel = (): Channel<Item> | undefined => {
@@ -201,16 +203,20 @@ const start = () => {
   void Effect.runFork(Effect.ignore(player.play(CHANNEL)));
 };
 
+const isWaitingForChange = (samplePosition: number, startPosition?: number) => {
+  if (changedAt === undefined) return false;
+  const isHere = Math.abs(samplePosition - (startPosition ?? 0)) < 1;
+  if (!isHere && performance.now() - changedAt < 2000) return true;
+  changedAt = undefined;
+  return false;
+};
+
 const clock = () => {
   const load = channel()?.source?.load;
   if (!load?.follow) return null;
   const sample = soundClock(load.follow.group);
-  if (!sample) return null;
-  if (changedAt !== undefined) {
-    const isHere = Math.abs(sample.position - (load.startPosition ?? 0)) < 1;
-    if (!isHere && performance.now() - changedAt < 2000) return null;
-    changedAt = undefined;
-  }
+  if (!sample || isWaitingForChange(sample.position, load.startPosition))
+    return null;
   const isBack = followed === load && ledTo > 1 && sample.position < 1;
   if (load === ready && !isBack && sample.position < 0) return null;
   followed = load;
@@ -242,30 +248,42 @@ const isMoving = (load: Load) => {
   );
 };
 
+const preparePut = (load: Load | undefined) => {
+  if (!load || waiting()?.id !== load.playbackId) {
+    change(null);
+    return;
+  }
+  if (load.follow) {
+    ready = load;
+    if (now()?.status === "paused") change(null);
+    return;
+  }
+  if (isOver()) return;
+  if ("GestureEvent" in globalThis) {
+    player.pause(CHANNEL);
+    return;
+  }
+  ready = load;
+  setTimeout(() => {
+    late = load.playbackId;
+    hush();
+  }, 300);
+};
+
 const put = (next: Channel<Item> | null) => {
   const load = next?.source?.load;
   streamError = null;
   sharedSpeed = undefined;
   changedAt = undefined;
   goesTo = next?.startAt ?? 0;
-  if (load?.follow) {
-    const isNext =
-      followed?.follow?.group === load.follow.group &&
-      followed.playbackId !== load.playbackId;
-    if (isNext && !needsTimestamps(load)) changedAt = performance.now();
-  }
-  if (!load || waiting()?.id !== load.playbackId) change(null);
-  else if (load.follow) {
-    ready = load;
-    if (now()?.status === "paused") change(null);
-  } else if (!isOver() && "GestureEvent" in globalThis) player.pause(CHANNEL);
-  else if (!isOver()) {
-    ready = load;
-    setTimeout(() => {
-      late = load.playbackId;
-      hush();
-    }, 300);
-  }
+  if (
+    load?.follow &&
+    followed?.follow?.group === load.follow.group &&
+    followed.playbackId !== load.playbackId &&
+    !needsTimestamps(load)
+  )
+    changedAt = performance.now();
+  preparePut(load);
   player.follow(CHANNEL, load?.follow ? clock : undefined);
   change(next);
   if (!load || load.follow) return;
@@ -273,35 +291,166 @@ const put = (next: Channel<Item> | null) => {
   else start();
 };
 
+const actNext = (load: Load) => {
+  const item = channel()?.source;
+  if (!item || isOver() || (load.follow && document.hidden)) return;
+  const next = itemOf({
+    ...load,
+    audioSource: isSilent(load) ? undefined : load.audioSource,
+  });
+  change({
+    queue: { ...emptyQueue, entries: [item, next], currentIndex: 0 },
+  });
+};
+
+const actLoad = (command: Load) => {
+  const { audioSource, output } = command;
+  playbackId = command.playbackId;
+  audioDelay = command.preferences?.audioDelay ?? 0;
+  const load = {
+    ...command,
+    audioSource: isSilent(command) ? undefined : audioSource,
+  };
+  if (isMoving(load)) {
+    reported = "";
+    change(channelOf(load));
+  } else
+    put(output && !output.picture && !output.sound ? null : channelOf(load));
+};
+
+const withLoad = (item: Item, changes: Partial<Load>): Item => ({
+  ...item,
+  load: { ...item.load, ...changes },
+});
+
+const actFollow = (
+  command: Extract<PlaybackCommand, { type: "follow" }>,
+  playing: Channel<Item>,
+  item: Item
+) => {
+  const { load } = item;
+  const { compressor = load.compressor, fx = load.fx, tone, follow } = command;
+  const source = withLoad(item, {
+    compressor,
+    fx,
+    tone,
+    follow: follow ?? undefined,
+  });
+  const next = {
+    source,
+    muted: isSilent(source.load),
+    effects: effectsOf(source.load),
+    soundDelay: soundDelayOf(source.load),
+  };
+  if (needsTimestamps(source.load) && !prefersHlsJs(load)) {
+    put({ ...playing, ...next });
+    return;
+  }
+  change(next);
+  if (!follow) sharedSpeed = undefined;
+  player.follow(CHANNEL, follow ? clock : undefined);
+};
+
+const actAddSubtitle = (
+  command: Extract<PlaybackCommand, { type: "addSubtitle" }>,
+  item: Item
+) => {
+  const { load } = item;
+  const { title } =
+    load.subtitles?.find(({ source }) => source === command.source) ?? command;
+  change({
+    source: withLoad(item, { subtitles: [...(load.subtitles ?? []), command] }),
+  });
+  const added = subtitles().findLastIndex(({ label }) => label === title);
+  if (added >= 0) change({ subtitleTrack: added });
+};
+
+const actPause = (paused: boolean, playing: Channel<Item>, item: Item) => {
+  if (paused) {
+    player.pause(CHANNEL);
+    return;
+  }
+  if (failure()) return;
+  if (now()?.paused && !item.load.follow && isLive(item))
+    put({
+      ...playing,
+      source: withLoad(item, { paused: false }),
+      startAt: undefined,
+    });
+  else start();
+};
+
+const actSeek = (targetPosition: number, stream?: MediaStream) => {
+  if (stream) return;
+  if (player.state.channels[CHANNEL]?.next) {
+    player.pause(CHANNEL);
+    start();
+  }
+  const { duration = Infinity, status } = now() ?? {};
+  const lastPlace = Math.max(0, duration - justBeforeEnd);
+  if (status === "ended" && targetPosition >= lastPlace) return;
+  goesTo = Math.min(targetPosition, lastPlace);
+  player.seek(CHANNEL, goesTo);
+};
+
+const actOnItem = (
+  command: Exclude<
+    PlaybackCommand,
+    { type: "next" | "load" | "stop" | "volume" }
+  >,
+  playing: Channel<Item>,
+  item: Item
+) => {
+  switch (command.type) {
+    case "follow":
+      actFollow(command, playing, item);
+      break;
+    case "compressor":
+    case "fx": {
+      const source = withLoad(item, { [command.type]: command.settings });
+      change({ source, effects: effectsOf(source.load) });
+      break;
+    }
+    case "tone": {
+      const source = withLoad(item, { tone: command.tone });
+      change({ source, effects: effectsOf(source.load) });
+      break;
+    }
+    case "addSubtitle":
+      actAddSubtitle(command, item);
+      break;
+    case "pause":
+      actPause(command.paused, playing, item);
+      break;
+    case "audioPause":
+      player.pause(CHANNEL);
+      break;
+    case "seek":
+      actSeek(command.position, item.stream);
+      break;
+    case "speed":
+      if (!item.stream) change({ speed: command.speed });
+      break;
+    case "track":
+      change(
+        command.kind === "audio"
+          ? { audioTrack: command.index }
+          : { subtitleTrack: trackAt(command.index) }
+      );
+      break;
+    case "audioDelay":
+      audioDelay = command.delay;
+      change({ soundDelay: soundDelayOf(item.load) });
+      break;
+    case "subtitleDelay":
+      change({ subtitleDelay: command.delay });
+      break;
+  }
+};
+
 const act = (command: PlaybackCommand) => {
-  if (command.type === "next") {
-    const { load } = command,
-      item = channel()?.source;
-    if (!item || isOver() || (load.follow && document.hidden)) return;
-    const next = itemOf({
-      ...load,
-      audioSource: isSilent(load) ? undefined : load.audioSource,
-    });
-    change({
-      queue: { ...emptyQueue, entries: [item, next], currentIndex: 0 },
-    });
-    return;
-  }
-  if (command.type === "load") {
-    const { audioSource, output } = command;
-    playbackId = command.playbackId;
-    audioDelay = command.preferences?.audioDelay ?? 0;
-    const load = {
-      ...command,
-      audioSource: isSilent(command) ? undefined : audioSource,
-    };
-    if (isMoving(load)) {
-      reported = "";
-      change(channelOf(load));
-    } else
-      put(output && !output.picture && !output.sound ? null : channelOf(load));
-    return;
-  }
+  if (command.type === "next") return actNext(command.load);
+  if (command.type === "load") return actLoad(command);
   if (command.type === "stop") {
     playbackId = null;
     put(null);
@@ -311,108 +460,11 @@ const act = (command: PlaybackCommand) => {
     player.set("main:volume", command.volume / 100);
     return;
   }
-  if (waiting() && !isOver()) change({ source: channel()!.source });
+  const queued = waiting() && !isOver() ? channel() : undefined;
+  if (queued) change({ source: queued.source });
   const playing = channel(),
     item = playing?.source;
-  if (!item) return;
-  const { load, stream } = item;
-  const having = (changes: Partial<Load>): Item => ({
-    ...item,
-    load: { ...load, ...changes },
-  });
-  switch (command.type) {
-    case "follow": {
-      const {
-        compressor = load.compressor,
-        fx = load.fx,
-        tone,
-        follow,
-      } = command;
-      const source = having({
-        compressor,
-        fx,
-        tone,
-        follow: follow ?? undefined,
-      });
-      const next = {
-        source,
-        muted: isSilent(source.load),
-        effects: effectsOf(source.load),
-        soundDelay: soundDelayOf(source.load),
-      };
-      if (needsTimestamps(source.load) && !prefersHlsJs(load)) {
-        put({ ...playing, ...next });
-        break;
-      }
-      change(next);
-      if (!follow) sharedSpeed = undefined;
-      player.follow(CHANNEL, follow ? clock : undefined);
-      break;
-    }
-    case "compressor":
-    case "fx": {
-      const source = having({ [command.type]: command.settings });
-      change({ source, effects: effectsOf(source.load) });
-      break;
-    }
-    case "tone": {
-      const source = having({ tone: command.tone });
-      change({ source, effects: effectsOf(source.load) });
-      break;
-    }
-    case "addSubtitle": {
-      const { title } =
-        load.subtitles?.find(({ source }) => source === command.source) ??
-        command;
-      change({
-        source: having({ subtitles: [...(load.subtitles ?? []), command] }),
-      });
-      const added = subtitles().findLastIndex(({ label }) => label === title);
-      if (added >= 0) change({ subtitleTrack: added });
-      break;
-    }
-    case "pause":
-      if (command.paused) player.pause(CHANNEL);
-      else if (failure()) break;
-      else if (now()?.paused && !load.follow && isLive(item))
-        put({
-          ...playing,
-          source: having({ paused: false }),
-          startAt: undefined,
-        });
-      else start();
-      break;
-    case "audioPause":
-      player.pause(CHANNEL);
-      break;
-    case "seek": {
-      if (stream) break;
-      if (player.state.channels[CHANNEL]?.next) {
-        player.pause(CHANNEL);
-        start();
-      }
-      const { duration = Infinity, status } = now() ?? {};
-      const lastPlace = Math.max(0, duration - justBeforeEnd);
-      if (status === "ended" && command.position >= lastPlace) break;
-      goesTo = Math.min(command.position, lastPlace);
-      player.seek(CHANNEL, goesTo);
-      break;
-    }
-    case "speed":
-      if (!stream) change({ speed: command.speed });
-      break;
-    case "track":
-      if (command.kind === "audio") change({ audioTrack: command.index });
-      else change({ subtitleTrack: trackAt(command.index) });
-      break;
-    case "audioDelay":
-      audioDelay = command.delay;
-      change({ soundDelay: soundDelayOf(load) });
-      break;
-    case "subtitleDelay":
-      change({ subtitleDelay: command.delay });
-      break;
-  }
+  if (playing && item) actOnItem(command, playing, item);
 };
 
 let isActing = false;
@@ -465,7 +517,7 @@ const wordsOf = (error: AudioError | undefined) => {
     return error?.message ?? unavailable;
   const { cause, code = "unknown", reason, status } = error;
   if (error !== logged)
-    console.warn(
+    logWarning(
       `Playback failed: ${reason} ${code}${status ? ` HTTP ${status}` : ""}`
     );
   logged = error;
@@ -551,46 +603,72 @@ const timelineOf = (item: Item, follow: Follow): PlayerState["timeline"] => {
     : undefined;
 };
 
+const endedState = (previous: {
+  state: PlayerState;
+  at: number;
+}): PlayerState => {
+  const {
+    duration,
+    position: lastPosition,
+    speed: rate = 1,
+    status,
+  } = previous.state;
+  if (status === "ended") return previous.state;
+  const at = positionAt(
+    { position: lastPosition, at: previous.at, rate, duration },
+    Date.now()
+  );
+  return { ...previous.state, status: "ended", buffering: false, position: at };
+};
+
+const currentVolume = () =>
+  Math.round((player.mix.outputs?.main?.volume ?? 1) * 100);
+
+const separateAudioDelay = (load: Load | undefined, soundDelay: number) =>
+  load?.audioSource && !load.follow && load.output?.picture !== false
+    ? soundDelay
+    : undefined;
+
+const cantMixFlag = () => now()?.without.includes("mixing") || undefined;
+
+const followTimeline = (item: Item | undefined) =>
+  item?.load.follow ? { timeline: timelineOf(item, item.load.follow) } : {};
+
+const activeTracks = (item: Item | undefined) =>
+  item && isKnown(item) ? tracksOf(item) : [];
+
+const brokenFlag = (item: Item | undefined) =>
+  (item && isBroken(item)) || undefined;
+
+const activeSpeed = (load: Load | undefined, speed: number) =>
+  (load?.follow && sharedSpeed) || speed;
+
 const state = (): PlayerState => {
-  if (isOver() && last) {
-    const {
-      duration,
-      position: lastPosition,
-      speed: rate = 1,
-      status,
-    } = last.state;
-    if (status === "ended") return last.state;
-    const at = positionAt(
-      { position: lastPosition, at: last.at, rate, duration },
-      Date.now()
-    );
-    return { ...last.state, status: "ended", buffering: false, position: at };
-  }
+  if (isOver() && last) return endedState(last);
   const {
     soundDelay = 0,
     source: item,
     speed = 1,
     subtitleDelay = 0,
   } = channel() ?? {};
-  const { audioSource, follow, output, radio } = item?.load ?? {};
+  const load = item?.load;
   const { buffering = false, duration } = now() ?? {};
-  const isApart = !!audioSource && !follow && output?.picture !== false;
   return {
     playbackId,
     status: statusOf(item),
     buffering,
     position: position(),
-    duration: radio ? null : (duration ?? null),
-    volume: Math.round((player.mix.outputs?.main?.volume ?? 1) * 100),
+    duration: load?.radio ? null : (duration ?? null),
+    volume: currentVolume(),
     seekable: duration !== undefined,
     error: failure(),
-    broken: (item && isBroken(item)) || undefined,
-    cantMix: now()?.without.includes("mixing") || undefined,
-    speed: (follow && sharedSpeed) || speed,
-    tracks: item && isKnown(item) ? tracksOf(item) : [],
-    audioDelay: isApart ? soundDelay : undefined,
+    broken: brokenFlag(item),
+    cantMix: cantMixFlag(),
+    speed: activeSpeed(load, speed),
+    tracks: activeTracks(item),
+    audioDelay: separateAudioDelay(load, soundDelay),
     subtitleDelay,
-    ...(item && follow ? { timeline: timelineOf(item, follow) } : {}),
+    ...followTimeline(item),
   };
 };
 
@@ -709,6 +787,4 @@ export const renderInto = (parent: HTMLElement | null) =>
   parent ? player.show(CHANNEL, parent) : undefined;
 
 if (window.couchApp)
-  requestIdleCallback(
-    () => void import("@videojs/hlsjs-video").catch(() => {})
-  );
+  requestIdleCallback(() => void import("@videojs/hlsjs-video").catch(ignore));

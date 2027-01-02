@@ -121,6 +121,52 @@ async function attempt(
   }
 }
 
+async function runSearchStart(
+  connected: boolean,
+  lifetime: { current: AbortController | null },
+  starting: { current: Map<string, AbortSignal> },
+  target: string | undefined,
+  failure: string,
+  work: Work
+) {
+  const signal = lifetime.current?.signal;
+  if (!connected || !signal || signal.aborted) return;
+  if (target !== undefined) {
+    if (starting.current.get(target) === signal) return;
+    starting.current.set(target, signal);
+  }
+  await attempt(
+    signal,
+    failure,
+    work,
+    () =>
+      void runSearchStart(connected, lifetime, starting, target, failure, work)
+  );
+  if (target !== undefined && starting.current.get(target) === signal)
+    starting.current.delete(target);
+}
+
+async function runSearchAction(
+  connected: boolean,
+  busy: boolean,
+  setBusy: (value: boolean) => void,
+  lifetime: { current: AbortController | null },
+  failure: string,
+  work: Work
+) {
+  const signal = lifetime.current?.signal;
+  if (busy || !connected || !signal || signal.aborted) return;
+  setBusy(true);
+  await attempt(
+    signal,
+    failure,
+    work,
+    () =>
+      void runSearchAction(connected, false, setBusy, lifetime, failure, work)
+  );
+  if (!signal.aborted) setBusy(false);
+}
+
 export function useSearchAction(
   props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">,
   page = ""
@@ -134,33 +180,10 @@ export function useSearchAction(
   const lifetime = useLifetime(key);
   const [busy, setBusy] = useStateFor(key, () => false);
   const starting = useRef(new Map<string, AbortSignal>());
-  async function start(
-    target: string | undefined,
-    failure: string,
-    work: Work
-  ) {
-    const signal = lifetime.current?.signal;
-    if (!props.connected || !signal || signal.aborted) return;
-    if (target !== undefined) {
-      if (starting.current.get(target) === signal) return;
-      starting.current.set(target, signal);
-    }
-    await attempt(
-      signal,
-      failure,
-      work,
-      () => void start(target, failure, work)
-    );
-    if (target !== undefined && starting.current.get(target) === signal)
-      starting.current.delete(target);
-  }
-  async function action(failure: string, work: Work) {
-    const signal = lifetime.current?.signal;
-    if (busy || !props.connected || !signal || signal.aborted) return;
-    setBusy(true);
-    await attempt(signal, failure, work, () => void action(failure, work));
-    if (!signal.aborted) setBusy(false);
-  }
+  const start = (target: string | undefined, failure: string, work: Work) =>
+    runSearchStart(props.connected, lifetime, starting, target, failure, work);
+  const action = (failure: string, work: Work) =>
+    runSearchAction(props.connected, busy, setBusy, lifetime, failure, work);
   return { busy, lifetime, action, start };
 }
 export { collectionLabel };

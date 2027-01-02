@@ -2,10 +2,7 @@ import { createNowPlayingHold } from "@avoid.quest/media/playback";
 
 let silent: HTMLAudioElement | undefined;
 const nowPlaying = createNowPlayingHold({
-  createElement: () => {
-    document.addEventListener("visibilitychange", lookedAt);
-    return (silent = new Audio());
-  },
+  createElement: () => (silent = new Audio()),
 });
 export type Hold = "playing" | "paused" | null;
 
@@ -15,24 +12,8 @@ let held: Hold = null,
   isQuiet = true,
   hearsLive = false,
   waiting: ReturnType<typeof setTimeout> | undefined,
-  usual: number | undefined;
-
-function follow() {
-  const hold = hearsLive ? "playing" : shown;
-  if (hold !== held) {
-    held = hold;
-    if (hold === "playing") nowPlaying.start();
-    else if (hold === "paused") nowPlaying.pause();
-    else nowPlaying.stop();
-  }
-  usual ??= silent?.volume;
-  if (silent && usual !== undefined)
-    silent.volume = hearsLive && !isQuiet ? 1 : usual;
-}
-
-export function playAgain() {
-  if (held === "playing") nowPlaying.start();
-}
+  usual: number | undefined,
+  isListening = false;
 
 const droppedMs = 1000;
 function lookedAt() {
@@ -51,6 +32,27 @@ function lookedAt() {
     mediaSession.metadata = null;
     mediaSession.metadata = metadata;
   }, droppedMs);
+}
+
+function follow() {
+  const hold = hearsLive ? "playing" : shown;
+  if (hold !== held) {
+    held = hold;
+    if (hold === "playing") nowPlaying.start();
+    else if (hold === "paused") nowPlaying.pause();
+    else nowPlaying.stop();
+  }
+  if (silent && !isListening) {
+    isListening = true;
+    document.addEventListener("visibilitychange", lookedAt);
+  }
+  usual ??= silent?.volume;
+  if (silent && usual !== undefined)
+    silent.volume = hearsLive && !isQuiet ? 1 : usual;
+}
+
+export function playAgain() {
+  if (held === "playing") nowPlaying.start();
 }
 
 export function holdNowPlaying(

@@ -26,7 +26,9 @@ export async function configureLiveVideo(
   quality: LiveVideoQuality,
   frameRate: LiveVideoFrameRate
 ) {
-  const { width, height } = pictureSize(sender.track!, quality);
+  const { track } = sender;
+  if (!track) return;
+  const { width, height } = pictureSize(track, quality);
   const parameters = sender.getParameters();
   const maxBitrate = Math.min(
     40_000_000,
@@ -54,7 +56,9 @@ export async function preferLiveVideoCodec(
     !navigator.mediaCapabilities?.encodingInfo
   )
     return;
-  const size = pictureSize(transceiver.sender.track!, quality);
+  const { track } = transceiver.sender;
+  if (!track) return;
+  const size = pictureSize(track, quality);
   let accepted = false;
   const codecs = await preferCodec(
     RTCRtpSender.getCapabilities("video")?.codecs ?? [],
