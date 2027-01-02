@@ -22,12 +22,9 @@ import {
   type ComponentProps,
   useCallback,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type FocusEvent,
-  type RefObject,
 } from "react";
 
 import {
@@ -49,16 +46,16 @@ import { browserActions, queuePageUrl } from "@/original-page";
 import { playbackStatus } from "@/playback-status";
 import { useSave, useSaveEvening } from "@/sections/saved/save";
 import { deviceId } from "@/session/device-id";
-import { usePlaybackClock } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
-import { formatEndTime, knownLength } from "@/time-format";
+import { formatEndTime } from "@/time-format";
 
 import type { Action, QueueEntry } from "../../../shared/protocol";
-import { queueCursorIndex } from "../../../shared/queue";
 import type { Credentials } from "../../session/session";
 import { useAutoplayList } from "./autoplay-list";
+import { board, useQueuePlan, type Plan } from "./queue-plan";
 import { useQueueActions, type QueueActionsProps } from "./QueueActions";
+import { useFocusOfGoneRows } from "./useFocusOfGoneRows";
 
 const rowsAtOnce = 50;
 const rowsClass = "-mx-2.5 row-menus-always";
@@ -73,35 +70,6 @@ type Props = {
   titled?: boolean;
   onClose?: () => void;
 };
-
-function endOf(entries: readonly QueueEntry[], startsIn: number | null) {
-  let ends = startsIn;
-  for (const entry of entries) {
-    const length = knownLength(entry);
-    if (ends === null || length === null) return null;
-    ends += length;
-  }
-  return ends;
-}
-
-function board(entries: readonly QueueEntry[], startsIn: number | null) {
-  let starts = startsIn;
-  const plan: { entry: QueueEntry; time?: string; length: string | null }[] =
-    [];
-  for (const entry of entries) {
-    const length = knownLength(entry);
-    plan.push({
-      entry,
-      time: Predicate.isNullish(starts) ? undefined : formatEndTime(starts),
-      length: Predicate.isNullish(length) ? null : formatMediaDuration(length),
-    });
-    starts =
-      Predicate.isNullish(starts) || Predicate.isNullish(length)
-        ? null
-        : starts + length;
-  }
-  return plan;
-}
 
 const QueueRow = memo(function QueueRow({
   entry,
@@ -233,94 +201,6 @@ function LoadMore({ onVisible }: { onVisible: () => void }) {
   );
 }
 
-type Focused = {
-  element: HTMLElement;
-  id: string;
-  index: number;
-  label: string | null;
-};
-
-const rowsIn = (panel: HTMLElement) => [
-  ...panel.querySelectorAll<HTMLElement>("[data-queue-entry-id]"),
-];
-
-function placeOf(panel: HTMLElement, element: HTMLElement): Focused | null {
-  const row = element.closest<HTMLElement>("[data-queue-entry-id]");
-  const id = row?.dataset.queueEntryId;
-  if (!row || !id) return null;
-  const label = element.getAttribute("aria-label");
-  return { element, id, index: rowsIn(panel).indexOf(row), label };
-}
-
-function insteadOf({ element, id, index, label }: Focused, panel: HTMLElement) {
-  const rows = rowsIn(panel);
-  const row = rows.find((other) => other.dataset.queueEntryId === id);
-  const beside = rows[Math.min(index, rows.length - 1)];
-  const buttons = [
-    ...(row?.querySelectorAll<HTMLButtonElement>("button") ?? []),
-  ];
-  const isOptions = element.matches("[data-row-options]");
-  const within = (scope: string, selector: string) =>
-    panel.closest(scope)?.querySelector<HTMLElement>(selector);
-  return (
-    buttons.find((button) => button.getAttribute("aria-label") === label) ??
-    (isOptions
-      ? beside?.querySelector<HTMLElement>("[data-row-options]")
-      : null) ??
-    beside?.querySelector<HTMLElement>("[data-play]:not(:disabled)") ??
-    panel.querySelector<HTMLElement>("button:not(:disabled)") ??
-    within('[data-slot="sheet-content"]', "button:not(:disabled)") ??
-    within("[data-player-idle]", "[data-page-first]:not(:disabled)") ??
-    panel.querySelector<HTMLElement>("[data-queue-title]")
-  );
-}
-
-function useFocusOfGoneRows(panel: RefObject<HTMLElement | null>) {
-  const focused = useRef<Focused | null>(null);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A row that goes with the focus on it gives the focus to the one in its place.
-  useLayoutEffect(() => {
-    const gone = focused.current;
-    if (!gone || gone.element.isConnected) return;
-    focused.current = null;
-    if (panel.current)
-      insteadOf(gone, panel.current)?.focus({ preventScroll: true });
-  });
-  return ({ target }: FocusEvent<HTMLElement>) => {
-    if (panel.current?.contains(target))
-      focused.current = placeOf(panel.current, target);
-  };
-}
-
-function lengthOf(current: QueueEntry | null, played: number | null) {
-  if (!current) return 0;
-  return current.endless ? null : (played ?? knownLength(current));
-}
-
-function useQueuePlan(state: ClientSessionState | null) {
-  const clock = usePlaybackClock();
-  const queue = state?.queue ?? [];
-  const currentId = state?.currentEntryId;
-  const cursorIndex = state ? queueCursorIndex(state) : -1;
-  const current = queue.find((entry) => entry.id === currentId) ?? null;
-  const length = lengthOf(current, clock.duration);
-  const upNext = queue.slice(cursorIndex + 1);
-  const startsIn = Predicate.isNullish(length)
-    ? null
-    : Math.max(0, length - (clock.position ?? 0)) / (state?.player.speed || 1);
-  return {
-    queue,
-    cursorIndex,
-    current,
-    length,
-    previous: queue
-      .slice(0, cursorIndex + 1)
-      .filter((entry) => entry.id !== currentId),
-    upNext,
-    startsIn,
-    doneIn: endOf(upNext, startsIn),
-  };
-}
-type Plan = ReturnType<typeof useQueuePlan>;
 type Rows = {
   shape: ArtShape;
   signOf: (entry: QueueEntry) => LucideIcon | undefined;
