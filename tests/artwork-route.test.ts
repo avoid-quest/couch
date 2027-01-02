@@ -6,7 +6,7 @@ import {
   createArtworkCache,
   currentPicture,
 } from "../src/server/artwork";
-import { statusOf } from "./values.fixture";
+import { statusOf, fetching } from "./values.fixture";
 
 const ask = (url: string, init?: RequestInit) =>
   new Request(
@@ -16,12 +16,13 @@ const ask = (url: string, init?: RequestInit) =>
 const paired = () => {};
 const stays = () => Promise.resolve(undefined);
 const picture = (type: string, body: BodyInit = new Uint8Array([1, 2, 3])) =>
-  (() =>
+  fetching(() =>
     Promise.resolve(
       new Response(body, {
         headers: { "content-type": type },
       })
-    )) as typeof fetch;
+    )
+  );
 
 test("returns a public picture's bytes from Core's origin, marked so nothing in it runs", async () => {
   const response = await artworkResponse(
@@ -95,13 +96,14 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
 test("a picture read before comes from Core's memory, not its host, and still only for pairs", async () => {
   const cache = createArtworkCache();
   let fetches = 0;
-  const counted = (() =>
+  const counted = fetching(() =>
     Promise.try(() => {
       fetches++;
       return new Response(new Uint8Array([4, 5, 6]), {
         headers: { "content-type": "image/png" },
       });
-    })) as typeof fetch;
+    })
+  );
   for (let read = 0; read < 2; read++) {
     const response = await artworkResponse(
       ask("https://img.example/kept.png"),
@@ -187,11 +189,12 @@ const readSaved = async (
       currentPicture(address, () =>
         Promise.resolve("https://streamingunity.now")
       ),
-    ((address: string) =>
+    fetching((address: string) =>
       Promise.try(() => {
         asked.push(address);
         return (answers[address] ?? page)();
-      })) as typeof fetch,
+      })
+    ),
     createArtworkCache()
   );
   return [status, ...asked];

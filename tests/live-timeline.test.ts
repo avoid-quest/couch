@@ -15,7 +15,7 @@ import {
   liveRingWriter,
   onLiveRing,
 } from "../src/client/session/live-ring";
-import { present } from "./values.fixture";
+import { present, playing } from "./values.fixture";
 
 const rate = 48_000;
 const chunkFrames = 240;
@@ -44,7 +44,7 @@ function play(sent: Sent[], frames: number) {
       left.subarray(frame, frame + quantum),
       right.subarray(frame, frame + quantum),
     ];
-    timeline.render(frame, output as unknown as Float32Array[]);
+    timeline.render(frame, playing<Float32Array[]>(output));
     addStats(stats, timeline.takeStats());
   }
   return { left, right, stats };

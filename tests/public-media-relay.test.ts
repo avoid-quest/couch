@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 
 import { createPassThrough } from "../src/server/pass-through";
-import { urlOf, present, statusOf, urisIn } from "./values.fixture";
+import { present, statusOf, urisIn, fetching } from "./values.fixture";
 
 const sourceOf = async (found: Promise<{ source: string }>) => {
   const { source } = await found;
@@ -54,16 +54,16 @@ function fixture() {
   const replies = new Map<string, (init?: RequestInit) => Response>();
   const requests: Array<{ url: string; headers: Headers }> = [];
   const probes: Array<{ url: string; headers: Headers }> = [];
-  const publicRequest = ((input, init) =>
+  const publicRequest = fetching((url, init) =>
     Promise.try(() => {
-      const url = urlOf(input);
       const headers = new Headers(init?.headers);
       (headers.has("origin") ? probes : requests).push({ url, headers });
       return (
         replies.get(url)?.(init) ??
         response(url, "bytes", { headers: { "Content-Type": "video/mp4" } })
       );
-    })) as typeof fetch;
+    })
+  );
   const stuck: string[] = [];
   const relay = createPassThrough(
     (id) => current.has(id),

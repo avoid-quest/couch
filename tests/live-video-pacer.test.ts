@@ -31,9 +31,8 @@ test("the pacer presents a lone first frame at the next display tick and release
     },
   });
   const scope = {
-    onmessage: undefined as unknown as (event: {
-      data: unknown;
-    }) => Promise<void>,
+    onmessage: (_event: { data: unknown }): Promise<void> =>
+      Promise.reject(new Error("The worker doesn't listen.")),
     requestAnimationFrame(draw: () => void) {
       tick = draw;
       return 1;

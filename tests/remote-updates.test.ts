@@ -8,7 +8,7 @@ import {
   parseUpdateOutcome,
   UPDATE_INTERRUPTS_PLAYBACK,
 } from "../src/shared/updates";
-import { present, statusOf } from "./values.fixture";
+import { present, statusOf, byName } from "./values.fixture";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -194,9 +194,10 @@ test("native replies are correlated and validate untrusted client state", async 
   updates.receive({ requestId: "stale", state });
   updates.receive({ requestId: present(sent[1]).id, state });
   expect(await second).toEqual(state);
-  updates.receive({
+  const receive = byName(updates, "receive");
+  receive({
     requestId: present(sent[0]).id,
-    state: { ...state, version: {} } as unknown as UpdateState,
+    state: { ...state, version: {} },
   });
   await first;
   const pending = expect(updates.request({ op: "read" })).rejects.toThrow(
@@ -232,7 +233,7 @@ test("malformed release strings in native replies cannot reach remote settings",
     },
   ]) {
     const result = updates.request({ op: "read" });
-    updates.receive({ requestId: id, state: invalid as UpdateState });
+    byName(updates, "receive")({ requestId: id, state: invalid });
     await expect(result).rejects.toThrow(
       new Error("Couch's updater didn't respond. Try again.")
     );

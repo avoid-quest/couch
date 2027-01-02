@@ -25,52 +25,41 @@ import lylSearch from "./fixtures/archives/lyl-search.json";
 import mixcloudCloudcasts from "./fixtures/archives/mixcloud-cloudcasts.json";
 import mixcloudPlaylists from "./fixtures/archives/mixcloud-playlists.json";
 import mixcloudUser from "./fixtures/archives/mixcloud-user.json";
-import { present } from "./values.fixture";
+import { present, fetching, jsonIn } from "./values.fixture";
 
 const realFetch = catalogueTransport.fetch;
 afterEach(() => {
   catalogueTransport.fetch = realFetch;
 });
-type Route = (url: URL, body: unknown) => Response | undefined;
+type Query = { query?: string; variables?: Record<string, unknown> };
+type Route = (url: URL, body?: Query) => Response | undefined;
 function serve(...routes: Route[]) {
   const asked: string[] = [];
-  catalogueTransport.fetch = (async (
-    input: string | URL | Request,
-    init: RequestInit = {}
-  ) => {
-    const rawUrl = input instanceof Request ? input.url : String(input);
-    const url = new URL(rawUrl);
+  catalogueTransport.fetch = fetching((asks, init) => {
+    const url = new URL(asks);
     asked.push(url.href);
-    const rawBody =
-      init.body ??
-      (input instanceof Request ? await input.clone().text() : undefined);
-    const text =
-      typeof rawBody === "string"
-        ? rawBody
-        : rawBody instanceof Uint8Array
-          ? new TextDecoder().decode(rawBody)
+    const body =
+      typeof init?.body === "string"
+        ? init.body
+        : init?.body instanceof Uint8Array
+          ? new TextDecoder().decode(init.body)
           : undefined;
-    const body = text ? JSON.parse(text) : undefined;
     for (const route of routes) {
-      const response = route(url, body);
+      const response = route(url, body ? jsonIn<Query>(body) : undefined);
       if (response) return response;
     }
     throw new TypeError(`Unexpected request ${url.href}`);
-  }) as typeof fetch;
+  });
   return asked;
 }
 const lylGraphql: Route = (url, body) => {
   if (url.href !== "https://strapi.lyl.live/graphql") return;
-  const { query, variables } = body as {
-    query: string;
-    variables: Record<string, unknown>;
-  };
+  const { query = "", variables = {} } = body ?? {};
   if (query.includes("showsByStyles"))
     return Response.json({ data: { showsByStyles: bailefunk.showsByStyles } });
-  const episodes =
-    bailefunk.episodesByShow[
-      variables.show as keyof typeof bailefunk.episodesByShow
-    ];
+  const episodes = Object.entries(bailefunk.episodesByShow).find(
+    ([show]) => show === variables.show
+  )?.[1];
   return Response.json({
     data: { episodesByShow: variables.start ? [] : episodes },
   });
@@ -294,7 +283,7 @@ test("an episode that hasn't aired yet isn't offered", async () => {
     startAt: "2999-01-01T00:00:00.000Z",
   };
   serve((_url, body) => {
-    const query = (body as { query?: string } | undefined)?.query ?? "";
+    const query = body?.query ?? "";
     if (query.includes("showBySlug"))
       return Response.json({
         data: {
@@ -340,13 +329,10 @@ test("Radio archives finds an episode by its DJ with or without accents, and nam
         : undefined,
     () => Response.json([])
   );
-  const page = (await browseArchives({ query: "dj ale" })) as {
-    warning?: string;
-    items: { url: string }[];
-  };
+  const page = await browseArchives({ query: "dj ale" });
   expect(asked).toContain("https://strapi.lyl.live/api/lyl/search?q=dj+ale");
   expect(present(page.items[0]).url).toBe("https://lyl.live/episode/dj-ale");
-  expect(page.warning).toBe("NTS didn't answer.");
+  expect(page).toHaveProperty("warning", "NTS didn't answer.");
 });
 
 test("an episode plays from the station's own file, else the recording its post embeds", async () => {

@@ -3,15 +3,16 @@ import { expect, test, jest } from "bun:test";
 import { gamepadReader } from "../src/client/gamepad";
 import { keyPresses } from "../src/client/key-presses";
 import type { NavigationKey } from "../src/shared/protocol";
+import { playing } from "./values.fixture";
 
 const pad = (pressed: number[] = [], axes = [0, 0], mapping = "standard") =>
-  ({
+  playing<Gamepad>({
     mapping,
     axes,
     buttons: Array.from({ length: 17 }, (_, index) => ({
       pressed: pressed.includes(index),
     })),
-  }) as unknown as Gamepad;
+  });
 
 function controller(wake = () => false) {
   const keys: NavigationKey[] = [];

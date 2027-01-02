@@ -12,7 +12,7 @@ import {
   readPicture,
   type Rgb,
 } from "../src/client/artwork-light";
-import { present } from "./values.fixture";
+import { present, fetching, replaced } from "./values.fixture";
 
 const quiet: Rgb = [161, 157, 151];
 
@@ -49,24 +49,24 @@ test("a film between black bars has the shape of its picture, and a dark one kee
 
 test("a read that failed isn't kept as no light: the next showing reads the picture again", async () => {
   const src = "https://example.test/cover.jpg";
-  const globals = globalThis as Record<string, unknown>;
-  const saved = {
-    fetch: globals.fetch,
-    createImageBitmap: globals.createImageBitmap,
-    document: globals.document,
-    ImageData: globals.ImageData,
-  };
   let reachable = false;
-  globals.fetch = () =>
+  using _fetch = replaced(globalThis, "fetch", () =>
     Promise.try(() => {
       if (!reachable) throw new TypeError("Failed to fetch");
       return new Response("picture");
-    });
-  globals.createImageBitmap = () => Promise.resolve({ close() {} });
-  globals.ImageData = class {
-    data = new Uint8ClampedArray(16 * 16 * 4);
-  };
-  globals.document = {
+    })
+  );
+  using _createImageBitmap = replaced(globalThis, "createImageBitmap", () =>
+    Promise.resolve({ close() {} })
+  );
+  using _ImageData = replaced(
+    globalThis,
+    "ImageData",
+    class {
+      data = new Uint8ClampedArray(16 * 16 * 4);
+    }
+  );
+  using _document = replaced(globalThis, "document", {
     createElement: () => ({
       getContext: () => ({
         drawImage() {},
@@ -79,48 +79,38 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
       }),
       toDataURL: () => "data:image/png;base64,blue",
     }),
-  };
-  try {
-    expect(await readArt(src)).toBeNull();
-    reachable = true;
-    const art = await readArt(src);
-    expect(art?.light).toStartWith("data:");
-  } finally {
-    Object.assign(globals, saved);
-  }
+  });
+  expect(await readArt(src)).toBeNull();
+  reachable = true;
+  const art = await readArt(src);
+  expect(art?.light).toStartWith("data:");
 });
 
 test("a picture of a kind Core never reads is asked for once, and has no light", async () => {
-  const globals = globalThis as Record<string, unknown>;
-  const saved = {
-    fetch: globals.fetch,
-    createImageBitmap: globals.createImageBitmap,
-  };
   let asked = 0;
-  globals.fetch = () =>
+  using _fetch = replaced(globalThis, "fetch", () =>
     Promise.try(() => {
       asked++;
       return Response.json(
         { error: "Couldn't read that picture." },
         { status: 415 }
       );
-    });
-  globals.createImageBitmap = () => Promise.resolve({ close() {} });
-  try {
-    const credentials = { origin: "http://couch.test", token: "token" };
-    for (let showing = 0; showing < 2; showing++)
-      expect(
-        await readArt("https://example.test/logo.svg", credentials)
-      ).toEqual({
+    })
+  );
+  using _createImageBitmap = replaced(globalThis, "createImageBitmap", () =>
+    Promise.resolve({ close() {} })
+  );
+  const credentials = { origin: "http://couch.test", token: "token" };
+  for (let showing = 0; showing < 2; showing++)
+    expect(await readArt("https://example.test/logo.svg", credentials)).toEqual(
+      {
         light: null,
         glare: { title: 1, top: 1 },
         crop: { across: 1, down: 1 },
         clear: false,
-      });
-    expect(asked).toBe(1);
-  } finally {
-    Object.assign(globals, saved);
-  }
+      }
+    );
+  expect(asked).toBe(1);
 });
 
 const settle = () => Bun.sleep(5);
@@ -130,11 +120,11 @@ test("pictures leave connections to Core for sound while their hosts don't answe
     answer: (response: Response | Promise<Response>) => void;
   }[] = [];
   const { fetch } = globalThis;
-  globalThis.fetch = ((url: string) => {
+  globalThis.fetch = fetching((url: string) => {
     const { promise, resolve: answer } = Promise.withResolvers<Response>();
     asked.push({ url, answer });
     return promise;
-  }) as typeof fetch;
+  });
   try {
     const credentials = { origin: "https://couch.test", token: "fixture" };
     const read = (name: number) => {

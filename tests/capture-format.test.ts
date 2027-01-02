@@ -15,7 +15,7 @@ import {
   nativeInputChannelOptions,
   nativeInputChannelPreference,
 } from "../src/shared/audio-settings";
-import { nothing } from "./values.fixture";
+import { nothing, standIn, replaced } from "./values.fixture";
 
 test("a native input's blocks fill Live's 5 ms Opus frame exactly, also where 128 was saved before", () => {
   expect(240 % nativeInputBufferFrames(defaultNativeInputBuffer)).toBe(0);
@@ -84,7 +84,7 @@ test("a browser ignoring the requested rate fails before upload and closes the p
   });
   try {
     await expect(
-      prepareCaptureAudio({} as MediaStreamTrack, true, 44100)
+      prepareCaptureAudio(standIn<MediaStreamTrack>({}), true, 44100)
     ).rejects.toThrow("48000 Hz instead of 44100 Hz");
     expect(observed.closed).toBe(1);
     expect(observed.canceled).toBe(1);
@@ -98,11 +98,6 @@ test("a browser ignoring the requested rate fails before upload and closes the p
 const frames = (start: (controller: ReadableStreamDefaultController) => void) =>
   new ReadableStream<AudioData>({ start });
 test("what a browser throws while it captures goes to the log, and a person reads a sentence", async () => {
-  const globals = globalThis as {
-    MediaStreamTrackProcessor?: unknown;
-    Worker: unknown;
-  };
-  const { MediaStreamTrackProcessor, Worker } = globals;
   const log = spyOn(console, "warn").mockImplementation(() => {});
   const thrown = new DOMException(
     "The track is not live.",
@@ -119,21 +114,29 @@ test("what a browser throws while it captures goes to the log, and a person read
         readable = frames((controller) => controller.error(thrown));
       },
     ]) {
-      globals.MediaStreamTrackProcessor = processor;
+      using _processor = replaced(
+        globalThis,
+        "MediaStreamTrackProcessor",
+        processor
+      );
       await expect(
-        prepareCaptureAudio({} as MediaStreamTrack, true)
+        prepareCaptureAudio(standIn<MediaStreamTrack>({}), true)
       ).rejects.toThrow(new Error("The sound couldn't start. Try again."));
     }
-    globals.Worker = class extends EventTarget {
-      postMessage() {
-        queueMicrotask(() =>
-          this.dispatchEvent(
-            new MessageEvent("message", { data: { ready: true } })
-          )
-        );
+    using _worker = replaced(
+      globalThis,
+      "Worker",
+      class extends EventTarget {
+        postMessage() {
+          queueMicrotask(() =>
+            this.dispatchEvent(
+              new MessageEvent("message", { data: { ready: true } })
+            )
+          );
+        }
+        terminate() {}
       }
-      terminate() {}
-    };
+    );
     const failed = Promise.withResolvers<Error>();
     uploadCaptureAudio(
       frames((controller) => controller.error(thrown)),
@@ -149,29 +152,21 @@ test("what a browser throws while it captures goes to the log, and a person read
     );
   } finally {
     log.mockRestore();
-    Object.assign(globals, { MediaStreamTrackProcessor, Worker });
   }
 });
 
 test("an input that can't do the chosen rate says so, where the browser gives no reason", async () => {
-  const globals = globalThis as { window?: unknown };
-  const { window } = globals;
-  const mediaDevices = Object.getOwnPropertyDescriptor(
-    navigator,
-    "mediaDevices"
-  );
   let refused = new DOMException("", "OverconstrainedError");
   let ask!: (command: object) => void;
   let answer: (value: { error?: string }) => void = nothing;
-  globals.window = {
+  using _window = replaced(globalThis, "window", {
     couchAudioCapture: {
       onCommand: (listener: typeof ask) => void (ask = listener),
       event: (value: { error?: string }) => answer(value),
     },
-  };
-  Object.defineProperty(navigator, "mediaDevices", {
-    configurable: true,
-    value: { getUserMedia: () => Promise.reject(refused) },
+  });
+  using _devices = replaced(navigator, "mediaDevices", {
+    getUserMedia: () => Promise.reject(refused),
   });
   const prepare = (sampleRate?: 44100) => {
     const { promise, resolve } = Promise.withResolvers<string | undefined>();
@@ -179,16 +174,9 @@ test("an input that can't do the chosen rate says so, where the browser gives no
     ask({ op: "prepare", request: 1, deviceId: "input", sampleRate });
     return promise;
   };
-  try {
-    await import("../src/client/session/native-audio");
-    expect(await prepare(44100)).toContain("Automatic");
-    expect(await prepare()).toBeTruthy();
-    refused = new DOMException("Permission denied", "NotAllowedError");
-    expect(await prepare(44100)).toBe("Permission denied");
-  } finally {
-    globals.window = window;
-    if (mediaDevices)
-      Object.defineProperty(navigator, "mediaDevices", mediaDevices);
-    else Reflect.deleteProperty(navigator, "mediaDevices");
-  }
+  await import("../src/client/session/native-audio");
+  expect(await prepare(44100)).toContain("Automatic");
+  expect(await prepare()).toBeTruthy();
+  refused = new DOMException("Permission denied", "NotAllowedError");
+  expect(await prepare(44100)).toBe("Permission denied");
 });

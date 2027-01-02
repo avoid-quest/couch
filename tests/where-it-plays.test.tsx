@@ -15,6 +15,7 @@ import {
   shown,
   until,
 } from "./drawn.fixture";
+import { standIn } from "./values.fixture";
 
 await loadDeviceId();
 pageWidth(390);
@@ -31,7 +32,7 @@ const devices = [
   },
 ];
 const waiting = (choosing: number, sharing = devices) =>
-  ({
+  standIn<ClientSessionState>({
     playback: "p",
     player: { playbackId: null },
     outputs: [],
@@ -59,7 +60,7 @@ const waiting = (choosing: number, sharing = devices) =>
         video: true,
       },
     ],
-  }) as unknown as ClientSessionState;
+  });
 
 type Chooser = { dismissed: string | null; requested?: string | null };
 const run = () => Promise.resolve(true);
@@ -116,7 +117,7 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
 });
 
 test("only a successful Play whose destination is the playing source's publisher asks this window to choose", () => {
-  const playing = {
+  const playing = standIn<ClientSessionState>({
     playback: "p",
     controlling: "tv",
     playbacks: [
@@ -128,7 +129,7 @@ test("only a successful Play whose destination is the playing source's publisher
       },
     ],
     liveSources: waiting(0).liveSources,
-  } as ClientSessionState;
+  });
   const before: ClientSessionState = {
     ...playing,
     playsOn: { deviceId: "mac" },

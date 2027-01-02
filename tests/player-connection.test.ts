@@ -1,19 +1,31 @@
 import { beforeEach, expect, jest, test } from "bun:test";
 
 import { parsePlayer } from "../src/server/validation";
+import type { LiveSelection } from "../src/shared/live-input";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
-import { present, storageIn, nothing } from "./values.fixture";
+import {
+  present,
+  storageIn,
+  nothing,
+  standIn,
+  playing,
+} from "./values.fixture";
 
+type Options = Parameters<
+  typeof import("../src/client/session/player-connection").connectPlayer
+>[0];
+type Live = Awaited<ReturnType<Options["openLive"]>>;
+type Loaded = Live & Awaited<ReturnType<NonNullable<Options["openPlayer"]>>>;
 const happened: string[] = [];
-let answers: PromiseWithResolvers<unknown>[] = [];
+let answers: PromiseWithResolvers<Loaded>[] = [];
 const loading = (part: string) => {
   happened.push(`load ${part}`);
-  const answer = Promise.withResolvers<unknown>();
+  const answer = Promise.withResolvers<Loaded>();
   answers.push(answer);
   return answer.promise;
 };
 const settle = () => Bun.sleep(1);
-const playing: PlayerState = {
+const nowPlaying: PlayerState = {
   playbackId: "a",
   status: "playing",
   buffering: false,
@@ -24,22 +36,22 @@ const playing: PlayerState = {
   error: null,
   speed: 1,
 };
-const renderer = {
+const renderer = playing<Loaded>({
   play: ({ type }: PlaybackCommand) => happened.push(`player ${type}`),
   connectRenderer: (report: (state: PlayerState) => void) => {
     happened.push("player reports");
-    report(playing);
+    report(nowPlaying);
     return () => happened.push("player stops");
   },
-};
-const live = {
+});
+const live = playing<Loaded>({
   play: (command: PlaybackCommand) => {
     const mine = command.type === "load" && !!command.livePeerId;
     if (mine) happened.push("live receives");
     return mine;
   },
   receive: ({ type }: { type: string }) => happened.push(`live ${type}`),
-};
+});
 const page = { hidden: false };
 Object.assign(globalThis, {
   document: page,
@@ -58,16 +70,16 @@ const connect = () =>
       ).not.toBeNull();
     },
     live: () => null,
-    openLive: () => loading("live") as Promise<never>,
-    openPlayer: () => loading("player") as Promise<never>,
+    openLive: () => loading("live"),
+    openPlayer: () => loading("player"),
   });
 const load = (playbackId: string, changes = {}) =>
-  ({
+  standIn<PlaybackCommand>({
     playbackId,
     source: "https://couch.example/a.mp3",
     type: "load",
     ...changes,
-  }) as PlaybackCommand;
+  });
 const told = () =>
   reports.map(({ playbackId, status }) => [playbackId, status]);
 beforeEach(() => {
@@ -161,9 +173,9 @@ test("in Safari an error waits until a page that is being left is gone, but not 
       },
     });
     for (let i = 0; i < 9; i++) await Promise.resolve();
-    const waiting = { ...playing, status: "loading" as const };
+    const waiting = { ...nowPlaying, status: "loading" as const };
     const broken = {
-      ...playing,
+      ...nowPlaying,
       error: "This media couldn't load.",
       status: "error" as const,
     };
@@ -176,7 +188,7 @@ test("in Safari an error waits until a page that is being left is gone, but not 
     jest.advanceTimersByTime(1_000);
     expect(told().at(-1)).toEqual(["a", "error"]);
     report(broken);
-    report(playing);
+    report(nowPlaying);
     jest.advanceTimersByTime(1_000);
     expect(told().at(-1)).toEqual(["a", "playing"]);
     page.hidden = true;
@@ -198,7 +210,9 @@ test("in Safari an error waits until a page that is being left is gone, but not 
 test("a shared screen's signals wait for the receiver that they are for", async () => {
   const player = connect();
   player.play(load("a", { livePeerId: "peer", liveSourceId: "screen" }));
-  player.receive({ type: "liveSignal" } as never);
+  player.receive(
+    standIn<Parameters<typeof player.receive>[0]>({ type: "liveSignal" })
+  );
   await settle();
   present(answers[0]).resolve(renderer);
   await settle();
@@ -226,25 +240,28 @@ test("nothing begins on a connection that is gone", async () => {
 });
 
 test("sharing that ends while live sharing still loads opens no picker and no microphone", async () => {
-  const sharer = {
+  const sharer = playing<Loaded>({
     audioInputs: () =>
       Promise.resolve(happened.push("asks for the microphone")),
     end: () => Promise.resolve(happened.push("ends")),
     start: () => Promise.resolve(happened.push("captures")),
-  } as never;
+  });
   let current: ReturnType<Parameters<typeof connectSharing>[0]["live"]> = null;
   const sharing = connectSharing({
     live: () => current,
-    openLive: () => loading("live") as Promise<never>,
+    openLive: () => loading("live"),
   });
-  const begun = [sharing.start({} as never), sharing.audioInputs(false)];
+  const begun = [
+    sharing.start(standIn<LiveSelection>({})),
+    sharing.audioInputs(false),
+  ];
   await sharing.end();
   current = sharer;
   for (const { resolve } of answers) resolve(sharer);
   const all = await Promise.allSettled(begun);
   expect(all.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
   expect(happened).toEqual(["load live", "load live"]);
-  const next = sharing.start({} as never);
+  const next = sharing.start(standIn<LiveSelection>({}));
   present(answers.at(-1)).resolve(sharer);
   await next;
   await sharing.end();

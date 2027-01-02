@@ -5,6 +5,7 @@ import { placeOf, playingElsewhere } from "../src/client/session/playing-now";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { LiveSource } from "../src/shared/live-input";
 import type { Output, PlaybackSummary } from "../src/shared/protocol";
+import { standIn } from "./values.fixture";
 
 const output = (deviceId: string, picture = false): Output => ({
   deviceId,
@@ -37,11 +38,11 @@ const found = (
   playbacks: PlaybackSummary[],
   liveSources: LiveSource[] = []
 ) => {
-  const state = {
+  const state = standIn<ClientSessionState>({
     playback: "mine",
     playbacks,
     liveSources,
-  } as ClientSessionState;
+  });
   const { playbacks: others, shares } = playingElsewhere(state, "here");
   return [
     ...others.map(({ playback }) => playback.id),
@@ -101,7 +102,7 @@ const playsNowOn = (
   playsOn = "here",
   off: string[] = []
 ) => {
-  const state = {
+  const state = standIn<ClientSessionState>({
     devices: ["kitchen", "tv", "here"].map((id) => ({
       id,
       name: `The ${id}`,
@@ -109,7 +110,7 @@ const playsNowOn = (
     })),
     playsOn: { deviceId: playsOn },
     playbacks: [{ id: "film", mode: "relaxed", status: "playing", outputs }],
-  } as ClientSessionState;
+  });
   const name = (ids: string[]) => placeName(state, ids, "here", "this phone");
   return {
     bar: name(placeOf(state, { outputs }, "here")),

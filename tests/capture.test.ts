@@ -10,7 +10,7 @@ import type {
 } from "electron";
 
 import type { CaptureSource } from "../src/shared/capture";
-import { present, standIn } from "./values.fixture";
+import { present, standIn, byName, playing } from "./values.fixture";
 
 const bundle = await Bun.build({
   entrypoints: ["app/capture.ts"],
@@ -56,7 +56,7 @@ function harness(
   const window = { id: 1 };
   const prompts: { parent: unknown; options: MessageBoxOptions }[] = [];
   const list = [screen, { id: "window:2:0", name: "Music app" }];
-  const module = { exports: {} as typeof import("../app/capture") };
+  const module = { exports: standIn<typeof import("../app/capture")>({}) };
   runInNewContext(code, {
     module,
     exports: module.exports,
@@ -219,13 +219,19 @@ test("capture preparation never grants another origin, frame, camera or app wind
     h.check("display-capture", {}, h.contents, "https://foreign.example")
   ).toBe(false);
   expect(
-    h.check("display-capture", {}, {
-      mainFrame: h.contents.mainFrame,
-    } as WebContents)
+    h.check(
+      "display-capture",
+      {},
+      standIn<WebContents>({
+        mainFrame: h.contents.mainFrame,
+      })
+    )
   ).toBe(false);
   expect(
     await h.display({
-      frame: { url: h.contents.mainFrame.url } as typeof h.contents.mainFrame,
+      frame: standIn<typeof h.contents.mainFrame>({
+        url: h.contents.mainFrame.url,
+      }),
     })
   ).toBeNull();
   expect(await h.display()).toEqual({ video: screen, audio: "loopback" });
@@ -304,7 +310,7 @@ test("a saved Couch address grants its window's origin and nothing else", async 
     "this computer's Couch"
   );
   for (const saved of [null, "not an address"]) {
-    h.selectCouch(saved as string);
+    byName(h, "selectCouch")(saved);
     h.navigate("https://couch.local:4100/");
     await expect(h.capture.sources()).rejects.toThrow("this computer's Couch");
     expect(
@@ -332,9 +338,7 @@ test("another Couch's page gets the microphone only after this computer's owner 
     "wasn't allowed"
   );
   expect(h.prompts).toHaveLength(1);
-  const [{ parent, options }] = h.prompts as [
-    { parent: unknown; options: MessageBoxOptions },
-  ];
+  const { parent, options } = present(h.prompts[0]);
   expect(parent).toBe(h.window);
   expect([options.defaultId, options.cancelId]).toEqual([0, 0]);
   expect(h.check("media", { mediaType: "audio" })).toBe(false);
@@ -373,19 +377,18 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   let answer = 0;
   const h = remote(() => Promise.resolve({ response: answer }));
   await h.capture.sources();
-  await h.capture.prepare({
+  const prepare = byName(h.capture, "prepare");
+  await prepare({
     kind: "screen",
     sourceId: screen.id,
     audio: true,
     name: "Couch's preview",
-  } as never);
+  });
   expect(h.prompts).toEqual([]);
   expect(await h.display({ userGesture: false })).toBeNull();
   expect(h.prompts).toEqual([]);
   expect(await h.display()).toBeNull();
-  const [{ parent, options }] = h.prompts as [
-    { parent: unknown; options: MessageBoxOptions },
-  ];
+  const { parent, options } = present(h.prompts[0]);
   expect(parent).toBe(h.window);
   expect(options.message).toContain("“Studio display”");
   expect([options.defaultId, options.cancelId]).toEqual([0, 0]);
@@ -520,7 +523,7 @@ function helperWindow(origin: string) {
     mainFrame: { url: `${origin}/capture-audio.html`, detached: false },
     isDestroyed: () => false,
   });
-  return { target, contents: target as unknown as WebContents };
+  return { target, contents: playing<WebContents>(target) };
 }
 
 test("the hidden browser capture frame receives only its owner's temporary microphone grant", async () => {

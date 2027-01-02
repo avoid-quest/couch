@@ -3,11 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { createGuardedFetch } from "../src/server/kit-video-transport";
 import { catalogueTransport } from "../src/server/providers/http";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
-import { urlOf, present } from "./values.fixture";
+import { urlOf, present, fetching, wrongly } from "./values.fixture";
 
-const neverFetch = (() => {
+const neverFetch = fetching(() => {
   throw new Error("Unexpected network request");
-}) as typeof fetch;
+});
 
 describe("routing and input validation", () => {
   test("returns undefined for non-Kit-video URLs without fetching", async () => {
@@ -33,8 +33,8 @@ describe("routing and input validation", () => {
       })
     ).rejects.toThrow(/can't play this link/u);
     await expect(
-      resolveKitVideo("https://www.twitch.tv/pgl", {
-        quality: "2160p" as never,
+      wrongly(resolveKitVideo, "https://www.twitch.tv/pgl", {
+        quality: "2160p",
         fetch: neverFetch,
       })
     ).rejects.toThrow(/quality isn't there/u);
@@ -54,19 +54,18 @@ describe("routing and input validation", () => {
 
 function redirectingSite(...locations: string[]) {
   const sent: { url: string; method?: string; headers: Headers }[] = [];
-  catalogueTransport.fetch = ((
-    url: string,
-    { method, headers, redirect }: RequestInit
-  ) =>
-    Promise.try(() => {
-      sent.push({ url, method, headers: new Headers(headers) });
-      const Location = locations[sent.length - 1];
-      if (Location && redirect === "error")
-        throw new TypeError("can't play a redirect");
-      return Location
-        ? new Response(null, { status: 302, headers: { Location } })
-        : new Response();
-    })) as typeof fetch;
+  catalogueTransport.fetch = fetching(
+    (url: string, { method, headers, redirect } = {}) =>
+      Promise.try(() => {
+        sent.push({ url, method, headers: new Headers(headers) });
+        const Location = locations[sent.length - 1];
+        if (Location && redirect === "error")
+          throw new TypeError("can't play a redirect");
+        return Location
+          ? new Response(null, { status: 302, headers: { Location } })
+          : new Response();
+      })
+  );
   return sent;
 }
 

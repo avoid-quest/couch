@@ -8,7 +8,7 @@ import {
 import { sourceItem } from "../src/server/providers/source";
 import { liveTwitchChannels } from "../src/server/providers/twitch";
 import type { ProviderItem } from "../src/shared/providers";
-import { bodyOf } from "./values.fixture";
+import { bodyOf, fetching } from "./values.fixture";
 
 const realFetch = catalogueTransport.fetch;
 afterEach(() => {
@@ -26,9 +26,9 @@ const channel = (login: string): ProviderItem => ({
 
 test("saved Twitch channels are asked about in one query and say whether they are live now", async () => {
   const asked: unknown[] = [];
-  catalogueTransport.fetch = (async (_url: string, init: RequestInit) => {
+  catalogueTransport.fetch = fetching(async (url, init) => {
     const { variables } = await bodyOf<{ variables: unknown }>(
-      new Request(_url, init)
+      new Request(url, init)
     );
     asked.push(variables);
     return Response.json({
@@ -46,7 +46,7 @@ test("saved Twitch channels are asked about in one query and say whether they ar
         ],
       },
     });
-  }) as typeof fetch;
+  });
   const now = await liveTwitchChannels([
     channel("live"),
     channel("asleep"),
@@ -70,16 +70,16 @@ test("saved Twitch channels are asked about in one query and say whether they ar
 
 test("more than 100 saved Twitch channels are asked about 100 at a time", async () => {
   const asked: string[][] = [];
-  catalogueTransport.fetch = (async (_url: string, init: RequestInit) => {
+  catalogueTransport.fetch = fetching(async (url, init) => {
     const { variables } = await bodyOf<{ variables: { logins: string[] } }>(
-      new Request(_url, init)
+      new Request(url, init)
     );
     const { logins } = variables;
     asked.push(logins);
     return Response.json({
       data: { users: logins.map((login) => ({ login, stream: null })) },
     });
-  }) as typeof fetch;
+  });
   const now = await liveTwitchChannels(
     Array.from({ length: 250 }, (_, index) => channel(`c${index}`))
   );
@@ -108,12 +108,12 @@ test("saved items keep what they were saved with when Twitch doesn't answer, and
         body: JSON.stringify({ item }),
       })
     );
-  const read = async () =>
-    (
-      (await bodyOf(
-        providers.handle(new Request("http://couch/api/providers/favorites"))
-      )) as { favorites: ProviderItem[] }
-    ).favorites;
+  const read = async () => {
+    const { favorites } = await bodyOf<{ favorites: ProviderItem[] }>(
+      providers.handle(new Request("http://couch/api/providers/favorites"))
+    );
+    return favorites;
+  };
   await post(channel("asleep"));
   const [favorites] = await Promise.all([read(), read()]);
   await read();

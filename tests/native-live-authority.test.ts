@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 
-import { present } from "./values.fixture";
+import { present, standIn, playing } from "./values.fixture";
 
 const bundle = await Bun.build({
   entrypoints: ["app/live-audio.ts"],
@@ -29,6 +29,11 @@ const format = {
   channels: 2,
   native: { requestedFrames: 120, reportedFrames: 256 },
 };
+type Given = Parameters<
+  (typeof import("../app/live-audio"))["createLiveAudio"]
+>;
+type Owner = NonNullable<ReturnType<Given[0]>>;
+type Capture = Given[1];
 const granted = () => Promise.resolve();
 function harness() {
   const owner = Object.assign(new EventEmitter(), {
@@ -39,7 +44,7 @@ function harness() {
   const calls = { consumed: 0, spawned: 0, stopped: 0, commands: 0 };
   let grant = granted;
   let signal: AbortSignal | undefined;
-  const module = { exports: {} as typeof import("../app/live-audio") };
+  const module = { exports: standIn<typeof import("../app/live-audio")>({}) };
   runInNewContext(code, {
     module,
     exports: module.exports,
@@ -74,7 +79,7 @@ function harness() {
             ]),
           nativeAudioInput: (...args: unknown[]) => {
             calls.spawned++;
-            signal = args[5] as AbortSignal;
+            signal = args[5] instanceof AbortSignal ? args[5] : undefined;
             return {
               prepare: () => Promise.resolve(format),
               stop: () =>
@@ -102,8 +107,8 @@ function harness() {
     clear: () => {},
   };
   const live = module.exports.createLiveAudio(
-    () => owner as never,
-    capture as never,
+    () => playing<Owner>(owner),
+    playing<Capture>(capture),
     "http://localhost:4100",
     () => "test-token",
     "/test/capture"

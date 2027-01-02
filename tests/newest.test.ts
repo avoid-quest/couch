@@ -9,6 +9,7 @@ import { catalogueTransport } from "../src/server/providers/http";
 import { newestYouTube } from "../src/server/providers/youtube";
 import { openDatabase } from "../src/server/sqlite";
 import type { ProviderItem } from "../src/shared/providers";
+import { bodyOf } from "./values.fixture";
 
 const titlesOf = async (found: Promise<{ titles: string[] }>) => {
   const { titles } = await found;
@@ -65,11 +66,10 @@ function couch(
     const response = await newest.handle(
       new Request("http://couch.test/api/new")
     );
-    const answer = await response.json();
-    const { items, isReading } = answer as {
+    const { items, isReading } = await bodyOf<{
       items: ProviderItem[];
       isReading: boolean;
-    };
+    }>(response);
     return {
       titles: items.map((item) => item.title),
       dates: items.map((item) => item.publishedAt),

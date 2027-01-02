@@ -9,9 +9,10 @@ import type {
   PlaybackSummary,
   PlayerState,
 } from "../src/shared/protocol";
+import { standIn } from "./values.fixture";
 
 const track = (kind: "audio" | "video") =>
-  ({ kind, selected: true }) as MediaTrack;
+  standIn<MediaTrack>({ kind, selected: true });
 type Plays = Pick<PlayerState, "status" | "tracks">;
 const song: Plays = { status: "playing", tracks: [track("audio")] };
 const film: Plays = {
@@ -19,7 +20,7 @@ const film: Plays = {
   tracks: [track("audio"), track("video")],
 };
 const loading: Plays = { status: "loading", tracks: [] };
-const playback = {} as PlaybackSummary;
+const playback = standIn<PlaybackSummary>({});
 
 const byHand = (player: Plays) => ({ ...player, isByHand: true });
 function opened(isTv: boolean, players: (Plays & { isByHand?: boolean })[]) {

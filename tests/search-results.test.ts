@@ -24,8 +24,8 @@ import {
 import { matchesHidden } from "../src/shared/hidden";
 import {
   providerNames,
-  type ProviderId,
   type ProviderItem,
+  isProviderId,
 } from "../src/shared/providers";
 import {
   radioMatches,
@@ -34,7 +34,7 @@ import {
 } from "../src/shared/radio";
 import answers from "./fixtures/search-answers.json";
 import { renderHook } from "./hook.fixture";
-import { present } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 test("one-character words participate in close and strong matches", () => {
   const x = searchRelevance("x");
@@ -143,7 +143,7 @@ test("title strength: the query itself, then every word, then some word", () => 
 });
 
 const hit = (source: string, title: string) =>
-  ({ id: `${source}:${title}`, source, title }) as SearchHit;
+  standIn<SearchHit>({ id: `${source}:${title}`, source, title });
 
 test("the same recording from several sources shows once, with the others in its meta", () => {
   const episode = {
@@ -259,20 +259,20 @@ const everything = { source: "All" };
 
 test("a copy out of the chosen kind never folds away the one in it", () => {
   const by = { title: "Kavinsky", url: "https://example.com/kavinsky" };
-  const film = {
+  const film: SearchHit = {
     ...hit("YouTube", "Night Drive"),
     kind: "Video",
     duration: 540,
     creator: by,
   };
-  const mix = {
+  const mix: SearchHit = {
     ...hit("SoundCloud", "Night Drive"),
     kind: "Music",
     duration: 541,
     creator: by,
   };
   const shown = (kind?: "mixes") =>
-    groupHits(summariesOf(film as SearchHit, mix as SearchHit), {
+    groupHits(summariesOf(film, mix), {
       query: "night drive",
       scope: { source: "All", kind },
     }).groups.flatMap(({ id, hits }) => hits.map((each) => [id, each.source]));
@@ -281,13 +281,13 @@ test("a copy out of the chosen kind never folds away the one in it", () => {
 });
 
 const albumBy = (source: string, title: string, by: string) =>
-  ({
+  standIn<SearchHit>({
     ...hit(source, title),
     kind: "Music",
     collection: source === "Bandcamp" ? "Album" : "List",
     url: `https://open.spotify.com/album/${title.replaceAll(" ", "").padEnd(22, "0")}`,
     meta: `${by} · ${source}`,
-  }) as SearchHit;
+  });
 test("a kind holds its best answers first, whoever they came from, and what shows stays first", () => {
   const hits = [
     albumBy("Bandcamp", "Mordechai", "Khruangbin"),
@@ -368,11 +368,11 @@ test("kinds show from the top down, and a slow source holds up only its own kind
 });
 
 test("a station matches every word of the query in any order, accents folded", () => {
-  const station = {
+  const station = standIn<RadioStation>({
     id: "lyl",
     name: "Lyl Radio",
     url: "https://example.com/live",
-  } as RadioStation;
+  });
   const show: RadioProgrammeDetails = {
     stationId: "lyl",
     provider: "radio",
@@ -505,36 +505,36 @@ test("Enter in Search opens the results for what was typed, and does a pasted li
 
 test("an artist search leads with the artist, not a radio archive's episode named after them", () => {
   const rank = topRank("nils frahm");
-  const artist = {
+  const artist = standIn<SearchHit>({
     ...hit("Spotify", "Nils Frahm"),
     kind: "Music",
     meta: "",
     collection: "Channel",
-  } as SearchHit;
-  const episode = {
+  });
+  const episode = standIn<SearchHit>({
     ...hit("Radio archives", "Nils Frahm"),
     kind: "Radio",
     meta: "NTS, 17 Oct 2013",
-  } as SearchHit;
+  });
   expect(rank(artist)).toBeGreaterThan(rank(episode));
   expect(rank(episode)).toBeGreaterThan(0);
-  const show = { ...episode, collection: "Programme" } as SearchHit;
+  const show = standIn<SearchHit>({ ...episode, collection: "Programme" });
   expect(rank(show)).toBe(rank({ ...show, source: "Mixcloud" }));
 });
 
 test("a playlist somebody named like the search leads neither a radio episode nor a show of that name", () => {
   const rank = topRank("dj ale");
   const episode = hit("Radio archives", "DJ Alé");
-  const show = { ...episode, collection: "List" } as SearchHit;
+  const show = standIn<SearchHit>({ ...episode, collection: "List" });
   const spotify = (kind: string) =>
-    ({
+    standIn<SearchHit>({
       ...hit("Spotify", "dj ale"),
       collection: "List",
       url: `https://open.spotify.com/${kind}/2enCZC6FjkZDdEW7rKBfw0`,
-    }) as SearchHit;
+    });
   for (const playlist of [
     spotify("playlist"),
-    { ...hit("SoundCloud", "dj ale"), collection: "List" } as SearchHit,
+    standIn<SearchHit>({ ...hit("SoundCloud", "dj ale"), collection: "List" }),
   ]) {
     expect(rank(playlist)).toBeLessThan(rank(episode));
     expect(rank(playlist)).toBeLessThan(rank(show));
@@ -548,40 +548,40 @@ const leads = (...hits: SearchHit[]) => [
   leadingHit(hits.toReversed(), "khruangbin"),
 ];
 test("the same hits lead with the same one whoever answered first, and the one shown stays on a tie", () => {
-  const channel = {
+  const channel = standIn<SearchHit>({
     ...hit("Twitch", "Khruangbin"),
     kind: "Channels",
     collection: "Channel",
     live: false,
-  } as SearchHit;
-  const artist = {
+  });
+  const artist = standIn<SearchHit>({
     ...hit("Spotify", "Khruangbin"),
     kind: "Music",
     collection: "List",
     url: "https://open.spotify.com/artist/2mVVjNmdjXZZDvhgQWiakk",
-  } as SearchHit;
-  const album = {
+  });
+  const album = standIn<SearchHit>({
     ...hit("Bandcamp", "Khruangbin"),
     kind: "Music",
     collection: "Album",
-  } as SearchHit;
-  const episode = {
+  });
+  const episode = standIn<SearchHit>({
     ...hit("Radio archives", "Khruangbin"),
     kind: "Music",
     live: false,
-  } as SearchHit;
-  const playlist = {
+  });
+  const playlist = standIn<SearchHit>({
     ...hit("Spotify", "Khruangbin"),
     kind: "Music",
     collection: "List",
     url: "https://open.spotify.com/playlist/2enCZC6FjkZDdEW7rKBfw0",
-  } as SearchHit;
+  });
   const live: SearchHit = { ...channel, live: true };
-  const song = {
+  const song = standIn<SearchHit>({
     ...hit("Spotify", "Friday Morning"),
     kind: "Music",
     meta: "Khruangbin · Spotify",
-  } as SearchHit;
+  });
   expect(leads(channel, artist)).toEqual([artist, artist]);
   expect(leads(live, artist)).toEqual([artist, artist]);
   expect(leads(artist, album)).toEqual([album, album]);
@@ -595,6 +595,11 @@ test("the same hits lead with the same one whoever answered first, and the one s
 
 type Answer = (string | number | boolean | null)[];
 const recorded: Record<string, Record<string, Answer[]>> = answers;
+const kindOf = (kind: unknown): ProviderItem["kind"] => {
+  if (kind === "media" || kind === "collection" || kind === "channel")
+    return kind;
+  throw new Error(`There is no ${String(kind)}.`);
+};
 const readAnswer = ([
   title,
   url,
@@ -606,7 +611,7 @@ const readAnswer = ([
 ]: Answer) => ({
   title: String(title),
   url: String(url),
-  kind: String(kind),
+  kind: kindOf(kind),
   creator: creator ? String(creator) : undefined,
   subtitle,
   duration: typeof duration === "number" ? duration : null,
@@ -623,11 +628,17 @@ function recordedHits(query: string, without: string[] = []) {
         const base = { id: `${id}:${index}`, title, url };
         if (id === "avoid" || id === "directory") {
           const source = id === "avoid" ? "avoid radio" : "Radio directory";
-          return { ...base, source, meta: source, kind: "Radio", live: true };
+          return standIn<SearchHit>({
+            ...base,
+            source,
+            meta: source,
+            kind: "Radio",
+            live: true,
+          });
         }
-        const provider = id as ProviderId;
-        const source = providerNames[provider];
-        return {
+        if (!isProviderId(id)) throw new Error(`There is no ${id}.`);
+        const source = providerNames[id];
+        return standIn<SearchHit>({
           ...base,
           source,
           meta: [subtitle, source].filter(Boolean).join(" · "),
@@ -638,17 +649,15 @@ function recordedHits(query: string, without: string[] = []) {
               : live
                 ? "Stream"
                 : "Video",
-          collection: collectionLabel({
-            provider,
-            kind,
-            url,
-          } as ProviderItem),
+          collection: collectionLabel(
+            standIn<ProviderItem>({ provider: id, kind, url })
+          ),
           creator: creator ? { title: creator, url } : undefined,
-          duration,
+          duration: duration ?? undefined,
           live,
-        };
+        });
       })
-    ) as SearchHit[];
+    );
   return groupHits(summariesOf(...hits), {
     query,
     scope: everything,
@@ -704,24 +713,23 @@ test("the slowest sources don't change what leads", () => {
 });
 
 test("the best match waits for artists and films, and then stays for the search", () => {
-  const song = {
+  const song = standIn<SearchHit>({
     ...hit("SoundCloud", "Radiohead"),
     kind: "Music",
     duration: 200,
-  } as SearchHit;
-  const artist = {
+  });
+  const artist = standIn<SearchHit>({
     ...hit("Spotify", "Radiohead"),
     kind: "Music",
     collection: "List",
     url: "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb",
-  } as SearchHit;
-  const works = ["Creep", "Karma Police"].map(
-    (title) =>
-      ({
-        ...hit("Spotify", title),
-        kind: "Music",
-        meta: "Radiohead · Spotify",
-      }) as SearchHit
+  });
+  const works = ["Creep", "Karma Police"].map((title) =>
+    standIn<SearchHit>({
+      ...hit("Spotify", title),
+      kind: "Music",
+      meta: "Radiohead · Spotify",
+    })
   );
   const all = [song, artist, ...works];
   const query = "radiohead";
@@ -747,21 +755,21 @@ test("the best match waits for artists and films, and then stays for the search"
 });
 
 const spotifyArtist = (title: string) =>
-  ({
+  standIn<SearchHit>({
     ...hit("Spotify", title),
     kind: "Music",
     collection: "List",
     url: "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb",
-  }) as SearchHit;
+  });
 const spotifySong = (title: string, by: string) =>
-  ({
+  standIn<SearchHit>({
     ...hit("Spotify", title),
     kind: "Music",
     meta: `${by} · Spotify`,
     duration: 200,
-  }) as SearchHit;
+  });
 const film = (title: string) =>
-  ({ ...hit("StreamingCommunity", title), kind: "Video" }) as SearchHit;
+  standIn<SearchHit>({ ...hit("StreamingCommunity", title), kind: "Video" });
 
 test("each rule of what leads holds against what the next ones would say", () => {
   const release = spotifySong("Glory Box", "Portishead");
@@ -786,11 +794,11 @@ test("each rule of what leads holds against what the next ones would say", () =>
 });
 
 test("the best match waits for the house's own lists, and not for a film site that hangs", () => {
-  const song = {
+  const song = standIn<SearchHit>({
     ...hit("SoundCloud", "NTS 2"),
     kind: "Music",
     duration: 200,
-  } as SearchHit;
+  });
   const query = "nts 2";
   for (const source of ["avoid radio", "Radio playlists", "Live TV"])
     expect(
@@ -836,19 +844,19 @@ test("what only the end of an address names is told apart", () => {
 const verb = (label: string) => ({ label, run: () => {} });
 test("what the house has comes first and once, and leads by its whole name", () => {
   const url = "https://soundcloud.com/khruangbin/texas-sun";
-  const online = {
+  const online = standIn<SearchHit>({
     ...hit("SoundCloud", "Texas Sun"),
     kind: "Music",
     url,
     duration: 252,
     actions: [verb("Play"), verb("Hide")],
-  } as SearchHit;
-  const own = {
+  });
+  const own = standIn<SearchHit>({
     ...online,
     id: "played:1",
     held: true,
     actions: [verb("Continue")],
-  } as SearchHit;
+  });
   const other: SearchHit = {
     ...own,
     id: "played:2",
@@ -893,14 +901,14 @@ const playable = (
   url: string,
   more: Partial<SearchHit> = {}
 ) =>
-  ({
+  standIn<SearchHit>({
     ...hit("StreamingCommunity", title),
     id,
     url,
     kind: "Video",
     actions: [{ label: "Play", run: () => {} }],
     ...more,
-  }) as SearchHit;
+  });
 const shownIds = (found: ReturnType<typeof groupHits>) =>
   found.groups.flatMap(({ id, hits }) =>
     hits.map((each) => `${id} ${each.id}`)
@@ -946,19 +954,19 @@ test("each played episode is its own, and a played film or a saved station stand
 });
 
 test("a song Couch identified isn't a result of its own search, and never leads one", () => {
-  const identified = {
+  const identified = standIn<SearchHit>({
     ...hit("", "Texas Sun"),
     id: "identified:1",
     kind: "Music",
     held: true,
     identified: true,
     creator: { title: "Khruangbin", url: "" },
-  } as SearchHit;
-  const song = {
+  });
+  const song = standIn<SearchHit>({
     ...hit("SoundCloud", "Texas Sun"),
     kind: "Music",
     duration: 252,
-  } as SearchHit;
+  });
   const search = (query: string) =>
     groupHits(summariesOf(song), { query, scope: everything }, [identified]);
   expect(shownIds(search("texas sun"))).toContain("house identified:1");
@@ -991,11 +999,11 @@ test("what the house played leads by its name, before a film and an artist of th
     kind: "Radio",
     live: true,
   });
-  const song = {
+  const song = standIn<SearchHit>({
     ...hit("Spotify", "NTS 2"),
     kind: "Music",
     duration: 200,
-  } as SearchHit;
+  });
   expect(leadingHit([song, station], "nts 2")).toBe(station);
   expect(
     bestMatch([own], { query: "heat", asking: ["Spotify"], elapsed: 0 })
@@ -1109,10 +1117,10 @@ test("what the house has of that name leads at every letter, while the history i
 
 test("an episode left halfway never leads, whoever answered first", () => {
   const house = [harbour("episode", { held: true, isEpisode: true })];
-  const other = {
+  const other = standIn<SearchHit>({
     ...hit("YouTube", "Harbour at night"),
     kind: "Video",
-  } as SearchHit;
+  });
   expect(firstDraw({ house })).toEqual({ best: undefined, below: ["episode"] });
   expect(firstDraw({ house, summaries: summariesOf(other) })).toEqual({
     best: other.id,
@@ -1129,10 +1137,10 @@ test("what leads still does once somebody saves it", () => {
   const query = "harbour";
   const online = { ...harbour("sc:7"), title: "Harbour Lights" };
   const saved: SearchHit = { ...online, id: "saved:7", held: true };
-  const other = {
+  const other = standIn<SearchHit>({
     ...hit("YouTube", "Harbour Lights live"),
     kind: "Video",
-  } as SearchHit;
+  });
   const before = { ids: [], best: online, isHeld: true };
   const { candidates } = whoMayLead([saved, other], { query, before });
   expect(
@@ -1204,11 +1212,11 @@ test("a saved station leads at once by the words of its name, before it could sh
 });
 
 test("a TV channel of the house leads by the words of its name", () => {
-  const channel = {
+  const channel = standIn<SearchHit>({
     ...hit("Live TV", "Rai 1 HD (1080p)"),
     kind: "Stream",
     live: true,
-  } as SearchHit;
+  });
   expect(leadingHit([...recordedHits("rai 1"), channel], "rai 1")).toBe(
     channel
   );

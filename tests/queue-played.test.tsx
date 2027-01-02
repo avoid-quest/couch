@@ -8,7 +8,7 @@ import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import { currentLine } from "../src/client/toasts";
 import type { HistoryItem } from "../src/shared/viewing";
-import { present, standIn } from "./values.fixture";
+import { present, standIn, fetching } from "./values.fixture";
 
 const session = standIn<SessionGateValue>({
   state: standIn<ClientSessionState>({
@@ -24,17 +24,17 @@ const refused = async (press: () => void) => {
 };
 test("Try again after a refused Play next puts the item next, not last", async () => {
   const asked: unknown[] = [];
-  const core = spyOn(globalThis, "fetch").mockImplementation(((
-    _input: string,
-    init: RequestInit = {}
-  ) =>
-    Promise.try(() => {
-      asked.push(JSON.parse(String(init.body)).placement);
-      return Response.json(
-        { error: "Up next is full (500). Remove some first." },
-        { status: 409 }
-      );
-    })) as typeof fetch);
+  const core = spyOn(globalThis, "fetch").mockImplementation(
+    fetching((_input: string, init: RequestInit = {}) =>
+      Promise.try(() => {
+        asked.push(JSON.parse(String(init.body)).placement);
+        return Response.json(
+          { error: "Up next is full (500). Remove some first." },
+          { status: 409 }
+        );
+      })
+    )
+  );
   let queue!: ReturnType<typeof useQueuePlayed>;
   function Screen() {
     queue = useQueuePlayed({ origin: "http://couch", token: "test" });
@@ -46,7 +46,7 @@ test("Try again after a refused Play next puts the item next, not last", async (
     </SessionGateContext>
   );
   await refused(() =>
-    queue({ mediaId: "film", title: "Film" } as HistoryItem, "next")
+    queue(standIn<HistoryItem>({ mediaId: "film", title: "Film" }), "next")
   );
   await refused(() => present(present(currentLine()).action).run());
   expect(asked).toEqual(["next", "next"]);

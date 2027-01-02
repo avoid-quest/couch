@@ -2,7 +2,7 @@ import "./vite-url.fixture";
 import { expect, test } from "bun:test";
 import { createRequire } from "node:module";
 
-import { present } from "./values.fixture";
+import { present, onceMore } from "./values.fixture";
 
 const require = createRequire(import.meta.url);
 const file = (name: string) => require.resolve(`opus-encdec/dist/${name}`);
@@ -38,8 +38,7 @@ async function encode(
       "libopus-encoder.wasm.min.wasm": file("libopus-encoder.wasm.min.wasm"),
     },
   });
-  const lib =
-    require("opus-encdec/dist/libopus-encoder.wasm.min.js") as Encoder;
+  const lib = await onceMore<Encoder>(file("libopus-encoder.wasm.min.js"));
   if (!lib.isReady) {
     const ready = Promise.withResolvers<void>();
     lib.onready = ready.resolve;

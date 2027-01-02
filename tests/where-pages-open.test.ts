@@ -9,6 +9,7 @@ import { tabToOpen } from "../src/client/sections/saved/saved-tabs";
 import { archiveOf } from "../src/client/show-archive";
 import type { ProviderItem } from "../src/shared/providers";
 import type { HistoryItem } from "../src/shared/viewing";
+import { standIn } from "./values.fixture";
 
 const channel = "https://www.youtube.com/@example";
 const part = (title: string, url: string) =>
@@ -22,7 +23,7 @@ const part = (title: string, url: string) =>
 const videos = part("Videos", `${channel}/videos`),
   shorts = part("Shorts", `${channel}/shorts`);
 const playedFrom = (url: string) =>
-  ({ collection: { title: "", url } }) as HistoryItem;
+  standIn<HistoryItem>({ collection: { title: "", url } });
 
 test("a channel opens on its videos, and a series on the season somebody is in", () => {
   expect(partToOpen([videos, shorts], [])).toBe(videos.url);
@@ -65,9 +66,9 @@ test("a show's title leads to all its episodes; an episode of nobody's show lead
 });
 
 const from = (title: string, id: string) =>
-  ({
+  standIn<HistoryItem>({
     creator: { title, url: `https://www.youtube.com/channel/${id}` },
-  }) as HistoryItem;
+  });
 test("Search leads with the channel that is asked for by name and watched often, not with the one watched most", () => {
   const often = from("Harbour Films", "UC1111111111111111111111");
   const most = from("Kitchen Radio", "UC2222222222222222222222");

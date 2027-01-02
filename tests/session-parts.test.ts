@@ -7,19 +7,21 @@ import {
   createSessionParts,
   editOf,
 } from "../src/shared/session-parts";
-import { present } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 test("a part after a clock message carries the clock's anchor, not the older one", () => {
   const parts = createSessionParts();
-  const playback = {
+  const playback = standIn<
+    Extract<ServerMessage, { type: "playback" }>["playback"]
+  >({
     currentEntryId: null,
     queueCursorEntryId: null,
     player: { playbackId: "p", status: "playing", position: 10, duration: 100 },
     positionAt: 1_000,
-  } as Extract<ServerMessage, { type: "playback" }>["playback"];
+  });
   parts({
     type: "couch",
-    couch: {} as Extract<ServerMessage, { type: "couch" }>["couch"],
+    couch: standIn<Extract<ServerMessage, { type: "couch" }>["couch"]>({}),
   });
   parts({ type: "playback", playback });
   parts({ type: "outputs", outputs: [] });
@@ -44,11 +46,11 @@ const seen = (state: ReturnType<ReturnType<typeof createSessionParts>>) =>
 test("a queue waits for the Playback that follows it, and stays until another comes", () => {
   type Playback = Extract<ServerMessage, { type: "playback" }>["playback"];
   const at = (currentEntryId: string) =>
-    ({ currentEntryId, player: {} }) as Playback;
+    standIn<Playback>({ currentEntryId, player: {} });
   const parts = createSessionParts();
   parts({
     type: "couch",
-    couch: {} as Extract<ServerMessage, { type: "couch" }>["couch"],
+    couch: standIn<Extract<ServerMessage, { type: "couch" }>["couch"]>({}),
   });
   parts({ type: "outputs", outputs: [] });
   expect(parts({ type: "queue", queue: queue("a", "b") })).toBeNull();
@@ -94,10 +96,10 @@ test("an edit gives exactly the new text, whatever moved, and only what changed 
 });
 
 const part = (...names: string[]) =>
-  ({
+  standIn<Extract<ServerMessage, { type: "outputs" }>>({
     type: "outputs",
     outputs: names.map((deviceId) => ({ deviceId })),
-  }) as Extract<ServerMessage, { type: "outputs" }>;
+  });
 const change = (from: ServerMessage, to: ServerMessage) =>
   JSON.stringify({
     type: "edit",

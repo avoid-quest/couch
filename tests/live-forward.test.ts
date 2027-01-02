@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { createForwarder } from "../src/server/live-forward";
 import { runHelperScript } from "./helper-script.fixture";
+import { jsonIn } from "./values.fixture";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -39,7 +40,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
       ? readFileSync(log, "utf8")
           .split("\n")
           .slice(0, -1)
-          .map((line) => JSON.parse(line) as { op: string; peer: string })
+          .map((line) => jsonIn<{ op: string; peer: string }>(line))
       : [];
   return { executable, commands };
 };

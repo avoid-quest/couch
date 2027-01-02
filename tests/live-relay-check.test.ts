@@ -39,8 +39,7 @@ test("relay check requires an allocated relay candidate, releases its peer, and 
       this.closed = true;
     }
   }
-  globalThis.RTCPeerConnection =
-    FakePeer as unknown as typeof RTCPeerConnection;
+  Object.assign(globalThis, { RTCPeerConnection: FakePeer });
   try {
     await checkLiveRelay(relay);
     expect(present(peers[0]).configuration).toEqual({ iceServers: [relay] });

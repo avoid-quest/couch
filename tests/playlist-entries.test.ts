@@ -174,10 +174,10 @@ test("a list none of whose entries can be read is hidden, and nothing is saved o
     db.query(
       "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, ?)"
     ).run(id, id, id, entries);
-  const shown = async () =>
-    (
-      await lists.handle(new Request("http://couch/api/playlists"))
-    ).json() as Promise<{ playlists: { id: string; entryCount: number }[] }>;
+  const shown = () =>
+    bodyOf<{ playlists: { id: string; entryCount: number }[] }>(
+      lists.handle(new Request("http://couch/api/playlists"))
+    );
   expect(
     (await shown()).playlists.map(({ id, entryCount }) => [id, entryCount])
   ).toEqual([["empty", 0]]);
