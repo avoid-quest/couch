@@ -70,9 +70,6 @@
     "src/server/session.ts",
     "src/server/sound-routing.ts"
   ],
-  "import/no-duplicates": [
-    "app/main.ts"
-  ],
   "no-await-in-loop": [
     "app/live-output.ts",
     "app/main.ts",
@@ -467,7 +464,6 @@
     "app/main.ts",
     "app/native-audio-input.ts",
     "app/native-capture.ts",
-    "app/native-input-process.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live-feed.ts",
     "src/client/session/live-opus.ts",
@@ -499,9 +495,6 @@
   ],
   "typescript/no-deprecated": [
     "src/server/scheduled-audio.ts"
-  ],
-  "typescript/no-floating-promises": [
-    "app/live-audio.ts"
   ],
   "typescript/no-meaningless-void-operator": [
     "app/main.ts",
@@ -561,7 +554,6 @@
   "typescript/no-unsafe-argument": [
     "app/main.ts",
     "app/native-capture.ts",
-    "app/native-input-process.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live-route.ts",
@@ -576,7 +568,6 @@
   "typescript/no-unsafe-assignment": [
     "app/main.ts",
     "app/native-capture.ts",
-    "app/native-input-process.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live.ts",
     "src/client/session/sendspin.ts",
@@ -591,7 +582,6 @@
   "typescript/no-unsafe-member-access": [
     "app/main.ts",
     "app/native-capture.ts",
-    "app/native-input-process.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live-route.ts",
     "src/client/session/live.ts",
@@ -631,7 +621,6 @@
     "src/server/session.ts"
   ],
   "typescript/unbound-method": [
-    "app/live-output.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live-sources.ts",
     "src/client/session/room-arrivals.ts",

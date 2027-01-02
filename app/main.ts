@@ -38,8 +38,11 @@ import {
   type UtilityProcess,
 } from "electron";
 
-import type { AppMode } from "../src/shared/app-bridge";
-import { isTrayStatus, type TrayAction } from "../src/shared/app-bridge";
+import {
+  isTrayStatus,
+  type AppMode,
+  type TrayAction,
+} from "../src/shared/app-bridge";
 import {
   defaultDeviceSharing,
   isDeviceSharing,
