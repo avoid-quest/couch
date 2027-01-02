@@ -1,71 +1,37 @@
 import { useEffect, useEffectEvent } from "react";
 
 import type { NavigationKey } from "../shared/protocol";
+import {
+  allOf,
+  asRemote,
+  box,
+  controlsIn,
+  entry,
+  focus,
+  isLocalOnly,
+  lastVisible,
+  navigationScope,
+  portals,
+  rendered,
+  sliders,
+  visible,
+} from "./focus-controls";
 import { startHold } from "./hold";
+import { moveFocus } from "./move-focus";
 import { isTvPresentation } from "./session/presentation";
 import { isInNotice } from "./toasts";
 
-const focusable =
-  'button, a[href], input, select, textarea, [tabindex="0"], [role="option"], [role^="menuitem"]';
-const portals =
-  '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"]';
+export { sliders } from "./focus-controls";
 export const isByKeys = () =>
   document.documentElement.hasAttribute("data-keyboard");
 export const openLayer =
   ':is([role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="popover-content"], [data-slot="select-content"])[data-open]';
-export const sliders = '[role="slider"], input[type="range"]';
-const localOnly = "[data-tv-local-only], .tv-local-only";
-const lineAtTop = '[data-notice="top"]';
-const navigationRow = '[data-nav-row], [data-slot="field"]';
-let remoteNavigation = false;
 let adjusting: HTMLElement | null = null;
 export function adjust(fader: HTMLElement | null) {
   adjusting?.removeAttribute("data-adjusting");
   adjusting = fader;
   fader?.setAttribute("data-adjusting", "");
 }
-const rendered = (element: HTMLElement) =>
-  !element.closest('[hidden], [data-closed]:not([data-slot="collapsible"])') &&
-  element.getClientRects().length > 0 &&
-  getComputedStyle(element).visibility !== "hidden";
-const visible = (element: HTMLElement) =>
-  rendered(element) &&
-  !element.closest('[inert], [aria-hidden="true"]') &&
-  !element.matches(':disabled, [aria-disabled="true"]');
-const lastVisible = (selector: string) =>
-  [...document.querySelectorAll<HTMLElement>(selector)].filter(visible).at(-1);
-const navigationScope = () =>
-  lastVisible(portals) ??
-  lastVisible("[data-tv-navigation-scope]") ??
-  document.querySelector<HTMLElement>(".watch-mode") ??
-  document.body;
-const controlsIn = (scope: HTMLElement) =>
-  [...scope.querySelectorAll<HTMLElement>(focusable)].filter(
-    (element) =>
-      visible(element) &&
-      !element.closest(lineAtTop) &&
-      (!remoteNavigation || !element.closest(localOnly)) &&
-      !element.matches('[role="tablist"], [role="tabpanel"]') &&
-      (element.tabIndex >= 0 ||
-        element.matches('[role="option"], [role^="menuitem"]'))
-  );
-const entry = (controls: HTMLElement[]) =>
-  controls.find((element) => element.matches("[data-page-first]")) ??
-  controls.find((element) => element.closest("[data-page]")) ??
-  controls[0];
-
-const box = (element: Element) =>
-  (
-    element.closest(':is([data-slot="slider"], [data-slot="seek-bar"])') ??
-    element
-  ).getBoundingClientRect();
-
-function focus(element: HTMLElement | undefined) {
-  if (!element) return;
-  element.focus({ preventScroll: true });
-  element.scrollIntoView({ block: "nearest", inline: "nearest" });
-}
-
 export function returnFocus({
   target,
   relatedTarget,
@@ -143,211 +109,6 @@ export function focusPageControl(scope: HTMLElement) {
   );
 }
 
-function moveFocus(key: string) {
-  const scope = navigationScope();
-  const controls = controlsIn(scope);
-  const active = document.activeElement;
-  if (active instanceof HTMLElement && active.closest(lineAtTop)) {
-    const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
-    const buttons = [
-      ...document.querySelectorAll<HTMLElement>(`${lineAtTop} button`),
-    ];
-    const beside = step ? buttons[buttons.indexOf(active) + step] : undefined;
-    if (beside) focus(beside);
-    else active.blur();
-    return;
-  }
-  if (
-    !(active instanceof HTMLElement) ||
-    !scope.contains(active) ||
-    !visible(active) ||
-    active === scope ||
-    (remoteNavigation && active.closest(localOnly))
-  ) {
-    focus(entry(controls));
-    return;
-  }
-  if (key === "ArrowDown" && active.closest(".app-header-controls")) {
-    const first = [
-      ...scope.querySelectorAll<HTMLElement>("[data-page-first]"),
-    ].find(
-      (element) =>
-        visible(element) && (!remoteNavigation || !element.closest(localOnly))
-    );
-    if (first) {
-      focus(first);
-      return;
-    }
-  }
-  if (key === "ArrowDown" && active.closest(`.player-page :is(${sliders})`)) {
-    const play = scope.querySelector<HTMLElement>(
-      ".player-page [data-play-button]"
-    );
-    if (play && visible(play)) {
-      focus(play);
-      return;
-    }
-  }
-  const page = active.closest("[data-page]");
-  const content = page?.querySelector<HTMLElement>("[data-nav-content]");
-  if (key === "ArrowRight" && active.closest("[data-nav-rail]") && content) {
-    focus(entry(controls.filter((element) => content.contains(element))));
-    return;
-  }
-  const from = box(active);
-  const horizontal = key === "ArrowLeft" || key === "ArrowRight";
-  const own = active.closest(navigationRow);
-  const inBar = active.closest("[data-now-playing]");
-  const row = (key === "ArrowRight" && own) || (horizontal && inBar) || null;
-  const destinations = row
-    ? controls.filter((element) => row.contains(element))
-    : !horizontal && content?.contains(active)
-      ? controls.filter((element) => !element.closest("[data-nav-rail]"))
-      : controls;
-  const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
-  const cx = from.x + from.width / 2,
-    cy = from.y + from.height / 2;
-  const past = (to: DOMRect) =>
-    sign < 0 ? from.top - to.bottom : to.top - from.bottom;
-  const sideways = (to: DOMRect) => {
-    const gap = horizontal
-      ? Math.max(to.top - from.bottom, from.top - to.bottom)
-      : Math.max(to.left - from.right, from.left - to.right);
-    return gap < 0 ? 0 : gap * 2 + 1000;
-  };
-  const bar =
-    key === "ArrowUp"
-      ? ".app-header-controls"
-      : key === "ArrowDown"
-        ? ".app-footer"
-        : null;
-  const later = bar && !active.closest(bar) ? bar : null;
-  const below = (element: HTMLElement) => {
-    const to = box(element);
-    return to.y + to.height / 2 > cy + 1;
-  };
-  const last = (element: HTMLElement) => {
-    if (later && element.closest(later)) return true;
-    const strip = key === "ArrowUp" ? element.closest(".strip") : null;
-    if (strip && !strip.contains(active)) {
-      const stripPage = strip.closest("[data-page]");
-      return destinations.some(
-        (other) =>
-          other !== active &&
-          !!stripPage?.contains(other) &&
-          strip.compareDocumentPosition(other) ===
-            Node.DOCUMENT_POSITION_FOLLOWING &&
-          past(box(other)) >= 0
-      );
-    }
-    const footer =
-      key === "ArrowDown"
-        ? element.closest<HTMLElement>("[data-nav-footer]")
-        : null;
-    return (
-      !!footer &&
-      !footer.contains(active) &&
-      destinations.some(
-        (other) =>
-          !footer.contains(other) &&
-          footer.parentElement?.contains(other) &&
-          below(other)
-      )
-    );
-  };
-  const wait = (element: HTMLElement) =>
-    (last(element) ? 100_000 : 0) +
-    (inBar && !inBar.contains(element) ? 50_000 : 0);
-  const ahead = (among: HTMLElement[]) =>
-    among
-      .filter((element) => element !== active)
-      .map((element) => {
-        const to = box(element);
-        const dx = to.x + to.width / 2 - cx,
-          dy = to.y + to.height / 2 - cy;
-        const forward = (horizontal ? dx : dy) * sign;
-        const penalty = sideways(to);
-        const beside = horizontal
-          ? to.bottom <= from.top || to.top >= from.bottom
-          : !!own?.contains(element) && (past(to) < 0 || penalty > 0);
-        return {
-          element,
-          forward,
-          beside,
-          score: forward + penalty + wait(element),
-        };
-      })
-      .filter((candidate) => candidate.forward > 1)
-      .toSorted((a, b) => a.score - b.score);
-  const inLine = (all: ReturnType<typeof ahead>) =>
-    all.filter((candidate) => !candidate.beside);
-  const forwards = ahead(destinations);
-  let candidates = inLine(forwards);
-  if (row && !inBar && !candidates.length)
-    candidates = forwards.length
-      ? forwards
-      : inLine(
-          ahead(
-            controls.filter((element) => row.parentElement?.contains(element))
-          )
-        );
-  const reach =
-    !horizontal && (own || content?.contains(active))
-      ? candidates.map((candidate) => {
-          const candidateRow =
-            candidate.element.closest<HTMLElement>(navigationRow);
-          const unit =
-              candidateRow && !candidateRow.contains(active)
-                ? candidateRow
-                : null,
-            to = box(unit ?? candidate.element);
-          const sameColumn =
-            content?.contains(active) && content.contains(candidate.element);
-          return {
-            row: unit,
-            edge:
-              Math.max(0, past(to)) +
-              (sameColumn ? 0 : sideways(to)) +
-              wait(candidate.element),
-          };
-        })
-      : [];
-  let nearest = 0;
-  for (const [index, unit] of reach.entries())
-    if (unit.edge < (reach[nearest]?.edge ?? Infinity)) nearest = index;
-  const next = reach[nearest]?.row;
-  const best = next
-    ? candidates.find((candidate) => next.contains(candidate.element))
-    : candidates[nearest];
-  const rail =
-    key === "ArrowLeft" &&
-    content?.contains(active) &&
-    !content.contains(best?.element ?? null)
-      ? controls.find((element) =>
-          element.matches('[data-nav-rail] [aria-current="page"]')
-        )
-      : undefined;
-  const tab =
-    key === "ArrowUp" && later && best?.element.closest(later)
-      ? [
-          ...scope.querySelectorAll<HTMLElement>(
-            '.app-header-controls [aria-current="page"]'
-          ),
-        ].find(visible)
-      : undefined;
-  const notice =
-    key === "ArrowUp" && !best
-      ? [
-          ...document.querySelectorAll<HTMLElement>("[data-notice] button"),
-        ].find(
-          (element) =>
-            visible(element) &&
-            (!remoteNavigation || !element.closest(localOnly))
-        )
-      : undefined;
-  focus(rail ?? tab ?? best?.element ?? notice);
-}
-
 const openItemMenu = (target: HTMLElement) =>
   target.dispatchEvent(
     new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
@@ -363,231 +124,229 @@ function sendKey(target: HTMLElement, key: string) {
   );
 }
 
-export function applyTvNavigation(key: NavigationKey, remote = true) {
-  if (key === "home" || key === "info") return false;
-  if (
-    remote &&
-    key !== "back" &&
-    [...document.querySelectorAll<HTMLElement>(portals)].some(
-      (element) => element.closest(localOnly) && rendered(element)
-    )
-  )
-    return true;
-  const ok = key === "select" || key === "menu";
-  const previous = remoteNavigation;
-  remoteNavigation = remote;
-  try {
-    document.documentElement.setAttribute("data-keyboard", "");
-    const scope = navigationScope();
-    const picture = scope.querySelector<HTMLElement>("[data-player-surface]");
-    const isOnPicture =
-      document.activeElement === picture ||
-      (document.activeElement === document.body &&
-        !!scope.querySelector("[data-player-band][inert]"));
-    if (key !== "back" && picture && isOnPicture) {
-      sendKey(
-        picture,
-        ok
-          ? "Enter"
-          : {
-              up: "ArrowUp",
-              down: "ArrowDown",
-              left: "ArrowLeft",
-              right: "ArrowRight",
-            }[key]
-      );
-      return true;
-    }
-    let target =
-      document.activeElement instanceof HTMLElement &&
-      scope.contains(document.activeElement) &&
-      visible(document.activeElement)
-        ? document.activeElement
-        : null;
-    if (remote && key !== "back" && target?.closest(localOnly)) {
-      if (ok) return true;
-      const tablist = target.closest('[role="tablist"]');
-      if (
-        tablist &&
-        target.matches('[role="tab"]') &&
-        (key === "left" || key === "right")
-      ) {
-        const tabs = [...tablist.querySelectorAll<HTMLElement>('[role="tab"]')];
-        const index = tabs.indexOf(target),
-          direction = key === "left" ? -1 : 1;
-        for (let step = 1; step < tabs.length; step++) {
-          const candidate =
-            tabs[(index + direction * step + tabs.length) % tabs.length];
-          if (
-            candidate &&
-            visible(candidate) &&
-            !candidate.closest(localOnly)
-          ) {
-            focus(candidate);
-            return true;
-          }
-        }
-      }
-      target = null;
-    }
-    if (!target || target === scope) {
-      target = entry(controlsIn(scope)) ?? scope;
-      focus(target);
-      if (!ok && key !== "back") return true;
-    }
-    if (key === "back") {
-      sendKey(target, "Escape");
-    } else if (key === "menu" && target.matches("[data-item-menu]")) {
-      sendKey(target, "ContextMenu");
-      openItemMenu(target);
-    } else if (ok) {
-      if (
-        target.closest(
-          'input[role="combobox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], input[type="range"], [aria-roledescription="sortable"]'
-        )
-      )
-        sendKey(target, "Enter");
-      else target.click();
-    } else {
-      const arrow = {
-        up: "ArrowUp",
-        down: "ArrowDown",
-        left: "ArrowLeft",
-        right: "ArrowRight",
-      }[key];
-      const slider = target.closest(sliders);
-      const crossSlider =
-        slider &&
-        (slider.getAttribute("aria-orientation") === "vertical"
-          ? key === "left" || key === "right"
-          : key === "up" || key === "down");
-      if (
-        crossSlider ||
-        target.closest(
-          '[role="combobox"][aria-expanded="false"], input:not([role="combobox"], [type="range"]), textarea, [contenteditable="true"]'
-        )
-      )
-        moveFocus(arrow);
-      else sendKey(target, arrow);
-    }
-    return true;
-  } finally {
-    remoteNavigation = previous;
-  }
+const arrows = {
+  up: "ArrowUp",
+  down: "ArrowDown",
+  left: "ArrowLeft",
+  right: "ArrowRight",
+} as const;
+type Arrow = keyof typeof arrows;
+type TvKey = Exclude<NavigationKey, "home" | "info" | "back">;
+const isArrow = (key: TvKey): key is Arrow => key in arrows;
+const takesEnter =
+  'input[role="combobox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], input[type="range"], [aria-roledescription="sortable"]';
+const takesText =
+  '[role="combobox"][aria-expanded="false"], input:not([role="combobox"], [type="range"]), textarea, [contenteditable="true"]';
+const isUpright = (slider: Element | null | undefined) =>
+  slider?.getAttribute("aria-orientation") === "vertical";
+
+function focusedIn(scope: HTMLElement) {
+  const active = document.activeElement;
+  return active instanceof HTMLElement &&
+    scope.contains(active) &&
+    visible(active)
+    ? active
+    : undefined;
 }
 
-export function useNavigation(onBack: () => void) {
-  const back = useEffectEvent(onBack);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Keys, pointers and the remote reach the page as events on the window.
-  useEffect(() => {
-    const keyboard = () =>
-      document.documentElement.setAttribute("data-keyboard", "");
-    const pointer = () =>
-      document.documentElement.removeAttribute("data-keyboard");
-    const normalizeBack = (event: KeyboardEvent) => {
-      if (
-        event.key !== "BrowserBack" ||
-        !isTvPresentation() ||
-        event.defaultPrevented
-      )
-        return;
-      event.preventDefault();
-      event.stopPropagation();
-      sendKey(
-        event.target instanceof HTMLElement ? event.target : document.body,
-        "Escape"
-      );
-    };
-    const leave = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.shiftKey ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey
-      )
-        return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const tv = isTvPresentation();
-      const slider = target?.closest<HTMLElement>(sliders);
-      const upright = slider?.getAttribute("aria-orientation") === "vertical";
-      const fader =
-        tv && slider && (upright || slider.closest("[data-volume]"))
-          ? slider
-          : null;
-      const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
-      const choice = target?.closest<HTMLElement>(
-        '[data-slot="toggle-group-item"]'
-      );
-      const choices = [
-        ...(choice
-          ?.closest('[data-slot="toggle-group"]')
-          ?.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]') ??
-          []),
-      ].filter(visible);
-      if (
-        event.key === "Escape" &&
-        fader &&
-        adjusting === fader &&
-        fader.closest("[data-volume]") &&
-        fader.closest('[data-slot="popover-content"]')
-      ) {
-        adjust(null);
-        return;
-      }
-      if (
-        fader &&
-        (event.key === "Enter" ||
-          (event.key === "Escape" && adjusting === fader))
-      )
-        adjust(adjusting === fader ? null : fader);
-      else if (
-        event.key.startsWith("Arrow") &&
-        ((choice &&
-          choices.at(
-            event.key === "ArrowDown" || event.key === "ArrowRight" ? -1 : 0
-          ) === choice) ||
-          (fader && !(vertical === upright && adjusting === fader)) ||
-          (tv &&
-            vertical &&
-            ((slider && !fader) ||
-              target?.matches(
-                'input:not([role="combobox"], [type="range"])'
-              ))) ||
-          (tv &&
-            target?.matches(
-              '[role="combobox"][aria-expanded="false"], button[aria-haspopup="menu"][aria-expanded="false"]'
-            )))
-      )
-        moveFocus(event.key);
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    const release = (event: FocusEvent) => {
-      if (event.target === adjusting) adjust(null);
-    };
-    let press: {
-      target: HTMLElement;
-      hold: ReturnType<typeof startHold>;
-    } | null = null;
-    const okDown = (event: KeyboardEvent) => {
+function pictureWithFocus(scope: HTMLElement) {
+  const picture = scope.querySelector<HTMLElement>("[data-player-surface]");
+  const active = document.activeElement;
+  const isBare =
+    active === document.body &&
+    !!scope.querySelector("[data-player-band][inert]");
+  return active === picture || isBare ? picture : null;
+}
+
+function otherTab(target: HTMLElement, step: number) {
+  const list = target.closest('[role="tablist"]');
+  if (!list || !target.matches('[role="tab"]')) return undefined;
+  const tabs = allOf('[role="tab"]', list);
+  const index = tabs.indexOf(target);
+  return tabs
+    .slice(1)
+    .map((_, at) => tabs.at((index + step * (at + 1)) % tabs.length))
+    .find((tab) => tab && visible(tab) && !isLocalOnly(tab));
+}
+
+function pressOk(target: HTMLElement, isMenu: boolean) {
+  if (isMenu && target.matches("[data-item-menu]")) {
+    sendKey(target, "ContextMenu");
+    openItemMenu(target);
+  } else if (target.closest(takesEnter)) sendKey(target, "Enter");
+  else target.click();
+}
+
+function pressArrow(target: HTMLElement, key: Arrow) {
+  const slider = target.closest(sliders);
+  const isAcross = isUpright(slider) === (key === "left" || key === "right");
+  if ((slider && isAcross) || target.closest(takesText)) moveFocus(arrows[key]);
+  else sendKey(target, arrows[key]);
+}
+
+function land(scope: HTMLElement) {
+  const target = entry(controlsIn(scope)) ?? scope;
+  focus(target);
+  return target;
+}
+
+function goTo(key: TvKey, scope: HTMLElement, isRemote: boolean) {
+  const picture = pictureWithFocus(scope);
+  if (picture) {
+    sendKey(picture, isArrow(key) ? arrows[key] : "Enter");
+    return;
+  }
+  const focused = focusedIn(scope);
+  const isHidden = isRemote && !!focused && isLocalOnly(focused);
+  if (focused && focused !== scope && !isHidden) {
+    if (isArrow(key)) pressArrow(focused, key);
+    else pressOk(focused, key === "menu");
+    return;
+  }
+  if (isHidden && !isArrow(key)) return;
+  const tab =
+    isHidden && (key === "left" || key === "right")
+      ? otherTab(focused, key === "left" ? -1 : 1)
+      : undefined;
+  if (tab) {
+    focus(tab);
+    return;
+  }
+  const landed = land(scope);
+  if (!isArrow(key)) pressOk(landed, key === "menu");
+}
+
+export function applyTvNavigation(key: NavigationKey, remote = true) {
+  if (key === "home" || key === "info") return false;
+  const isLocal =
+    remote &&
+    key !== "back" &&
+    allOf(portals).some((element) => isLocalOnly(element) && rendered(element));
+  if (isLocal) return true;
+  asRemote(remote, () => {
+    document.documentElement.setAttribute("data-keyboard", "");
+    const scope = navigationScope();
+    if (key !== "back") {
+      goTo(key, scope, remote);
+      return;
+    }
+    const focused = focusedIn(scope);
+    sendKey(focused && focused !== scope ? focused : land(scope), "Escape");
+  });
+  return true;
+}
+
+const isPlain = (event: KeyboardEvent) =>
+  !event.defaultPrevented &&
+  !event.isComposing &&
+  !event.shiftKey &&
+  !event.altKey &&
+  !event.ctrlKey &&
+  !event.metaKey;
+const elementAt = ({ target }: Event) =>
+  target instanceof HTMLElement ? target : null;
+const keep = (event: Event) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
+function backIsEscape(event: KeyboardEvent) {
+  if (
+    event.key !== "BrowserBack" ||
+    !isTvPresentation() ||
+    event.defaultPrevented
+  )
+    return;
+  keep(event);
+  sendKey(elementAt(event) ?? document.body, "Escape");
+}
+
+function isLastChoice(target: HTMLElement | null, key: string) {
+  const choice = target?.closest<HTMLElement>(
+    '[data-slot="toggle-group-item"]'
+  );
+  const group = choice?.closest('[data-slot="toggle-group"]');
+  if (!choice || !group) return false;
+  const choices = allOf('[data-slot="toggle-group-item"]', group).filter(
+    visible
+  );
+  const isOnwards = key === "ArrowDown" || key === "ArrowRight";
+  return choices.at(isOnwards ? -1 : 0) === choice;
+}
+
+function faderAt(target: HTMLElement | null) {
+  const slider = target?.closest<HTMLElement>(sliders);
+  return isTvPresentation() &&
+    slider &&
+    (isUpright(slider) || slider.closest("[data-volume]"))
+    ? slider
+    : null;
+}
+
+function leavesByArrow(
+  target: HTMLElement | null,
+  fader: HTMLElement | null,
+  key: string
+) {
+  if (!key.startsWith("Arrow")) return false;
+  if (isLastChoice(target, key)) return true;
+  const isVertical = key === "ArrowUp" || key === "ArrowDown";
+  if (fader && (adjusting !== fader || isVertical !== isUpright(fader)))
+    return true;
+  if (!isTvPresentation() || !target) return false;
+  const isCrossed =
+    isVertical &&
+    ((!fader && !!target.closest(sliders)) ||
+      target.matches('input:not([role="combobox"], [type="range"])'));
+  return (
+    isCrossed ||
+    target.matches(
+      '[role="combobox"][aria-expanded="false"], button[aria-haspopup="menu"][aria-expanded="false"]'
+    )
+  );
+}
+
+function leaveControl(event: KeyboardEvent) {
+  if (!isPlain(event)) return;
+  const target = elementAt(event);
+  const fader = faderAt(target);
+  const isAdjusting = !!fader && adjusting === fader;
+  if (
+    event.key === "Escape" &&
+    isAdjusting &&
+    fader.closest("[data-volume]") &&
+    fader.closest('[data-slot="popover-content"]')
+  ) {
+    adjust(null);
+    return;
+  }
+  if (
+    fader &&
+    (event.key === "Enter" || (event.key === "Escape" && isAdjusting))
+  )
+    adjust(isAdjusting ? null : fader);
+  else if (leavesByArrow(target, fader, event.key)) moveFocus(event.key);
+  else return;
+  keep(event);
+}
+
+function holdOk() {
+  let press: {
+    target: HTMLElement;
+    hold: ReturnType<typeof startHold>;
+  } | null = null;
+  return {
+    down: (event: KeyboardEvent) => {
       if (event.key !== "Enter") return;
       if (press && event.repeat) {
-        event.preventDefault();
-        event.stopPropagation();
+        keep(event);
         return;
       }
       press?.hold.release();
       press = null;
-      const target =
-        event.target instanceof HTMLElement &&
-        event.target.matches("[data-item-menu]:not(:disabled)")
-          ? event.target
-          : null;
+      const target = elementAt(event);
       if (
-        !target ||
+        !target?.matches("[data-item-menu]:not(:disabled)") ||
         !isTvPresentation() ||
         event.repeat ||
         event.defaultPrevented ||
@@ -602,73 +361,76 @@ export function useNavigation(onBack: () => void) {
         target,
         hold: startHold(() => document.hasFocus() && openItemMenu(target)),
       };
-    };
-    const okUp = (event: KeyboardEvent) => {
+    },
+    up: (event: KeyboardEvent) => {
       if (event.key !== "Enter" || !press) return;
-      event.preventDefault();
-      event.stopPropagation();
+      keep(event);
       const { target, hold } = press;
       press = null;
       if (hold.release()) target.click();
+    },
+    end: () => press?.hold.release(),
+  };
+}
+
+function goBack(event: KeyboardEvent, onBack: () => void) {
+  if (lastVisible(portals)) return;
+  event.preventDefault();
+  const target = elementAt(event);
+  if (isInNotice(target)) {
+    target?.blur();
+    return;
+  }
+  const own = allOf("[data-back]", navigationScope()).find(visible);
+  if (own) own.click();
+  else onBack();
+}
+
+const ownArrows =
+  'input, textarea, select, video, audio, [role="combobox"], [role="listbox"], [role="menu"], [role="slider"]';
+function keepsArrow(target: HTMLElement | null, key: string) {
+  const isSideways = key === "ArrowLeft" || key === "ArrowRight";
+  if (target?.isContentEditable || target?.closest(ownArrows)) return true;
+  if (isSideways && target?.closest('[role="tablist"]')) return true;
+  return (
+    !isTvPresentation() &&
+    (window.getSelection()?.isCollapsed === false ||
+      !!target?.matches("[data-player-surface]"))
+  );
+}
+
+function goByKey(event: KeyboardEvent, onBack: () => void) {
+  if (!isPlain(event)) return;
+  const { key } = event;
+  if (key === "Escape" || (isTvPresentation() && key === "BrowserBack"))
+    goBack(event, onBack);
+  else if (
+    Object.values<string>(arrows).includes(key) &&
+    !keepsArrow(elementAt(event), key)
+  ) {
+    event.preventDefault();
+    moveFocus(key);
+  }
+}
+
+export function useNavigation(onBack: () => void) {
+  const back = useEffectEvent(onBack);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Keys, pointers and the remote reach the page as events on the window.
+  useEffect(() => {
+    const keyboard = () =>
+      document.documentElement.setAttribute("data-keyboard", "");
+    const pointer = () =>
+      document.documentElement.removeAttribute("data-keyboard");
+    const release = (event: FocusEvent) => {
+      if (event.target === adjusting) adjust(null);
     };
-    const keydown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.shiftKey ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey
-      )
-        return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (
-        event.key === "Escape" ||
-        (isTvPresentation() && event.key === "BrowserBack")
-      ) {
-        if (lastVisible(portals)) return;
-        event.preventDefault();
-        if (isInNotice(target)) {
-          target?.blur();
-          return;
-        }
-        const localBack = [
-          ...navigationScope().querySelectorAll<HTMLButtonElement>(
-            "[data-back]"
-          ),
-        ].find(visible);
-        if (localBack) localBack.click();
-        else back();
-        return;
-      }
-      if (
-        !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
-      )
-        return;
-      if (
-        target?.isContentEditable ||
-        target?.closest(
-          'input, textarea, select, video, audio, [role="combobox"], [role="listbox"], [role="menu"], [role="slider"]'
-        )
-      )
-        return;
-      if (!isTvPresentation() && window.getSelection()?.isCollapsed === false)
-        return;
-      if (!isTvPresentation() && target?.matches("[data-player-surface]"))
-        return;
-      if (
-        target?.closest('[role="tablist"]') &&
-        ["ArrowLeft", "ArrowRight"].includes(event.key)
-      )
-        return;
-      event.preventDefault();
-      moveFocus(event.key);
-    };
+    const keydown = (event: KeyboardEvent) => goByKey(event, () => back());
+    const ok = holdOk();
     window.addEventListener("keydown", keyboard, true);
-    window.addEventListener("keydown", normalizeBack, true);
-    window.addEventListener("keydown", leave, true);
-    window.addEventListener("keydown", okDown, true);
-    window.addEventListener("keyup", okUp, true);
+    window.addEventListener("keydown", backIsEscape, true);
+    window.addEventListener("keydown", leaveControl, true);
+    window.addEventListener("keydown", ok.down, true);
+    window.addEventListener("keyup", ok.up, true);
     window.addEventListener("focusout", release, true);
     window.addEventListener("focusout", returnFocus, true);
     const letGo = isTvPresentation() ? keepFocus() : undefined;
@@ -676,11 +438,11 @@ export function useNavigation(onBack: () => void) {
     window.addEventListener("keydown", keydown);
     return () => {
       window.removeEventListener("keydown", keyboard, true);
-      window.removeEventListener("keydown", normalizeBack, true);
-      window.removeEventListener("keydown", leave, true);
-      window.removeEventListener("keydown", okDown, true);
-      window.removeEventListener("keyup", okUp, true);
-      press?.hold.release();
+      window.removeEventListener("keydown", backIsEscape, true);
+      window.removeEventListener("keydown", leaveControl, true);
+      window.removeEventListener("keydown", ok.down, true);
+      window.removeEventListener("keyup", ok.up, true);
+      ok.end();
       window.removeEventListener("focusout", release, true);
       window.removeEventListener("focusout", returnFocus, true);
       letGo?.();
