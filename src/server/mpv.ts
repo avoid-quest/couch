@@ -195,6 +195,68 @@ export function createMpv(report: (state: PlayerState) => void) {
       command("loadfile", source);
     });
   };
+  const launch = async (
+    load: Extract<PlaybackCommand, { type: "load" }>,
+    attempt: number,
+    ipc: string,
+    speed: number
+  ) => {
+    const isWanted = () =>
+      generation === attempt && state.playbackId === load.playbackId;
+    let path: string;
+    try {
+      path = await helper("mpv");
+    } catch (error) {
+      if (isWanted()) publish({ status: "error", error: messageOf(error) });
+      return;
+    }
+    if (!isWanted()) return;
+    let process: ChildProcess;
+    try {
+      process = spawn(
+        path,
+        [
+          `--input-ipc-server=${ipc}`,
+          "--no-config",
+          "--no-terminal",
+          "--no-input-default-bindings",
+          ...(load.output?.picture === false
+            ? ["--vid=no", "--force-window=no"]
+            : ["--force-window=immediate", "--fullscreen"]),
+          ...(load.output?.sound === false ? ["--aid=no"] : []),
+          "--keep-open=no",
+          "--idle=once",
+          "--title=Couch",
+          `--volume=${mpvVolume(volume)}`,
+          `--speed=${speed}`,
+          ...(audioFilter() ? [`--af=${audioFilter()}`] : []),
+          ...(load.paused ? ["--pause"] : []),
+          ...(load.startPosition ? [`--start=${load.startPosition}`] : []),
+        ],
+        { stdio: "ignore" }
+      );
+    } catch (error) {
+      notStarted(error);
+      return;
+    }
+    child = process;
+    process.once("error", (error) => {
+      if (child === process) notStarted(error);
+    });
+    process.once("exit", () => {
+      if (child === process) {
+        child = null;
+        socket?.destroy();
+        socket = null;
+        if (!finished)
+          publish({
+            status: "error",
+            error: "This channel's window was closed.",
+          });
+      }
+    });
+    attach(process, load.source, ipc);
+  };
   return {
     send(message: PlaybackCommand) {
       if (
@@ -230,64 +292,7 @@ export function createMpv(report: (state: PlayerState) => void) {
             error: null,
             speed,
           });
-          const { playbackId } = message;
-          void helper("mpv").then(
-            (path) => {
-              if (generation !== attempt || state.playbackId !== playbackId)
-                return;
-              let process: ChildProcess;
-              try {
-                process = spawn(
-                  path,
-                  [
-                    `--input-ipc-server=${ipc}`,
-                    "--no-config",
-                    "--no-terminal",
-                    "--no-input-default-bindings",
-                    ...(message.output?.picture === false
-                      ? ["--vid=no", "--force-window=no"]
-                      : ["--force-window=immediate", "--fullscreen"]),
-                    ...(message.output?.sound === false ? ["--aid=no"] : []),
-                    "--keep-open=no",
-                    "--idle=once",
-                    "--title=Couch",
-                    `--volume=${mpvVolume(volume)}`,
-                    `--speed=${speed}`,
-                    ...(audioFilter() ? [`--af=${audioFilter()}`] : []),
-                    ...(message.paused ? ["--pause"] : []),
-                    ...(message.startPosition
-                      ? [`--start=${message.startPosition}`]
-                      : []),
-                  ],
-                  { stdio: "ignore" }
-                );
-              } catch (error) {
-                notStarted(error);
-                return;
-              }
-              child = process;
-              process.once("error", (error) => {
-                if (child === process) notStarted(error);
-              });
-              process.once("exit", () => {
-                if (child === process) {
-                  child = null;
-                  socket?.destroy();
-                  socket = null;
-                  if (!finished)
-                    publish({
-                      status: "error",
-                      error: "This channel's window was closed.",
-                    });
-                }
-              });
-              attach(process, message.source, ipc);
-            },
-            (error: unknown) => {
-              if (generation === attempt && state.playbackId === playbackId)
-                publish({ status: "error", error: messageOf(error) });
-            }
-          );
+          void launch(message, attempt, ipc, speed);
           break;
         }
         case "pause":

@@ -37,22 +37,20 @@ const output = (error: unknown) =>
   typeof error.stderr === "string"
     ? error.stderr
     : String(error);
-const run = (command: string, args: string[], cwd: string) =>
-  exec(command, args, { cwd, maxBuffer: 16 * 1024 * 1024 }).catch(
-    (error: unknown) => {
-      if (isMissing(error))
-        throw new Error(
-          `Packaging Couch's AirPlay receiver on Linux requires ${command}. Install ${uxplayBuildPackages.join(" ")} and git.`,
-          { cause: error }
-        );
+async function run(command: string, args: string[], cwd: string) {
+  try {
+    return await exec(command, args, { cwd, maxBuffer: 16 * 1024 * 1024 });
+  } catch (error) {
+    if (isMissing(error))
       throw new Error(
-        `${command} ${args.join(" ")} failed:\n${output(error)}`,
-        {
-          cause: error,
-        }
+        `Packaging Couch's AirPlay receiver on Linux requires ${command}. Install ${uxplayBuildPackages.join(" ")} and git.`,
+        { cause: error }
       );
-    }
-  );
+    throw new Error(`${command} ${args.join(" ")} failed:\n${output(error)}`, {
+      cause: error,
+    });
+  }
+}
 
 export async function buildAirPlay(
   platform: string,

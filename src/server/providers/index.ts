@@ -416,15 +416,19 @@ export function createProviders({
       });
 
   let feedsRestUntil = 0;
-  const feed = (url: string, signal: AbortSignal) =>
-    newestYouTube(url, withDeadline(signal, newestTime)).catch(
-      (error: unknown): ProviderItem[] => {
-        signal.throwIfAborted();
-        const isGone = error instanceof ProviderError && error.status === 404;
-        if (!isGone) feedsRestUntil = Date.now() + 60 * 60_000;
-        return [];
-      }
-    );
+  const feed = async (
+    url: string,
+    signal: AbortSignal
+  ): Promise<ProviderItem[]> => {
+    try {
+      return await newestYouTube(url, withDeadline(signal, newestTime));
+    } catch (error) {
+      signal.throwIfAborted();
+      const isGone = error instanceof ProviderError && error.status === 404;
+      if (!isGone) feedsRestUntil = Date.now() + 60 * 60_000;
+      return [];
+    }
+  };
 
   return {
     take(asked: Parameters<Take>[0]) {

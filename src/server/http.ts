@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import {
   createServer,
   STATUS_CODES,
@@ -289,13 +290,8 @@ export async function serve<T>({
     each?.on("upgrade", (message, stream, head) => {
       void upgrade(message, stream, head);
     });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, hostname, () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
+  server.listen(port, hostname);
+  await once(server, "listening");
   const heartbeat = setInterval(() => {
     for (const socket of sockets.clients) {
       if (!alive.delete(socket)) socket.terminate();
@@ -303,6 +299,14 @@ export async function serve<T>({
     }
   }, 30_000);
   heartbeat.unref();
+  const stop = () => {
+    const closed = Promise.withResolvers<void>();
+    clearInterval(heartbeat);
+    for (const socket of sockets.clients) socket.terminate();
+    server.close(() => closed.resolve());
+    for (const socket of connections) socket.destroy();
+    return closed.promise;
+  };
   let stopping: Promise<void> | undefined;
   const address = server.address();
   if (!address || typeof address === "string")
@@ -320,12 +324,6 @@ export async function serve<T>({
             else socket.destroy();
           }
     },
-    stop: () =>
-      (stopping ??= new Promise<void>((resolve) => {
-        clearInterval(heartbeat);
-        for (const socket of sockets.clients) socket.terminate();
-        server.close(() => resolve());
-        for (const socket of connections) socket.destroy();
-      })),
+    stop: () => (stopping ??= stop()),
   };
 }

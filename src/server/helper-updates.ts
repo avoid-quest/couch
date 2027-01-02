@@ -48,14 +48,8 @@ export function createHelperUpdates(directory: string) {
     return state.status === "idle" ? { ...snapshot(), items } : snapshot();
   }
 
-  function check(): Promise<HelperUpdates> {
-    if (running) return Promise.resolve(snapshot());
-    state = {
-      ...state,
-      status: "checking",
-      items: [pending("ffmpeg")],
-    };
-    running = (async () => {
+  async function update() {
+    try {
       const names = await helpersToUpdate(directory);
       state.items = names.map(pending);
       await Promise.all(
@@ -63,19 +57,27 @@ export function createHelperUpdates(directory: string) {
           state.items[index] = await updateHelper(directory, name);
         })
       );
-    })()
-      .catch((error: unknown) => {
-        state.items = state.items.map((item) =>
-          item.status === "checking"
-            ? { ...item, status: "error", error: messageOf(error) }
-            : item
-        );
-      })
-      .finally(() => {
-        state.status = "done";
-        state.checkedAt = Date.now();
-        running = null;
-      });
+    } catch (error) {
+      state.items = state.items.map((item) =>
+        item.status === "checking"
+          ? { ...item, status: "error", error: messageOf(error) }
+          : item
+      );
+    } finally {
+      state.status = "done";
+      state.checkedAt = Date.now();
+      running = null;
+    }
+  }
+
+  function check(): Promise<HelperUpdates> {
+    if (running) return Promise.resolve(snapshot());
+    state = {
+      ...state,
+      status: "checking",
+      items: [pending("ffmpeg")],
+    };
+    running = update();
     return Promise.resolve(snapshot());
   }
 

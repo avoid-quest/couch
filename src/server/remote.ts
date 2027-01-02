@@ -85,28 +85,28 @@ export function createTvRemote<Socket>({
             `Use at most ${focused.maxLength} characters for ${focused.label}.`
           )
         );
-      return new Promise<void>((resolve, reject) => {
-        const requestId = SecureRandom.uuidV4Unsafe();
-        const finish = (error?: string) => {
-          clearTimeout(timer);
-          requests.delete(requestId);
-          if (error) reject(new Error(error));
-          else resolve();
-        };
-        const timer = setTimeout(
-          () =>
-            finish(
-              "The TV didn't answer. Look at what it shows, then try again."
-            ),
-          3000
-        );
-        requests.set(requestId, { socket, finish });
-        try {
-          send(socket, { type: "text", requestId, token, text, submit });
-        } catch {
-          finish("The TV isn't connected. Try again when it's back.");
-        }
-      });
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const requestId = SecureRandom.uuidV4Unsafe();
+      const finish = (error?: string) => {
+        clearTimeout(timer);
+        requests.delete(requestId);
+        if (error) reject(new Error(error));
+        else resolve();
+      };
+      const timer = setTimeout(
+        () =>
+          finish(
+            "The TV didn't answer. Look at what it shows, then try again."
+          ),
+        3000
+      );
+      requests.set(requestId, { socket, finish });
+      try {
+        send(socket, { type: "text", requestId, token, text, submit });
+      } catch {
+        finish("The TV isn't connected. Try again when it's back.");
+      }
+      return promise;
     },
     close(socket?: Socket) {
       const focused = !socket || fields.delete(socket);

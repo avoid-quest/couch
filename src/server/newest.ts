@@ -186,6 +186,15 @@ export function createNewest({
       if (changed.includes(true) && !shutdown.signal.aborted) onChange();
     }
   };
+  const readAll = async (...asked: Parameters<typeof refreshAll>) => {
+    try {
+      await refreshAll(...asked);
+    } catch (error) {
+      logFailure("New couldn't be read", error);
+    } finally {
+      reading = undefined;
+    }
+  };
   return {
     async handle(request: Request, authorize = constVoid): Promise<Response> {
       authorize();
@@ -194,9 +203,7 @@ export function createNewest({
       const follows = await followed();
       if (shutdown.signal.aborted) return new Response(null, { status: 503 });
       const known = pages();
-      reading ??= refreshAll(follows, known)
-        .catch((error: unknown) => logFailure("New couldn't be read", error))
-        .finally(() => (reading = undefined));
+      reading ??= readAll(follows, known);
       const newest = follows
         .flatMap(({ id, title, url }) => {
           return savedFresh(known.get(id)?.fresh ?? "[]")

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { open, readFile, readdir } from "node:fs/promises";
 import process from "node:process";
+import { promisify } from "node:util";
 
 import { environment, observe, physical, record } from "./evidence.js";
 import { redact } from "./redact.js";
@@ -18,39 +19,31 @@ const root = process.env.COUCH_DIAGNOSE_ROOT ?? "";
 const limit = 3_000;
 
 const children = new Set();
-const run = (command, args, options = {}) =>
-  new Promise((resolve, reject) =>
-    children.add(
-      execFile(
-        command,
-        args,
-        {
-          timeout: limit + 500,
-          killSignal: "SIGKILL",
-          maxBuffer: 256 * 1024,
-          ...options,
-        },
-        (error, stdout, stderr) => {
-          if (!error || (typeof error.code === "number" && options.anyExit))
-            resolve(stdout);
-          else
-            reject(
-              new Error(
-                redact(
-                  stderr
-                    .split("\n")
-                    .findLast((line) => /^\[?\w*Error\b/.test(line))
-                    ?.replace(/^\[(.*)\](?: \{)?$/, "$1") ||
-                    stderr.trim().split("\n").at(-1) ||
-                    `${command} did not run`,
-                  200
-                )
-              )
-            );
-        }
-      )
-    )
-  );
+const exec = promisify(execFile);
+const problem = (stderr) =>
+  stderr
+    .split("\n")
+    .findLast((line) => /^\[?\w*Error\b/.test(line))
+    ?.replace(/^\[(.*)\](?: \{)?$/, "$1") || stderr.trim().split("\n").at(-1);
+const run = async (command, args, options = {}) => {
+  const running = exec(command, args, {
+    timeout: limit + 500,
+    killSignal: "SIGKILL",
+    maxBuffer: 256 * 1024,
+    ...options,
+  });
+  children.add(running.child);
+  try {
+    const { stdout } = await running;
+    return stdout;
+  } catch (error) {
+    if (typeof error.code === "number" && options.anyExit) return error.stdout;
+    throw new Error(
+      redact(problem(error.stderr) || `${command} did not run`, 200),
+      { cause: error }
+    );
+  }
+};
 async function text(path, bytes = 64 * 1024, end = false) {
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {

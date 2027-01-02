@@ -136,6 +136,13 @@ export function createContinue({
       if (!(await follow(entry, at, true))) isWhole = false;
     if (isWhole) store.saveContinueFilled();
   };
+  const fillOnce = async () => {
+    try {
+      await fill();
+    } catch (error) {
+      logFailure("Continue couldn't be filled", error);
+    }
+  };
   let filling: Promise<void> | undefined;
   return {
     follow,
@@ -145,9 +152,7 @@ export function createContinue({
         // oxlint-disable-next-line no-await-in-loop -- reads further back only when this part shows too little
         const items = await withoutOld(held);
         if (items.length < limit && held.length === count) continue;
-        filling ??= fill().catch((error: unknown) =>
-          logFailure("Continue couldn't be filled", error)
-        );
+        filling ??= fillOnce();
         return items.slice(0, limit);
       }
     },
