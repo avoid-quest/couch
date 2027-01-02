@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+import { logWarning } from "@/log";
 import { storage } from "@/session/device-id";
 import { failed } from "@/toasts";
 
@@ -17,8 +18,13 @@ const path = "/api/home";
 
 const waiting: HomeChange[][] = [];
 let last: Promise<unknown> = Promise.resolve();
+function changed(rows: HomeRow[], changes: readonly HomeChange[]) {
+  let now = rows;
+  for (const change of changes) now = changeRows(now, change);
+  return now;
+}
 const withWaiting = ({ rows }: Rows): Rows => ({
-  rows: waiting.flat().reduce(changeRows, rows),
+  rows: changed(rows, waiting.flat()),
 });
 
 export const homeQuery = (credentials: ApiCredentials) =>
@@ -35,7 +41,7 @@ export const homeQuery = (credentials: ApiCredentials) =>
           ownHomeMoved(storage);
           return withWaiting(rows);
         } catch (error) {
-          console.warn(error);
+          logWarning(error);
         }
       return withWaiting(await apiJson<Rows>(credentials, path, { signal }));
     },
@@ -58,7 +64,7 @@ function changeHome(
   waiting.push(changes);
   client.setQueryData(
     queryKey,
-    (now) => now && { rows: changes.reduce(changeRows, now.rows) }
+    (now) => now && { rows: changed(now.rows, changes) }
   );
   const send = async () => {
     try {

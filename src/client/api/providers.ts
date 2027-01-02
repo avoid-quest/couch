@@ -57,6 +57,9 @@ export const providerPageQuery = (
     retry: false,
   });
 
+const normalize = (value: string) =>
+  value.toLocaleLowerCase().replace(/\s/g, "");
+
 async function browse(
   credentials: ApiCredentials,
   provider: ProviderId,
@@ -84,8 +87,6 @@ async function browse(
     read({ url: "https://www.raiplay.it/dirette" }),
   ]);
   signal.throwIfAborted();
-  const normalize = (value: string) =>
-    value.toLocaleLowerCase().replace(/\s/g, "");
   const channels =
     live.status === "fulfilled"
       ? live.value.items.filter((item) =>

@@ -6,41 +6,39 @@ import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";
 import { settingsPages } from "../shared/settings-pages";
 import { isTvPresentation } from "./session/presentation";
 
+const currentInput = () => {
+  const element = document.activeElement;
+  if (
+    !isTvPresentation() ||
+    document.visibilityState !== "visible" ||
+    !(element instanceof HTMLInputElement) ||
+    !["text", "search"].includes(element.type) ||
+    element.disabled ||
+    element.readOnly ||
+    element.closest(
+      '[hidden], [inert], [aria-hidden="true"], [data-tv-local-only]'
+    ) ||
+    !element.checkVisibility({
+      visibilityProperty: true,
+      opacityProperty: true,
+    })
+  )
+    return null;
+  const kind = element.dataset.remoteField;
+  if (
+    !isRemoteField(kind) ||
+    element.id !== (kind === "find" ? "media-search" : "local-device-name")
+  )
+    return null;
+  if (kind === "device-name" && location.pathname !== settingsPages.device.path)
+    return null;
+  return { element, kind };
+};
+
 export function connectRemoteText(report: (field: TextFocus | null) => void) {
   let focused: { element: HTMLInputElement; field: TextFocus } | null = null;
   let active = true;
   let published = "";
-  const currentInput = () => {
-    const element = document.activeElement;
-    if (
-      !isTvPresentation() ||
-      document.visibilityState !== "visible" ||
-      !(element instanceof HTMLInputElement) ||
-      !["text", "search"].includes(element.type) ||
-      element.disabled ||
-      element.readOnly ||
-      element.closest(
-        '[hidden], [inert], [aria-hidden="true"], [data-tv-local-only]'
-      ) ||
-      !element.checkVisibility({
-        visibilityProperty: true,
-        opacityProperty: true,
-      })
-    )
-      return null;
-    const kind = element.dataset.remoteField;
-    if (
-      !isRemoteField(kind) ||
-      element.id !== (kind === "find" ? "media-search" : "local-device-name")
-    )
-      return null;
-    if (
-      kind === "device-name" &&
-      location.pathname !== settingsPages.device.path
-    )
-      return null;
-    return { element, kind };
-  };
   const update = () => {
     if (!active) return;
     const input = currentInput();
@@ -97,7 +95,7 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
   });
   update();
   return {
-    async receive(message: Extract<ServerMessage, { type: "text" }>) {
+    receive(message: Extract<ServerMessage, { type: "text" }>) {
       update();
       const before = focused,
         input = currentInput();

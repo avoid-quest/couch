@@ -104,7 +104,7 @@ function glareOf(
       const index = (y * size + x) * 4;
       spots.push(luminance(colourAt(pixels, index)));
     }
-  return spots.sort((a, b) => a - b)[Math.floor(spots.length * 0.9)] ?? 0;
+  return spots.toSorted((a, b) => a - b)[Math.floor(spots.length * 0.9)] ?? 0;
 }
 
 export function cropOf(pixels: Pixels, wide: number): Crop {
@@ -166,10 +166,13 @@ let reads = 0;
 const queued: { src: string; start: (go: boolean) => void }[] = [];
 const throughCore = async (src: string, credentials: ApiCredentials) => {
   if (reads < mostReads) reads++;
-  else if (
-    !(await new Promise<boolean>((start) => queued.push({ src, start })))
-  )
-    throw new Error("Nobody shows this picture any more.");
+  else {
+    const { promise: isWanted, resolve: start } =
+      Promise.withResolvers<boolean>();
+    queued.push({ src, start });
+    if (!(await isWanted))
+      throw new Error("Nobody shows this picture any more.");
+  }
   try {
     const response = await apiFetch(
       credentials,
@@ -187,12 +190,11 @@ const throughCore = async (src: string, credentials: ApiCredentials) => {
   }
 };
 
-const picture = async (
-  src: string,
-  credentials: ApiCredentials | null | undefined
-) =>
+const picture = (src: string, credentials: ApiCredentials | null | undefined) =>
   src.startsWith("blob:") || !credentials
-    ? (await fetch(src, { referrerPolicy: "no-referrer" })).blob()
+    ? fetch(src, { referrerPolicy: "no-referrer" }).then((answer) =>
+        answer.blob()
+      )
     : throughCore(src, credentials);
 
 const pictures = new Map<string, string>();
@@ -275,8 +277,9 @@ export function readArt(
           if (art) cache.set(src, art);
           return art;
         },
-        (error: unknown) => {
-          if (!(error instanceof ApiError) || error.status !== 415) return null;
+        (reason: unknown) => {
+          if (!(reason instanceof ApiError) || reason.status !== 415)
+            return null;
           const unread = {
             light: null,
             glare: { title: 1, top: 1 },

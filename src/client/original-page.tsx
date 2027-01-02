@@ -51,7 +51,7 @@ export function originalPageUrl(value?: string | null): string | undefined {
     }
     return url.href;
   } catch {
-    return;
+    return undefined;
   }
 }
 

@@ -25,12 +25,13 @@ const presses = keyPresses();
 
 export const claimKeyPresses = presses.claim;
 
+const takePress = (event: KeyboardEvent) => {
+  if (!event.isTrusted || !presses.takes(event)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+};
+
 export function listenForKeyPresses() {
-  const listener = (event: KeyboardEvent) => {
-    if (!event.isTrusted || !presses.takes(event)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  };
-  window.addEventListener("keydown", listener, true);
-  window.addEventListener("keyup", listener, true);
+  window.addEventListener("keydown", takePress, true);
+  window.addEventListener("keyup", takePress, true);
 }

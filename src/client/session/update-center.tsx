@@ -20,6 +20,7 @@ import {
 } from "../../shared/updates";
 import { ApiError, apiJson, apiSend, unpaired } from "../api/client";
 import { errorText } from "../error-text";
+import { ignore } from "../ignore";
 import { notice } from "../toasts";
 import { deviceId, useLocalDeviceName } from "./device-id";
 import { couchApp } from "./native-context";
@@ -54,9 +55,9 @@ type UpdateCenterValue = {
   busy: boolean;
   checking: boolean;
   checkFailed: boolean;
-  check(): Promise<void>;
-  update(ids: string[], interrupt?: boolean): Promise<void>;
-  setChannel(id: string, channel: UpdateChannel): Promise<void>;
+  check: () => Promise<void>;
+  update: (ids: string[], interrupt?: boolean) => Promise<void>;
+  setChannel: (id: string, channel: UpdateChannel) => Promise<void>;
 };
 
 const UpdateCenterContext = createContext<UpdateCenterValue | null>(null);
@@ -184,9 +185,9 @@ function UpdateCenterSession({
       (found) => {
         if (!disposed && revision === localRevision.current) receive(found);
       },
-      (error: unknown) => {
+      (reason: unknown) => {
         if (!disposed && revision === localRevision.current)
-          setLocalError(errorText(error));
+          setLocalError(errorText(reason));
       }
     );
     return () => {
@@ -347,7 +348,9 @@ function UpdateCenterSession({
         throw new Error(
           "Media tools are still updating. Check again before restarting Couch."
         );
+      // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
       await pause(signal);
+      // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
       next = await apiJson<HelperUpdates>(couch, "/api/updates/helpers", {
         signal,
       });
@@ -398,6 +401,7 @@ function UpdateCenterSession({
           while (true) {
             let next: UpdateState | undefined;
             try {
+              // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
               next = await read(item.id, signal);
             } catch (error) {
               if (
@@ -418,6 +422,7 @@ function UpdateCenterSession({
                 last.error ?? `Couch ${item.version} did not start.`
               );
             if (Date.now() - startedAt >= restartTimeout) break;
+            // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
             await pause(signal);
           }
           throw new Error(
@@ -476,7 +481,7 @@ function UpdateCenterSession({
       return;
     }
     if (needsServer && (!mayMaintain || !isOnline)) return;
-    void execute(batch).catch(() => {});
+    void execute(batch).catch(ignore);
   });
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- An update that was under way goes on once Core and this device can.
   useEffect(() => {
@@ -516,7 +521,9 @@ function UpdateCenterSession({
             while (activeState(next)) {
               if (Date.now() - startedAt > batchLifetime)
                 throw new Error("Still checking for updates. Try again later.");
+              // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
               await pause(signal);
+              // oxlint-disable-next-line no-await-in-loop -- It asks again, a moment later, until this update is done.
               next = await read(target.id, signal);
             }
             states.push(next);

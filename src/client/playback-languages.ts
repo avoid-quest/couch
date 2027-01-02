@@ -17,6 +17,6 @@ export function playbackLanguages(current: string) {
     ])
   );
   return [...values]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([name, code]) => ({ code, name }));
 }

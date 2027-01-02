@@ -115,11 +115,11 @@ export const radioSearchQuery = (
           for (const [index, playlist] of waiting) {
             if (signal.aborted) return;
             try {
-              results[index] = (
-                await read<{ stations: RadioStation[] }>(
-                  `/api/radio/playlists/${encodeURIComponent(playlist.id)}/stations`
-                )
-              ).stations;
+              // oxlint-disable-next-line no-await-in-loop -- Three lists are read at a time, and the next one when one of them is there.
+              const { stations } = await read<{ stations: RadioStation[] }>(
+                `/api/radio/playlists/${encodeURIComponent(playlist.id)}/stations`
+              );
+              results[index] = stations;
             } catch (reason) {
               failures.push(`${playlist.name}: ${errorText(reason)}`);
             }

@@ -15,11 +15,12 @@ export function formatEndTime(seconds: number, now = Date.now()) {
   return formatClock(now + Math.max(0, seconds) * 1000);
 }
 
+const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
+
 export function formatSeen(at: number, now = Date.now()) {
   const minutes = Math.floor((now - at) / 60_000);
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} min ago`;
-  const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
   const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
   const hours = Math.floor(minutes / 60);
   if (days === 0 || hours < 6)

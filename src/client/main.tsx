@@ -1,11 +1,13 @@
-import "./console-errors";
 import { RouterProvider } from "@tanstack/react-router";
+
+import "./console-errors";
 import { StrictMode, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 
 import { NativeModeGate } from "@/sections/shell/PlaybackDevice";
 
 import { loadReporting, reactErrorOptions } from "./error-reporting";
+import { ignore } from "./ignore";
 import { listenForKeyPresses } from "./key-presses";
 import { registerAppShellWorker } from "./register-sw";
 import { router } from "./router";
@@ -24,7 +26,7 @@ document.documentElement.classList.add("dark");
 registerAppShellWorker();
 listenForKeyPresses();
 catchEarlyTaps();
-if (couchApp || isTvPresentation()) void loadPlayer().catch(() => {});
+if (couchApp || isTvPresentation()) void loadPlayer().catch(ignore);
 
 function SessionRouter() {
   const { queryClient, identity, localHost, connected, state } =

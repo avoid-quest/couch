@@ -4,7 +4,9 @@ const pages: { picture: string | undefined }[] = [];
 let pointed: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
-const tell = () => listeners.forEach((listener) => listener());
+const tell = () => {
+  for (const listener of listeners) listener();
+};
 
 const restsMs = 220;
 let asked: string | undefined;

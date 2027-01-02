@@ -1,5 +1,6 @@
 import type { SessionState } from "../shared/protocol";
 import { errorText } from "./error-text";
+import { logWarning } from "./log";
 
 const brief = 6_000,
   decision = 10_000;
@@ -37,7 +38,9 @@ export const onLine = (listener: () => void) => {
       document.removeEventListener("visibilitychange", toBackground);
   };
 };
-const tell = () => listeners.forEach((listener) => listener());
+const tell = () => {
+  for (const listener of listeners) listener();
+};
 
 const holds = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -110,7 +113,7 @@ export function endUndo(state: SessionState) {
 
 const sentence = (why: string) => {
   if (/[.!?]$/.test(why)) return why;
-  console.warn(why);
+  logWarning(why);
   return undefined;
 };
 export const failed = (
