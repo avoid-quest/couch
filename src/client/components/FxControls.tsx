@@ -138,7 +138,7 @@ export function FxControls({
         className="flex min-h-11 items-center gap-2"
         title={unavailable}
       >
-        <Label htmlFor={id} className="flex-1 text-sm font-normal">
+        <Label htmlFor={id} className="flex-1 text-sm">
           FX
         </Label>
         <CollapsibleTrigger
@@ -174,10 +174,7 @@ export function FxControls({
               className="grid gap-2 border-t pt-2"
             >
               <div data-nav-row className="flex min-h-11 items-center gap-2">
-                <Label
-                  htmlFor={`${id}-${effect.id}`}
-                  className="flex-1 font-normal"
-                >
+                <Label htmlFor={`${id}-${effect.id}`} className="flex-1">
                   {name}
                 </Label>
                 <Button

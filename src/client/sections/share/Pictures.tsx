@@ -55,14 +55,14 @@ export function Pictures({
       value={value}
       disabled={disabled}
       onValueChange={onValueChange}
-      className="grid max-h-72 w-full grid-cols-2 items-start gap-x-2 gap-y-3 overflow-y-auto rounded-none p-1"
+      className="grid max-h-72 w-full grid-cols-2 items-start gap-y-3 overflow-y-auto rounded-none p-1"
     >
       {sources.map((source) => (
         <ToggleGroupItem
           key={source.id}
           value={source.id}
           title={source.name}
-          className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start gap-1 rounded-md p-0 text-left font-normal focus-visible:bg-transparent aria-pressed:bg-transparent data-pressed:bg-transparent"
+          className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start p-0 text-left aria-pressed:bg-transparent data-pressed:bg-transparent"
         >
           <span
             className={cn(

@@ -115,7 +115,7 @@ function Children({
   return (
     <DropdownMenu loopFocus={false}>
       <DropdownMenuTrigger
-        className="hover:text-foreground touch:size-11 flex h-8 w-6 shrink-0 items-center justify-center rounded-sm"
+        className="touch:size-11 flex h-8 w-6 shrink-0 items-center justify-center rounded-sm"
         aria-label={`More in ${parent}`}
       >
         <ChevronDown aria-hidden="true" className="size-3.5" />
@@ -124,7 +124,7 @@ function Children({
         {items.map((item) => (
           <DropdownMenuItem
             key={item.to}
-            className={cn("whitespace-normal", item.current && "font-medium")}
+            className="whitespace-normal"
             aria-current={item.current ? "page" : undefined}
             render={
               <Link
@@ -301,7 +301,7 @@ export function ContentBreadcrumb({
           <ArrowLeft aria-hidden="true" />
         </Button>
       )}
-      <BreadcrumbList className="text-body flex-nowrap gap-1.5">
+      <BreadcrumbList className="text-body flex-nowrap">
         {shown.map((crumb, index) => (
           <Fragment key={crumb.to}>
             {index > 0 && <BreadcrumbSeparator />}
@@ -310,10 +310,7 @@ export function ContentBreadcrumb({
                 <BreadcrumbItem className="shrink-0">
                   <DropdownMenu loopFocus={false}>
                     <DropdownMenuTrigger
-                      className={cn(
-                        "hover:text-foreground flex items-center rounded-sm",
-                        leading
-                      )}
+                      className={cn("flex items-center rounded-sm", leading)}
                       aria-label={`Show ${collapsed.length} more in the path`}
                     >
                       <BreadcrumbEllipsis className="touch:size-11 h-8 w-6" />

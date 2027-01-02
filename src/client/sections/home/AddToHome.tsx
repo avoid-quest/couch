@@ -54,7 +54,7 @@ function Choices({
           <li key={row.id} className="min-w-0">
             <Button
               variant="ghost"
-              className="text-foreground grid h-auto w-full justify-stretch gap-2 p-2 text-left whitespace-normal"
+              className="text-foreground grid h-auto w-full justify-stretch p-2 text-left whitespace-normal"
               aria-label={`Add ${rowName(row)}`}
               onClick={() => onAdd(row)}
             >
@@ -120,7 +120,7 @@ export function AddToHome({
       <SheetContent
         side="bottom"
         finalFocus={false}
-        className="gap-4 overflow-y-auto rounded-t-lg px-(--gutter) pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        className="overflow-y-auto rounded-t-lg px-(--gutter) pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       >
         <SheetTitle>{title}</SheetTitle>
         {choices}

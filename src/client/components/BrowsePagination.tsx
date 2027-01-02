@@ -64,7 +64,7 @@ export function BrowsePagination({
           >
             <SelectTrigger
               aria-label="Page"
-              className="text-muted-foreground w-auto border-0 bg-transparent shadow-none dark:bg-transparent"
+              className="text-muted-foreground w-auto border-0"
             >
               <SelectValue>
                 {pages ? `Page ${page} of ${pages}` : `Page ${page}`}

@@ -80,11 +80,11 @@ export const menuParts: Parts = {
       data-step={step}
       data-strong={strong || undefined}
       closeOnClick={!stays}
-      className={cn(
-        step === "back" && "font-medium",
-        strong &&
-          "bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground mt-2 min-h-(--control-height-lg) justify-center rounded-md font-medium"
-      )}
+      className={
+        strong
+          ? "bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground mt-2 min-h-(--control-height-lg) justify-center"
+          : undefined
+      }
       onClick={onPress}
       {...props}
     />
@@ -94,7 +94,7 @@ export const menuParts: Parts = {
       checked={checked}
       onCheckedChange={onChange}
       className={cn(
-        "min-w-0 flex-1 gap-3 pr-1.5",
+        "min-w-0 flex-1 pr-1.5",
         ownMark,
         !checked && "text-muted-foreground"
       )}
@@ -125,7 +125,7 @@ export const menuParts: Parts = {
   ),
 };
 const sheetRow =
-  "h-auto min-h-11 w-full justify-start rounded-md px-2.5 py-1.5 text-left text-body font-normal whitespace-normal";
+  "h-auto min-h-11 w-full justify-start px-2.5 py-1.5 text-left whitespace-normal";
 export const sheetParts: Parts = {
   Group: ({ label, head, children }) => (
     <fieldset className="min-w-auto" aria-label={label}>
@@ -143,9 +143,7 @@ export const sheetParts: Parts = {
       data-step={step}
       variant={strong ? "default" : "ghost"}
       className={
-        strong
-          ? "mt-3 w-full"
-          : cn(sheetRow, step === "back" && "pr-14 font-medium")
+        strong ? "mt-3 w-full" : cn(sheetRow, step === "back" && "pr-14")
       }
       onClick={onPress}
       {...props}

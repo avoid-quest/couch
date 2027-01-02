@@ -99,7 +99,6 @@ export function IdentifiedSongItem({
       {onPlayFrom && position !== undefined && (
         <Button
           variant="ghost"
-          className="tabular-nums"
           aria-label={`Play ${heardIn.title} from ${formatMediaDuration(position)}`}
           title={`Play from ${formatMediaDuration(position)}`}
           onClick={() => onPlayFrom(position)}

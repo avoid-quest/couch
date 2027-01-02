@@ -74,7 +74,7 @@ export function CompressorControls({
         className="flex min-h-11 items-center gap-2"
         title={unavailable}
       >
-        <Label htmlFor={id} className="flex-1 text-sm font-normal">
+        <Label htmlFor={id} className="flex-1 text-sm">
           Softer loud parts
         </Label>
         <CollapsibleTrigger
@@ -115,7 +115,6 @@ export function CompressorControls({
             >
               <Label
                 htmlFor={`${id}-${name}`}
-                className="font-normal"
                 title={
                   name === "gain"
                     ? "Gain after compression; browser automatic makeup still applies."
@@ -160,7 +159,7 @@ export function CompressorControls({
                     [name]: event.target.value,
                   }))
                 }
-                className="px-2 text-right tabular-nums"
+                className="px-2 text-right"
               />
               <span className="text-muted-foreground text-sm">{unit}</span>
             </div>
