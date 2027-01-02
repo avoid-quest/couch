@@ -1,5 +1,5 @@
 import { isCompressorPatch } from "@avoid.quest/media/effects";
-import { Predicate } from "effect";
+import { Predicate, Struct } from "effect";
 
 import { isDeviceSharing } from "../shared/device-sharing";
 import type {
@@ -133,6 +133,7 @@ function validEntry(value: unknown): value is QueueEntry {
   }
 }
 
+// oxlint-disable-next-line complexity -- a plain table: what each action may hold
 function validAction(value: unknown): value is Action {
   if (!Predicate.isObject(value)) return false;
   switch (value.type) {
@@ -564,6 +565,29 @@ const mediaTrack = (value: unknown): value is MediaTrack =>
   typeof value.label === "string" &&
   typeof value.language === "string" &&
   typeof value.selected === "boolean";
+// oxlint-disable-next-line complexity -- a plain table: what each field of a player may be
+function isPlayerState(state: unknown): state is PlayerState {
+  return (
+    Predicate.isObject(state) &&
+    (state.playbackId === null || isId(state.playbackId)) &&
+    playerStatus(state.status) &&
+    typeof state.buffering === "boolean" &&
+    finite(state.position) &&
+    (state.duration === null || finite(state.duration)) &&
+    finite(state.volume) &&
+    typeof state.seekable === "boolean" &&
+    (state.error === null || typeof state.error === "string") &&
+    finite(state.speed) &&
+    (state.audioDelay === undefined || finite(state.audioDelay)) &&
+    (state.subtitleDelay === undefined || finite(state.subtitleDelay)) &&
+    (state.tracks === undefined ||
+      (Array.isArray(state.tracks) &&
+        state.tracks.length <= 64 &&
+        state.tracks.every(mediaTrack))) &&
+    (state.timeline === undefined || playerTimeline(state.timeline))
+  );
+}
+
 export function parsePlayer(message: string): PlayerState | null {
   let value: unknown;
   try {
@@ -574,57 +598,25 @@ export function parsePlayer(message: string): PlayerState | null {
   if (
     !Predicate.isObject(value) ||
     value.type !== "player" ||
-    !Predicate.isObject(value.state)
+    !isPlayerState(value.state)
   )
     return null;
-  const {
-    playbackId,
-    status,
-    buffering,
-    position,
-    duration,
-    volume,
-    seekable,
-    error,
-    broken,
-    cantMix,
-    speed,
-    tracks,
-    audioDelay,
-    subtitleDelay = 0,
-    timeline,
-  } = value.state;
-  if (
-    !(playbackId === null || isId(playbackId)) ||
-    !playerStatus(status) ||
-    typeof buffering !== "boolean" ||
-    !finite(position) ||
-    !(duration === null || finite(duration)) ||
-    !finite(volume) ||
-    typeof seekable !== "boolean" ||
-    !(error === null || typeof error === "string") ||
-    !finite(speed) ||
-    (audioDelay !== undefined && !finite(audioDelay)) ||
-    !finite(subtitleDelay) ||
-    (tracks !== undefined &&
-      (!Array.isArray(tracks) ||
-        tracks.length > 64 ||
-        !tracks.every(mediaTrack))) ||
-    (timeline !== undefined && !playerTimeline(timeline))
-  )
-    return null;
+  const { error, broken, cantMix, tracks, timeline, ...state } = value.state;
   return {
-    playbackId,
-    status,
-    buffering,
-    position,
-    duration,
-    volume,
-    seekable,
+    ...Struct.pick(state, [
+      "playbackId",
+      "status",
+      "buffering",
+      "position",
+      "duration",
+      "volume",
+      "seekable",
+      "speed",
+      "audioDelay",
+    ]),
     error: error === null ? null : safePlaybackError(error),
     ...(broken === true ? { broken } : {}),
     ...(cantMix === true ? { cantMix } : {}),
-    speed,
     tracks: tracks?.map(({ id, index, kind, label, language, selected }) => ({
       id,
       index,
@@ -633,19 +625,120 @@ export function parsePlayer(message: string): PlayerState | null {
       language: language.slice(0, 35),
       selected,
     })),
-    audioDelay,
-    subtitleDelay,
-    ...(timeline === undefined
-      ? {}
-      : {
+    subtitleDelay: state.subtitleDelay ?? 0,
+    ...(timeline
+      ? {
           timeline: {
             mapping: timeline.mapping,
             ...(timeline.error === undefined
               ? {}
               : { error: safePlaybackError(timeline.error) }),
           },
-        }),
+        }
+      : {}),
   };
+}
+
+const knownCollection = ({ parent, ...collection }: MediaCollection) => ({
+  ...Struct.pick(collection, ["title", "url", "index"]),
+  ...(parent ? { parent: Struct.pick(parent, ["title", "url"]) } : {}),
+});
+
+function knownPreferences({
+  audioLanguage,
+  subtitleLanguage,
+  ...preferences
+}: Extract<Action, { type: "preferences" }>["preferences"]) {
+  return {
+    ...Struct.pick(preferences, ["subtitles", "speed", "autoplay"]),
+    ...(audioLanguage === undefined
+      ? {}
+      : { audioLanguage: audioLanguage.toLowerCase() }),
+    ...(subtitleLanguage === undefined
+      ? {}
+      : { subtitleLanguage: subtitleLanguage.toLowerCase() }),
+  };
+}
+
+function knownFields(action: Action): Action {
+  switch (action.type) {
+    case "videoQuality":
+      return Struct.pick(action, ["type", "playbackId", "quality"]);
+    case "navigate":
+      return Struct.pick(action, ["type", "key", "deviceId"]);
+    case "savePlaybackDefault":
+      return Struct.pick(action, [
+        "type",
+        "profileId",
+        "playbackId",
+        "setting",
+      ]);
+    case "fx": {
+      const settings = parseFxSettings(action.settings);
+      return settings
+        ? { ...Struct.pick(action, ["type", "playbackId"]), settings }
+        : action;
+    }
+    case "saveGroup": {
+      const { id, name, outputs } = action.group;
+      return {
+        type: "saveGroup",
+        group: {
+          id,
+          name,
+          outputs: outputs?.map(({ deviceId, picture, sound }) => ({
+            deviceId,
+            picture,
+            sound,
+          })),
+        },
+      };
+    }
+    case "enqueueProvider":
+      return {
+        ...Struct.pick(action, [
+          "type",
+          "provider",
+          "url",
+          "shape",
+          "title",
+          "thumbnail",
+          "playNow",
+          "fromStart",
+          "quality",
+          "placement",
+          "deviceId",
+          "outputs",
+          "playbackId",
+        ]),
+        ...(action.collection
+          ? { collection: knownCollection(action.collection) }
+          : {}),
+      };
+    case "enqueue": {
+      const { kind, ...entry } = action.entry;
+      return {
+        ...Struct.pick(action, [
+          "type",
+          "playNow",
+          "placement",
+          "deviceId",
+          "outputs",
+        ]),
+        entry: {
+          ...Struct.pick(entry, ["id", "title", "source"]),
+          ...(kind ? { kind, endless: true } : {}),
+        },
+      };
+    }
+    case "preferences":
+      return {
+        ...Struct.pick(action, ["type", "profileId"]),
+        preferences: knownPreferences(action.preferences),
+      };
+    default:
+      return action;
+  }
 }
 
 export function parseCommand(message: string): ClientMessage {
@@ -663,179 +756,12 @@ export function parseCommand(message: string): ClientMessage {
     !(value.targetDeviceId === undefined || isId(value.targetDeviceId))
   )
     throw new Error("Couch can't play this.");
-  const guard =
-    value.targetDeviceId === undefined
-      ? {}
-      : { targetDeviceId: value.targetDeviceId };
-  if (value.action.type === "videoQuality") {
-    const { playbackId, quality } = value.action;
-    return {
-      type: "command",
-      requestId: value.requestId,
-      ...guard,
-      action: { type: "videoQuality", playbackId, quality },
-    };
-  }
-  if (value.action.type === "fx") {
-    const settings = parseFxSettings(value.action.settings);
-    if (settings)
-      return {
-        type: "command",
-        requestId: value.requestId,
-        ...guard,
-        action: { type: "fx", playbackId: value.action.playbackId, settings },
-      };
-  }
-  if (value.action.type === "saveGroup") {
-    const { id, name, outputs } = value.action.group;
-    return {
-      type: "command",
-      requestId: value.requestId,
-      ...guard,
-      action: {
-        type: "saveGroup",
-        group: {
-          id,
-          name,
-          outputs: outputs?.map(({ deviceId, picture, sound }) => ({
-            deviceId,
-            picture,
-            sound,
-          })),
-        },
-      },
-    };
-  }
-  if (value.action.type === "navigate")
-    return {
-      type: "command",
-      requestId: value.requestId,
-      ...guard,
-      action: {
-        type: "navigate",
-        key: value.action.key,
-        ...(value.action.deviceId === undefined
-          ? {}
-          : { deviceId: value.action.deviceId }),
-      },
-    };
-  if (value.action.type === "enqueueProvider") {
-    const {
-      provider,
-      url,
-      shape,
-      title,
-      thumbnail,
-      playNow,
-      fromStart,
-      quality,
-      placement,
-      collection,
-      deviceId,
-      outputs,
-      playbackId,
-    } = value.action;
-    return {
-      type: "command",
-      requestId: value.requestId,
-      ...guard,
-      action: {
-        type: "enqueueProvider",
-        provider,
-        url,
-        shape,
-        ...(title === undefined ? {} : { title }),
-        ...(thumbnail === undefined ? {} : { thumbnail }),
-        ...(collection === undefined
-          ? {}
-          : {
-              collection: {
-                title: collection.title,
-                url: collection.url,
-                ...(collection.index === undefined
-                  ? {}
-                  : { index: collection.index }),
-                ...(collection.parent
-                  ? {
-                      parent: {
-                        title: collection.parent.title,
-                        url: collection.parent.url,
-                      },
-                    }
-                  : {}),
-              },
-            }),
-        ...(playNow === undefined ? {} : { playNow }),
-        ...(fromStart === undefined ? {} : { fromStart }),
-        ...(quality === undefined ? {} : { quality }),
-        ...(placement === undefined ? {} : { placement }),
-        ...(deviceId === undefined ? {} : { deviceId }),
-        ...(outputs === undefined ? {} : { outputs }),
-        ...(playbackId === undefined ? {} : { playbackId }),
-      },
-    };
-  }
-  if (value.action.type === "enqueue") {
-    const { id, title, source, kind } = value.action.entry;
-    return {
-      type: "command",
-      requestId: value.requestId,
-      ...guard,
-      action: {
-        type: "enqueue",
-        entry: { id, title, source, ...(kind ? { kind, endless: true } : {}) },
-        ...(value.action.playNow === undefined
-          ? {}
-          : { playNow: value.action.playNow }),
-        ...(value.action.placement === undefined
-          ? {}
-          : { placement: value.action.placement }),
-        ...(value.action.deviceId === undefined
-          ? {}
-          : { deviceId: value.action.deviceId }),
-        ...(value.action.outputs === undefined
-          ? {}
-          : { outputs: value.action.outputs }),
-      },
-    };
-  }
-  if (value.action.type === "preferences") {
-    const { audioLanguage, subtitleLanguage, subtitles, speed, autoplay } =
-      value.action.preferences;
-    return {
-      type: "command",
-      requestId: value.requestId,
-      ...guard,
-      action: {
-        type: "preferences",
-        profileId: value.action.profileId,
-        preferences: {
-          ...(audioLanguage === undefined
-            ? {}
-            : { audioLanguage: audioLanguage.toLowerCase() }),
-          ...(subtitleLanguage === undefined
-            ? {}
-            : { subtitleLanguage: subtitleLanguage.toLowerCase() }),
-          ...(subtitles === undefined ? {} : { subtitles }),
-          ...(speed === undefined ? {} : { speed }),
-          ...(autoplay === undefined ? {} : { autoplay }),
-        },
-      },
-    };
-  }
-  if (value.action.type === "savePlaybackDefault") {
-    const { profileId, playbackId, setting } = value.action;
-    return {
-      type: "command",
-      requestId: value.requestId,
-      ...guard,
-      action: { type: "savePlaybackDefault", profileId, playbackId, setting },
-    };
-  }
   return {
     type: "command",
     requestId: value.requestId,
-    ...guard,
-    action: value.action,
+    ...(value.targetDeviceId === undefined
+      ? {}
+      : { targetDeviceId: value.targetDeviceId }),
+    action: knownFields(value.action),
   };
 }

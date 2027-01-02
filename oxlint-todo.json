@@ -80,7 +80,6 @@
     "src/server/capture-ingest.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/kit-video-transport.ts",
     "src/server/lan-listener.ts",
     "src/server/live-input.ts",
     "src/server/mpv.ts",
@@ -91,9 +90,7 @@
     "src/server/session.ts",
     "src/server/sound.ts",
     "src/server/source-preparation.ts",
-    "src/server/startup.ts",
-    "src/server/validation.ts",
-    "src/shared/playback-policy.ts"
+    "src/server/startup.ts"
   ],
   "eqeqeq": [
     "src/client/session/live-player.ts",

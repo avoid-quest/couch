@@ -26,6 +26,7 @@ export const MAX_HLS_MANIFEST_BYTES = 512 * 1024;
 export const PLAYLIST_TOO_LARGE =
   "The website sent something Couch can't play.";
 
+// oxlint-disable-next-line complexity -- a plain table: one sentence for each failure
 function mapSourceError(error: SourceError): ExtractionError {
   switch (error._tag) {
     case "NotFound":
