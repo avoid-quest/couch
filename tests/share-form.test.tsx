@@ -44,6 +44,14 @@ const idle = {
   playbacks: new Array<PlaybackSummary>(),
 };
 
+const placesToPlay = () =>
+  all("button")
+    .filter((element) => element.hasAttribute("aria-pressed"))
+    .map((element) => ({
+      element,
+      name: element.querySelector("span")?.firstChild?.textContent,
+      isChosen: element.getAttribute("aria-pressed") === "true",
+    }));
 async function open(state = idle) {
   const sent: Action[] = [];
   const page = await draw(
@@ -74,22 +82,16 @@ async function open(state = idle) {
       },
     }
   );
-  const places = () =>
-    all("button")
-      .filter((element) => element.hasAttribute("aria-pressed"))
-      .map((element) => ({
-        element,
-        name: element.querySelector("span")?.firstChild?.textContent,
-        isChosen: element.getAttribute("aria-pressed") === "true",
-      }));
   return {
     page,
     sent,
-    offered: () => places().map(({ name }) => name),
+    offered: () => placesToPlay().map(({ name }) => name),
     chosen: () =>
-      places().flatMap(({ name, isChosen }) => (isChosen ? [name] : [])),
+      placesToPlay().flatMap(({ name, isChosen }) => (isChosen ? [name] : [])),
     press: (wanted: string) =>
-      press(present(places().find(({ name }) => name === wanted)).element),
+      press(
+        present(placesToPlay().find(({ name }) => name === wanted)).element
+      ),
     canStart: () =>
       !present(shown("button", "Start sharing")).matches(":disabled"),
   };
@@ -136,6 +138,7 @@ test("a muted device is heard once the share plays there", async () => {
   ]);
 });
 
+const pencil = () => present(shown("button", "Change the title"));
 test("the pencil rests while a new title is on its way, so closing it can't take that back", async () => {
   const source = {
     id: "gig",
@@ -155,7 +158,6 @@ test("the pencil rests while a new title is on its way, so closing it can't take
       },
     },
   });
-  const pencil = () => present(shown("button", "Change the title"));
   await press(pencil());
   await write(await find("textbox", "Title"), "New");
   await press(await find("button", "Update"));

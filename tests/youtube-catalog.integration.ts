@@ -739,21 +739,21 @@ for (const mode of ["append", "play"] as const) {
   });
 }
 
-void test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
-  const run = (_source: unknown, offset: number, limit: number) =>
-    Promise.try(() => ({
-      ...playlistPage(
-        Array.from({ length: limit }, (_, index) =>
-          video(String(offset + index).padStart(11, "a"))
-        ),
-        { total: 2425, offset }
+const longPlaylist = (_source: unknown, offset: number, limit: number) =>
+  Promise.try(() => ({
+    ...playlistPage(
+      Array.from({ length: limit }, (_, index) =>
+        video(String(offset + index).padStart(11, "a"))
       ),
-      nextCursor: String(offset + limit),
-    }));
-  const providers = catalog(createYouTubeBrowser(run));
+      { total: 2425, offset }
+    ),
+    nextCursor: String(offset + limit),
+  }));
+void test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
+  const providers = catalog(createYouTubeBrowser(longPlaylist));
   const later = forLater(providers);
   try {
-    const browse = createYouTubeBrowser(run);
+    const browse = createYouTubeBrowser(longPlaylist);
     const { nextCursor } = await browse({ url: playlist, cursor: "2376" });
     assert.equal(nextCursor, "2400");
     const response = await providers.handle(

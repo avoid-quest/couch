@@ -690,9 +690,9 @@ test("an endless stream's failed segment stays the player's to ask for again", a
   expect(f.stuck).toEqual([]);
 });
 
+const mediaUrl = (name: string) => `https://media.example/${name}`;
 test("a subtitle's failed segment is never missing, which would end the film", async () => {
   const f = fixture();
-  const url = (name: string) => `https://media.example/${name}`;
   f.manifest(
     source,
     `#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI="subs.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1000,SUBTITLES="subs"\npicture.m3u8\n`
@@ -702,11 +702,11 @@ test("a subtitle's failed segment is never missing, which would end the film", a
     ["subs", "words"],
   ] as const) {
     f.manifest(
-      url(`${name}.m3u8`),
+      mediaUrl(`${name}.m3u8`),
       `#EXTM3U\n#EXTINF:6,\n${segment}\n#EXT-X-ENDLIST\n`
     );
-    f.replies.set(url(segment), () =>
-      response(url(segment), "", { status: 500 })
+    f.replies.set(mediaUrl(segment), () =>
+      response(mediaUrl(segment), "", { status: 500 })
     );
   }
   const answer = await f.serve(await sourceOf(f.prepare()));
@@ -919,23 +919,23 @@ test("a renewal reads a master whose address stayed the same afresh, with the re
   ).toBe("session=renewed");
 });
 
+const signedSegments = (sig: string) =>
+  `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nhttps://media.example/1.ts?sig=${sig}\n#EXTINF:2,\nhttps://media.example/2.ts?sig=${sig}\n#EXT-X-ENDLIST\n`;
 test("a finished playlist's refused segment renews the item and reads its renewed segment", async () => {
   const f = fixture();
   const variant = "https://media.example/vod.m3u8";
-  const segments = (sig: string) =>
-    `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nhttps://media.example/1.ts?sig=${sig}\n#EXTINF:2,\nhttps://media.example/2.ts?sig=${sig}\n#EXT-X-ENDLIST\n`;
   f.manifest(
     source,
     `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${variant}\n`
   );
-  f.manifest(variant, segments("old"));
+  f.manifest(variant, signedSegments("old"));
   let runs = 0;
   const renewal = {
     current: { source },
     renew: () =>
       Promise.try(() => {
         runs++;
-        f.manifest(variant, segments("new"));
+        f.manifest(variant, signedSegments("new"));
         for (const index of [1, 2])
           f.replies.set(`https://media.example/${index}.ts?sig=old`, (init) =>
             response(String(index), "", {
@@ -974,8 +974,8 @@ async function ageing(
   const item = { age: 0 };
   const at = (path: string, age = item.age) =>
     `https://media.example/${path}?age=${age}`;
+  const playlist = (list: string) => at(`${list}.m3u8`, fixed ? 0 : item.age);
   const publish = () => {
-    const playlist = (list: string) => at(`${list}.m3u8`, fixed ? 0 : item.age);
     f.manifest(
       source,
       `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",URI="${playlist("a")}"\n#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n${playlist("v")}\n`
@@ -1193,23 +1193,23 @@ test("a failed renewal is tried once more; a spent one that's refused lets a lat
   expect(renewal.dead).toBe(true);
 });
 
+const encryptedSegments = (sig: string) =>
+  `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:2\n#EXT-X-MAP:URI="https://media.example/init.mp4?sig=${sig}"\n#EXT-X-KEY:METHOD=AES-128,URI="https://media.example/key?sig=${sig}"\n#EXTINF:2,\nhttps://media.example/1.m4s?sig=${sig}\n#EXT-X-ENDLIST\n`;
 test("a finished playlist's refused init file or key renews the item and reads its renewed one", async () => {
   const f = fixture();
   const variant = "https://media.example/vod.m3u8";
-  const segments = (sig: string) =>
-    `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:2\n#EXT-X-MAP:URI="https://media.example/init.mp4?sig=${sig}"\n#EXT-X-KEY:METHOD=AES-128,URI="https://media.example/key?sig=${sig}"\n#EXTINF:2,\nhttps://media.example/1.m4s?sig=${sig}\n#EXT-X-ENDLIST\n`;
   f.manifest(
     source,
     `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${variant}\n`
   );
-  f.manifest(variant, segments("old"));
+  f.manifest(variant, encryptedSegments("old"));
   let runs = 0;
   const renewal = {
     current: { source },
     renew: () =>
       Promise.try(() => {
         runs++;
-        f.manifest(variant, segments("new"));
+        f.manifest(variant, encryptedSegments("new"));
         return { source };
       }),
   };
@@ -1244,18 +1244,19 @@ test("a finished playlist's refused init file or key renews the item and reads i
   expect(runs).toBe(1);
 });
 
+const liveUrl = (sig: string) => `https://media.example/live.m3u8?sig=${sig}`;
+const segmentUrl = (sig: string) =>
+  `https://media.example/${sig}.ts?sig=${sig}`;
 test("an endless stream renews on each expiry its segments answered between", async () => {
   const f = fixture();
-  const live = (sig: string) => `https://media.example/live.m3u8?sig=${sig}`,
-    segment = (sig: string) => `https://media.example/${sig}.ts?sig=${sig}`;
   const publish = (sig: string) => {
     f.manifest(
       source,
-      `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${live(sig)}\n`
+      `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${liveUrl(sig)}\n`
     );
     f.manifest(
-      live(sig),
-      `#EXTM3U\n#EXT-X-TARGETDURATION:0.002\n#EXTINF:2,\n${segment(sig)}\n`
+      liveUrl(sig),
+      `#EXTM3U\n#EXT-X-TARGETDURATION:0.002\n#EXTINF:2,\n${segmentUrl(sig)}\n`
     );
   };
   publish("a");
@@ -1280,10 +1281,10 @@ test("an endless stream renews on each expiry its segments answered between", as
   const variant = await firstLink(f, media.source);
   for (const [index, sig] of ["a", "b"].entries()) {
     const link = await firstLink(f, variant);
-    destination(link, "bytes", segment(sig));
+    destination(link, "bytes", segmentUrl(sig));
     expect(await statusOf(f.serve(link))).toBe(200);
-    f.replies.set(segment(sig), () =>
-      response(segment(sig), "", { status: 403 })
+    f.replies.set(segmentUrl(sig), () =>
+      response(segmentUrl(sig), "", { status: 403 })
     );
     expect(await statusOf(f.serve(link))).toBe(403);
     expect(runs).toBe(index + 1);
@@ -1291,27 +1292,26 @@ test("an endless stream renews on each expiry its segments answered between", as
     await Bun.sleep(5);
   }
   expect(await firstLink(f, variant)).toContain(
-    encodeURIComponent(segment("c"))
+    encodeURIComponent(segmentUrl("c"))
   );
 });
 
+const numberedSegment = (sig: string, index: number) =>
+  `https://media.example/${index}.ts?sig=${sig}`;
 test("an endless stream whose renewed segments are refused too spends its renewal", async () => {
   const f = fixture();
-  const live = (sig: string) => `https://media.example/live.m3u8?sig=${sig}`,
-    segment = (sig: string, index: number) =>
-      `https://media.example/${index}.ts?sig=${sig}`;
   const publish = (sig: string) => {
     f.manifest(
       source,
-      `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${live(sig)}\n`
+      `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${liveUrl(sig)}\n`
     );
     f.manifest(
-      live(sig),
-      `#EXTM3U\n#EXT-X-TARGETDURATION:0.002\n#EXTINF:2,\n${segment(sig, 1)}\n#EXTINF:2,\n${segment(sig, 2)}\n`
+      liveUrl(sig),
+      `#EXTM3U\n#EXT-X-TARGETDURATION:0.002\n#EXTINF:2,\n${numberedSegment(sig, 1)}\n#EXTINF:2,\n${numberedSegment(sig, 2)}\n`
     );
     for (const index of [1, 2])
-      f.replies.set(segment(sig, index), () =>
-        response(segment(sig, index), "", { status: 403 })
+      f.replies.set(numberedSegment(sig, index), () =>
+        response(numberedSegment(sig, index), "", { status: 403 })
       );
   };
   publish("a");

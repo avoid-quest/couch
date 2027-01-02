@@ -44,6 +44,25 @@ type SecondaryFixture = {
   close: () => void;
 };
 
+const parametersOf = (sender: RTCRtpSender) => {
+  const value = sender.getParameters();
+  return {
+    kind: sender.track?.kind,
+    encodings: value.encodings.map(
+      ({ active, maxBitrate, maxFramerate, scaleResolutionDownBy }) => ({
+        active,
+        maxBitrate: maxBitrate ?? null,
+        maxFramerate: maxFramerate ?? null,
+        scaleResolutionDownBy: scaleResolutionDownBy ?? null,
+      })
+    ),
+    codecs: value.codecs.map(({ mimeType, clockRate, channels }) => ({
+      mimeType,
+      clockRate,
+      channels,
+    })),
+  };
+};
 export async function prepareVideo(
   mode: "playback" | "controls" | "live",
   media: string,
@@ -72,26 +91,7 @@ export async function prepareVideo(
   if (frameGlobals.nativePresentation)
     frameGlobals.MediaStreamTrackGenerator = undefined;
   const NativePeer = window.RTCPeerConnection;
-  const parameters = (sender: RTCRtpSender) => {
-    const value = sender.getParameters();
-    return {
-      kind: sender.track?.kind,
-      encodings: value.encodings.map(
-        ({ active, maxBitrate, maxFramerate, scaleResolutionDownBy }) => ({
-          active,
-          maxBitrate: maxBitrate ?? null,
-          maxFramerate: maxFramerate ?? null,
-          scaleResolutionDownBy: scaleResolutionDownBy ?? null,
-        })
-      ),
-      codecs: value.codecs.map(({ mimeType, clockRate, channels }) => ({
-        mimeType,
-        clockRate,
-        channels,
-      })),
-    };
-  };
-  const addedSenders: ReturnType<typeof parameters>[] = [];
+  const addedSenders: ReturnType<typeof parametersOf>[] = [];
   window.RTCPeerConnection = class extends NativePeer {
     constructor(configuration?: RTCConfiguration) {
       super(configuration);
@@ -99,7 +99,7 @@ export async function prepareVideo(
     }
     override addTrack(track: MediaStreamTrack, ...streams: MediaStream[]) {
       const sender = super.addTrack(track, ...streams);
-      if (diagnostics) addedSenders.push(parameters(sender));
+      if (diagnostics) addedSenders.push(parametersOf(sender));
       return sender;
     }
     override createOffer(
@@ -503,7 +503,7 @@ export async function prepareVideo(
         peer
           .getSenders()
           .filter((sender) => sender.track)
-          .map((sender) => ({ peerIndex, ...parameters(sender) }))
+          .map((sender) => ({ peerIndex, ...parametersOf(sender) }))
       );
     const preWarmup = { ...health(), stats: await stats() };
     const preparedSenders = diagnostics ? senders() : null;

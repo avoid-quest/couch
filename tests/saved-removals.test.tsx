@@ -32,10 +32,11 @@ afterEach(() => {
   close();
 });
 
+const none = () => undefined;
+const laterItem = (id: string): ForLaterItem => ({ id, title: id });
 function page(ids: string[]) {
   let kept = ids;
   let loses: "request" | "answer" | undefined;
-  const none = () => undefined;
   const saved = createSaved({
     databasePath: ":memory:",
     onMove: () => {},
@@ -75,13 +76,12 @@ function page(ids: string[]) {
       </SessionGateContext>
     </QueryClientProvider>
   );
-  const item = (id: string): ForLaterItem => ({ id, title: id });
   return {
     kept: () => kept,
     lose: (what: "request" | "answer") => void (loses = what),
     remove: (...chosen: string[]) =>
       removals.fromSaved(
-        chosen.map((id) => ({ key: id, kind: "later", item: item(id) }))
+        chosen.map((id) => ({ key: id, kind: "later", item: laterItem(id) }))
       ),
     press: async (label: string) => {
       const line = currentLine();

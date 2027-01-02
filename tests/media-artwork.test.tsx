@@ -19,20 +19,20 @@ test("a row's cover without a picture holds a letter, not a title nobody can rea
   for (const rem of letterBelow) expect(rem).toBeGreaterThan(row);
 });
 
+const thumbnail = "https://img.example/wide.jpg";
+const Ratio = ({ images }: { images?: Parameters<typeof useArtRatio>[2] }) =>
+  useArtRatio(thumbnail, 1, images)[1];
+const ratioOf = (images?: Parameters<typeof useArtRatio>[2]) =>
+  Number(renderToStaticMarkup(<Ratio images={images} />));
 test("a cover has its own shape before it loads, when its source says its size", () => {
-  const thumbnail = "https://img.example/wide.jpg";
-  const Ratio = ({ images }: { images?: Parameters<typeof useArtRatio>[2] }) =>
-    useArtRatio(thumbnail, 1, images)[1];
-  const ratio = (images?: Parameters<typeof useArtRatio>[2]) =>
-    Number(renderToStaticMarkup(<Ratio images={images} />));
   expect(
-    ratio([
+    ratioOf([
       { url: thumbnail, width: 1600 },
       { url: "https://img.example/wide-800.jpg", width: 800, height: 450 },
     ])
   ).toBeCloseTo(16 / 9);
-  expect(ratio()).toBe(1);
+  expect(ratioOf()).toBe(1);
   expect(
-    ratio([{ url: "https://img.example/list.jpg", width: 800, height: 450 }])
+    ratioOf([{ url: "https://img.example/list.jpg", width: 800, height: 450 }])
   ).toBe(1);
 });

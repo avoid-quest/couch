@@ -40,6 +40,8 @@ export function standIn<Whole extends object>(parts: {
   return parts as Whole;
 }
 
+export const nothing = () => {};
+
 export const never = <Value>() => Promise.withResolvers<Value>().promise;
 
 export async function closed(server: {

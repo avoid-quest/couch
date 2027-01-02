@@ -16,6 +16,7 @@ import {
   spotifyLink,
 } from "../src/shared/providers";
 import { renderHook } from "./hook.fixture";
+import { nothing } from "./values.fixture";
 
 test("a pasted link classifies from its URL alone", () => {
   const cases: [string, ReturnType<typeof linkTarget>][] = [
@@ -229,7 +230,7 @@ test("a pasted Twitch channel plays while its page marks it live; a directory or
 
 test("a station's link pressed before its source answers opens once it does, unless another link was typed", () => {
   const opened: string[] = [];
-  let press = () => {};
+  let press = nothing;
   type Link = { url: string; station?: string | null };
   const palette = renderHook(
     ({ url, station }: Link) => {

@@ -203,22 +203,29 @@ test("LYL's residents for a style list every past episode of their shows once, n
   expect(items).toHaveLength(44);
 });
 
+const recordedEpisode = (
+  slug: string,
+  title: string,
+  recording_date: string
+) => ({
+  slug,
+  title,
+  recording_date,
+  show: { name: "BOBINA", slug: "bobina" },
+});
 const blackoutShow: Route = (url) => {
   if (url.hostname !== "radioblackout.org") return;
-  const episode = (slug: string, title: string, recording_date: string) => ({
-    slug,
-    title,
-    recording_date,
-    show: { name: "BOBINA", slug: "bobina" },
-  });
-  const named = episode("bobina-rol", "BOBINA – ROL", "2026-09-10");
+  const named = recordedEpisode("bobina-rol", "BOBINA – ROL", "2026-09-10");
   if (url.pathname.endsWith("/podcastfilter"))
     return Response.json([{ id: 8170, name: "bobina" }]);
   if (url.pathname.endsWith("/podcast"))
     return Response.json(
       url.searchParams.has("search")
         ? [named]
-        : [episode("a-bocca-piena", "A BOCCA PIENA", "2026-11-19"), named]
+        : [
+            recordedEpisode("a-bocca-piena", "A BOCCA PIENA", "2026-11-19"),
+            named,
+          ]
     );
   return Response.json([
     {
@@ -588,14 +595,14 @@ test("a WordPress show longer than 500 episodes counts them all, though it keeps
   expect(page.items).toHaveLength(500);
 });
 
+const minimalEffort = (alias: string, picture: string) => ({
+  show_alias: "minimal-effort",
+  episode_alias: alias,
+  name: alias,
+  broadcast: "2026-11-01T00:00:00Z",
+  media: { picture_medium: picture },
+});
 test("NTS counts a show's episodes, and a picture off the station's own hosts isn't shown", async () => {
-  const episode = (alias: string, picture: string) => ({
-    show_alias: "minimal-effort",
-    episode_alias: alias,
-    name: alias,
-    broadcast: "2026-11-01T00:00:00Z",
-    media: { picture_medium: picture },
-  });
   serve((url) => {
     if (url.pathname === "/api/v2/shows/minimal-effort")
       return Response.json({ name: "Minimal Effort" });
@@ -603,8 +610,8 @@ test("NTS counts a show's episodes, and a picture off the station's own hosts is
       return Response.json({
         metadata: { resultset: { count: 145 } },
         results: [
-          episode("on-the-lan", "https://192.168.1.10/x.jpeg"),
-          episode(
+          minimalEffort("on-the-lan", "https://192.168.1.10/x.jpeg"),
+          minimalEffort(
             "on-nts",
             "https://media2.ntslive.co.uk/resize/400x400/x.jpeg"
           ),

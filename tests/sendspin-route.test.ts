@@ -303,6 +303,17 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
   await plays(false);
 });
 
+const createBuffer = (channels: number, length: number, sampleRate: number) => {
+  const data = Array.from({ length: channels }, () => new Float32Array(length));
+  const getChannelData = (channel: number) => data[channel];
+  return {
+    numberOfChannels: channels,
+    length,
+    sampleRate,
+    duration: length / sampleRate,
+    getChannelData,
+  };
+};
 function strays(correctionThresholds: unknown, frames: number) {
   const from = 1_300_000;
   const scheduler = new AudioScheduler({
@@ -320,24 +331,6 @@ function strays(correctionThresholds: unknown, frames: number) {
     correctionThresholds,
   } as never);
   const speeds: number[] = [];
-  const createBuffer = (
-    channels: number,
-    length: number,
-    sampleRate: number
-  ) => {
-    const data = Array.from(
-      { length: channels },
-      () => new Float32Array(length)
-    );
-    const getChannelData = (channel: number) => data[channel];
-    return {
-      numberOfChannels: channels,
-      length,
-      sampleRate,
-      duration: length / sampleRate,
-      getChannelData,
-    };
-  };
   const createBufferSource = () => ({
     buffer: { length: 0 },
     playbackRate: { value: 1 },
@@ -526,6 +519,12 @@ const plays = (context: Context, clockMs: number) => {
   context.currentTime = clockMs / 1000;
   for (const { onended } of context.silences.splice(0)) onended?.();
 };
+const openScheduler = () => {
+  const context = new Context(),
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
+  scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 1_000_000 });
+  return { context, scheduler };
+};
 test("the SDK's player starts relaxed sound only once its output's clock runs, by a fresh reading of it", async () => {
   giveWebAudio();
   onAndroid();
@@ -533,14 +532,8 @@ test("the SDK's player starts relaxed sound only once its output's clock runs, b
   await settle();
   const started = spyOn(FixtureSource.prototype, "start"),
     now = spyOn(performance, "now");
-  const open = () => {
-    const context = new Context(),
-      scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
-    scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 1_000_000 });
-    return { context, scheduler };
-  };
   try {
-    const { context, scheduler } = open();
+    const { context, scheduler } = openScheduler();
     context.currentTime = 0.011;
     for (let at = 15; at < 1500; at += 15) {
       now.mockReturnValue(at);
@@ -559,7 +552,7 @@ test("the SDK's player starts relaxed sound only once its output's clock runs, b
     expect(started).toHaveBeenCalledTimes(1);
     expect(context.silences).toHaveLength(0);
 
-    const slow = open();
+    const slow = openScheduler();
     for (const at of [0, 100, 200, 300, 400]) {
       now.mockReturnValue(2000 + at);
       if (at) plays(slow.context, at);
@@ -781,28 +774,28 @@ async function openPhone(wanted?: { codec: "pcm" }, play = listen) {
 const phoneNeed = (lateMs: number) =>
   Math.ceil(228 + 1000 * (1152 / 48_000) + 15 + lateMs);
 
-test("an Earlier counts for the output it was set on, and comes back with it", async () => {
-  const earlier = () => Number(stored.get("sendspin-static-delay-ms-v2") ?? 0);
-  const open = async (isPhone: boolean) => {
-    if (isPhone) {
-      const { phone, context, second } = await openPhone();
-      const report = (ms: number) => {
-        context.outputLatency = ms / 1000;
-        second(5);
-      };
-      return { player: phone, report };
-    }
-    const tick = await sampling(async () => {
-      listen(true, false, credentials, "Fixture");
-      await settle();
-    });
-    const player = live();
+const earlierMs = () => Number(stored.get("sendspin-static-delay-ms-v2") ?? 0);
+const openWith = async (isPhone: boolean) => {
+  if (isPhone) {
+    const { phone, context, second } = await openPhone();
     const report = (ms: number) => {
-      player.reported = ms;
-      tick(1);
+      context.outputLatency = ms / 1000;
+      second(5);
     };
-    return { player, report };
+    return { player: phone, report };
+  }
+  const tick = await sampling(async () => {
+    listen(true, false, credentials, "Fixture");
+    await settle();
+  });
+  const player = live();
+  const report = (ms: number) => {
+    player.reported = ms;
+    tick(1);
   };
+  return { player, report };
+};
+test("an Earlier counts for the output it was set on, and comes back with it", async () => {
   for (const { isPhone, wired, headphones, other } of [
     {
       isPhone: false,
@@ -819,10 +812,10 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
   ]) {
     stored.clear();
     stored.set("sendspin-static-delay-ms-v2", "40");
-    let { player, report } = await open(isPhone);
+    let { player, report } = await openWith(isPhone);
     const playsNow = (reports: number[]) => {
       for (let i = 0; i < 12; i++) report(present(reports[i % reports.length]));
-      return earlier();
+      return earlierMs();
     };
     expect(playsNow([0])).toBe(40);
     expect(playsNow(wired)).toBe(40);
@@ -833,7 +826,7 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
     expect(playsNow(other)).toBe(40);
     expect(playsNow(headphones)).toBe(180);
     await leave();
-    ({ player, report } = await open(isPhone));
+    ({ player, report } = await openWith(isPhone));
     expect(playsNow(wired)).toBe(40);
     player.setSyncDelay(0);
     expect(playsNow(wired)).toBe(0);
@@ -843,7 +836,7 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
     expect(playsNow(wired)).toBe(0);
     player.setSyncDelay(130);
     await leave();
-    ({ player, report } = await open(isPhone));
+    ({ player, report } = await openWith(isPhone));
     expect(playsNow(wired)).toBe(130);
     expect(playsNow(headphones)).toBe(90);
     await leave();
@@ -1118,6 +1111,7 @@ test("a phone starts what was queued before the tap, and keeps looking at its cl
   }
 });
 
+const spread = (leads: number[]) => Math.max(...leads) - Math.min(...leads);
 test("a phone in a group goes by the highest reading of its output's clock, which is steady", async () => {
   giveWebAudio();
   onAndroid();
@@ -1152,7 +1146,6 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
         clockSource.getEstimatedTime(context.currentTime, at) * 1000 - at
       );
     }
-    const spread = (leads: number[]) => Math.max(...leads) - Math.min(...leads);
     return {
       read: spread(read.slice(-40)),
       told: spread(told.slice(-40)),

@@ -2,7 +2,7 @@ import { beforeEach, expect, jest, test } from "bun:test";
 
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
-import { present, storageIn } from "./values.fixture";
+import { present, storageIn, nothing } from "./values.fixture";
 
 const happened: string[] = [];
 let answers: PromiseWithResolvers<unknown>[] = [];
@@ -150,7 +150,7 @@ test("in Safari an error waits until a page that is being left is gone, but not 
   jest.useFakeTimers();
   try {
     const player = connect();
-    let report = (_state: PlayerState) => {};
+    let report: (state: PlayerState) => void = nothing;
     player.play(load("a"));
     await Promise.resolve();
     present(answers[0]).resolve({

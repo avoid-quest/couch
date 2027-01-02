@@ -5,6 +5,16 @@ import { join } from "node:path";
 import { environment, record } from "../packaging/tv/evidence.js";
 import { present } from "./values.fixture";
 
+const git = (...args: string[]) => {
+  try {
+    return execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+};
 export async function writeEvidence(
   kind: string,
   fields: {
@@ -15,16 +25,6 @@ export async function writeEvidence(
 ) {
   const directory = process.env.COUCH_EVIDENCE;
   if (!directory) return;
-  const git = (...args: string[]) => {
-    try {
-      return execFileSync("git", args, {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-    } catch {
-      return null;
-    }
-  };
   mkdirSync(directory, { recursive: true });
   writeFileSync(
     join(directory, `${kind}-${Date.now()}.json`),

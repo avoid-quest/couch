@@ -30,6 +30,11 @@ import { present, statusOf } from "./values.fixture";
 const options = { skip: process.platform !== "linux", timeout: 10_000 };
 const program = (version: string) => `#!/bin/sh\nprintf '%s\\n' '${version}'\n`;
 
+const executable = (path: string, version: string) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, program(version), { mode: 0o755 });
+  return path;
+};
 function fixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), "couch-helper-updates-"));
   const bin = join(directory, "bin"),
@@ -65,11 +70,6 @@ function fixture(t: TestContext) {
   process.env.COUCH_DATA_DIR = directory;
   t.mock.method(console, "error", () => {});
 
-  const executable = (path: string, version: string) => {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, program(version), { mode: 0o755 });
-    return path;
-  };
   const system = (name: Helper, version: string) =>
     executable(join(bin, name), version);
   const cached = (name: Helper, version: string, output = version) =>

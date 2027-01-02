@@ -48,15 +48,15 @@ const alive = (pid: number) => {
     return false;
   }
 };
+const put = (target: string, text: string) => {
+  mkdirSync(join(target, ".."), { recursive: true });
+  writeFileSync(target, text);
+};
 async function report(scenario: Scenario = {}, json = true) {
   const directory = mkdtempSync(join(tmpdir(), "couch-diagnose-"));
   const root = join(directory, "root"),
     data = join(directory, "data"),
     bin = join(directory, "bin");
-  const file = (target: string, text: string) => {
-    mkdirSync(join(target, ".."), { recursive: true });
-    writeFileSync(target, text);
-  };
   const service = spawn("sleep", ["60"], { stdio: "ignore" });
   const stat = readFileSync(`/proc/${service.pid}/stat`, "utf8");
   const owner = {
@@ -65,30 +65,30 @@ async function report(scenario: Scenario = {}, json = true) {
     processStart: Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]),
   };
   try {
-    file(
+    put(
       join(root, "etc/os-release"),
       'ID=debian\nVERSION_ID="13"\nPRETTY_NAME="Debian GNU/Linux 13 (trixie)"\n'
     );
-    file(
+    put(
       join(root, "var/lib/couch-update/status"),
       `at=2026-10-19T04:12:00Z\nmode=auto\nversion=0.3.2\noutcome=rolled-back\nerror=${scenario.leaks ? leaks.update : "Couch 0.3.2 is unhealthy: https://updates.example/x?token=SECRET-UPDATE /var/lib/SECRET-PATH"}\nfailed=0.3.2\nrollback=\nsetup=\n`
     );
-    file(join(root, "sys/class/drm/card0/device/vendor"), "0x8086\n");
-    file(join(root, "sys/class/drm/card0/device/device"), "0x9bc4\n");
+    put(join(root, "sys/class/drm/card0/device/vendor"), "0x8086\n");
+    put(join(root, "sys/class/drm/card0/device/device"), "0x9bc4\n");
     mkdirSync(join(root, "sys/bus/pci/drivers/i915"), { recursive: true });
     symlinkSync(
       join(root, "sys/bus/pci/drivers/i915"),
       join(root, "sys/class/drm/card0/device/driver")
     );
-    file(join(root, "sys/class/drm/card0-HDMI-A-1/status"), "connected\n");
-    file(join(root, "sys/class/drm/card0-HDMI-A-1/enabled"), "enabled\n");
-    file(
+    put(join(root, "sys/class/drm/card0-HDMI-A-1/status"), "connected\n");
+    put(join(root, "sys/class/drm/card0-HDMI-A-1/enabled"), "enabled\n");
+    put(
       join(root, "sys/class/drm/card0-HDMI-A-1/modes"),
       "3840x2160\n1920x1080\n"
     );
-    file(join(data, "couch.sqlite"), "SECRET-DATABASE");
-    file(join(data, "tls/key.pem"), "SECRET-PRIVATE-KEY");
-    file(
+    put(join(data, "couch.sqlite"), "SECRET-DATABASE");
+    put(join(data, "tls/key.pem"), "SECRET-PRIVATE-KEY");
+    put(
       join(data, "operating-mode.json"),
       scenario.leaks
         ? '{"mode": "remote", "pins": {"h": SECRET-PIN}}'
@@ -99,7 +99,7 @@ async function report(scenario: Scenario = {}, json = true) {
             tvPresentation: true,
           })
     );
-    file(
+    put(
       join(data, "renderer-status.json"),
       JSON.stringify({
         run: "run-1",
@@ -113,7 +113,7 @@ async function report(scenario: Scenario = {}, json = true) {
         extra: "SECRET-EXTRA",
       })
     );
-    file(
+    put(
       join(data, "helpers/status.json"),
       JSON.stringify({
         schema: 1,
@@ -151,7 +151,7 @@ async function report(scenario: Scenario = {}, json = true) {
     mkdirSync(join(data, "logs"));
     if (scenario.hang) execFileSync("mkfifo", [join(data, "logs/couch.log")]);
     else
-      file(
+      put(
         join(data, "logs/couch.log"),
         [
           "2026-10-19T20:00:00.000Z main info: Couch 0.3.1 run run-1 pid 4242 log 2",

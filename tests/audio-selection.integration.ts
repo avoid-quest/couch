@@ -6,6 +6,15 @@ import { openStore } from "../src/server/store";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
 import { present } from "./values.fixture";
 
+const audioTracks = (selected: number) =>
+  ["English", "Italian"].map((label, index) => ({
+    id: `a${index}`,
+    kind: "audio" as const,
+    index,
+    label,
+    language: index ? "it" : "en",
+    selected: index === selected,
+  }));
 function fixture(t: TestContext) {
   const store = openStore(":memory:");
   const commands: PlaybackCommand[] = [];
@@ -32,20 +41,11 @@ function fixture(t: TestContext) {
     },
     playNow: true,
   });
-  const tracks = (selected: number) =>
-    ["English", "Italian"].map((label, index) => ({
-      id: `a${index}`,
-      kind: "audio" as const,
-      index,
-      label,
-      language: index ? "it" : "en",
-      selected: index === selected,
-    }));
   const report = (selected: number, status: "playing" | "error" = "playing") =>
     session.observe({
       ...present(state).player,
       status,
-      tracks: tracks(selected),
+      tracks: audioTracks(selected),
     });
   report(0);
   return {

@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { keepFocus, returnFocus } from "../src/client/navigation";
 import { useTvKeys } from "../src/client/sections/shell/tv-keys";
 import { renderHook } from "./hook.fixture";
-import { present } from "./values.fixture";
+import { present, nothing } from "./values.fixture";
 
 const {
   document,
@@ -26,7 +26,7 @@ const real = {
 afterEach(() => void Object.assign(globalThis, real));
 
 function page({ byKeys = true } = {}) {
-  let changed = () => {};
+  let changed = nothing;
   class Control {
     disabled = false;
     matches = () => this.disabled;
@@ -45,7 +45,7 @@ function page({ byKeys = true } = {}) {
     }
     observe() {}
     disconnect() {
-      changed = () => {};
+      changed = nothing;
     }
   }
   Object.assign(globalThis, {
@@ -93,8 +93,8 @@ test("the focus stays where somebody took it meanwhile, and a pointer's is left 
 });
 
 function shelf(names: string[]) {
-  let changed = () => {};
-  let frame = () => {};
+  let changed = nothing;
+  let frame = nothing;
   const shownPage = {
     isConnected: true,
     querySelector: (): Tile | null => null,
