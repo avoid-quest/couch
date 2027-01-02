@@ -1,6 +1,8 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
+import { constVoid } from "effect/Function";
+
 import type {
   SoundInventory,
   SoundOutput,
@@ -35,6 +37,11 @@ type Sink = {
   active_port?: string;
   ports?: { name: string; availability?: string }[];
 };
+type Stream = {
+  index: number;
+  sink: number;
+  properties?: Record<string, string>;
+};
 export type SoundProcess = {
   pid: number;
   exited: Promise<number>;
@@ -46,7 +53,9 @@ export type SoundBackend = {
   route: (pid: number) => Promise<string | null>;
 };
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-export class SoundError extends Error {}
+export class SoundError extends Error {
+  override name = "SoundError";
+}
 export const hasPulseTools = () => existsSync("/usr/bin/pactl");
 export const environment = (): Record<string, string> =>
   Object.fromEntries(
@@ -59,9 +68,10 @@ export const environment = (): Record<string, string> =>
       "PULSE_COOKIE",
       "DBUS_SESSION_BUS_ADDRESS",
     ]
-      .flatMap((name): [string, string][] =>
-        process.env[name] ? [[name, process.env[name]!]] : []
-      )
+      .flatMap((name): [string, string][] => {
+        const value = process.env[name];
+        return value ? [[name, value]] : [];
+      })
       .concat([["LC_ALL", "C"]])
   );
 const querySound = (args: string[]): Promise<string> =>
@@ -97,6 +107,10 @@ const querySound = (args: string[]): Promise<string> =>
       }
     );
   });
+
+const rowsIn = <Row>(text: string) =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- pactl writes these lists, and a check would refuse what one of its versions leaves out
+  JSON.parse(text) as Row[];
 
 const bluetoothAddress = (card?: Card) => {
   const value =
@@ -203,7 +217,7 @@ export function pulseSound(): SoundBackend {
         querySound(["--format=json", "list", "cards"]),
       ]);
       return {
-        outputs: soundOutputs(JSON.parse(sinks), JSON.parse(cards)),
+        outputs: soundOutputs(JSON.parse(sinks), rowsIn<Card>(cards)),
         defaultOutput: selected || null,
         profiles: soundProfiles(JSON.parse(cards)),
       };
@@ -229,7 +243,7 @@ export function pulseSound(): SoundBackend {
         child.once("error", () => resolve(-1));
         child.once("close", (code) => resolve(code ?? -1));
       });
-      child.stdin.on("error", () => {}).end(testTone());
+      child.stdin.on("error", constVoid).end(testTone());
       return {
         pid: child.pid ?? -1,
         exited,
@@ -243,18 +257,12 @@ export function pulseSound(): SoundBackend {
         querySound(["--format=json", "list", "sink-inputs"]),
         querySound(["--format=json", "list", "sinks"]),
       ]);
-      const streams = JSON.parse(inputs) as {
-        sink: number;
-        properties: Record<string, string>;
-      }[];
-      const owned = streams.filter(
+      const owned = rowsIn<Stream>(inputs).filter(
         (input) => input.properties?.["application.process.id"] === String(pid)
       );
       const routes = owned.map(
         (stream) =>
-          (JSON.parse(sinks) as Sink[]).find(
-            (sink) => sink.index === stream.sink
-          )?.name
+          rowsIn<Sink>(sinks).find((sink) => sink.index === stream.sink)?.name
       );
       if (routes.some((route) => route !== routes[0]))
         throw new Error("The player's audio streams have different routes.");
@@ -285,13 +293,8 @@ function appProcesses() {
 
 const appStreams = async () => {
   const pids = appProcesses();
-  return (
-    JSON.parse(await querySound(["--format=json", "list", "sink-inputs"])) as {
-      index: number;
-      sink: number;
-      properties: Record<string, string>;
-    }[]
-  ).filter((input) =>
+  const inputs = await querySound(["--format=json", "list", "sink-inputs"]);
+  return rowsIn<Stream>(inputs).filter((input) =>
     pids.has(input.properties?.["application.process.id"] ?? "")
   );
 };
@@ -306,9 +309,7 @@ export function pulseRouting() {
       ]);
       const routes = streams.map(
         (stream) =>
-          (JSON.parse(sinks) as Sink[]).find(
-            (sink) => sink.index === stream.sink
-          )?.name
+          rowsIn<Sink>(sinks).find((sink) => sink.index === stream.sink)?.name
       );
       if (routes.some((route) => route !== routes[0]))
         throw new Error("The player's audio streams have different routes.");
