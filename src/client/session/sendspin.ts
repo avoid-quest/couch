@@ -7,8 +7,10 @@ import type {
 
 import type { LiveAudioSettings } from "../../shared/audio-settings";
 import { median, steadyMs, windowSeconds } from "../../shared/live-need";
+import { present } from "../../shared/present";
 import type { Tone } from "../../shared/tone";
 import { apiFetch, coreAnswerMs } from "../api/client";
+import { ignore } from "../ignore";
 import { failed } from "../toasts";
 import { reportBehind } from "./behind";
 import { storage } from "./device-id";
@@ -170,7 +172,8 @@ const steadyClock = (scheduler: unknown, context: AudioContext) => {
   const look = () => {
     const at = performance.now();
     looks.push({ at, lead: context.currentTime - at / 1000 });
-    while (at - looks[0]!.at >= looksMs) looks.shift();
+    while (at - present(looks[0], "A look at the clock").at >= looksMs)
+      looks.shift();
   };
   const follow = () => {
     if (context.state !== "running") return;
@@ -301,8 +304,10 @@ const earlierKey = "sendspin-static-delay-ms-v2";
 let reports: number[] = [];
 const keptEarliers = (): number[][] => {
   try {
-    const kept: number[][] | null = JSON.parse(storage.getItem(earliersKey)!);
-    return kept?.filter(Array.isArray) ?? [];
+    const kept: unknown = JSON.parse(storage.getItem(earliersKey) ?? "null");
+    return Array.isArray(kept)
+      ? kept.filter((output): output is number[] => Array.isArray(output))
+      : [];
   } catch {
     return [];
   }
@@ -311,8 +316,9 @@ const followOutput = (room: Player) => {
   const reportedMs = isOwn(room) ? room.reportedMs() : roomReportedMs();
   if (!reportedMs || !hearing) return;
   reports = [...reports, reportedMs].slice(-5);
-  const outputMs = median(reports)!,
-    isThis = ([ms]: number[]) => Math.abs(ms! - outputMs) <= anotherMs;
+  const outputMs = present(median(reports), "The output's latency"),
+    isThis = ([ms]: number[]) =>
+      ms !== undefined && Math.abs(ms - outputMs) <= anotherMs;
   if (reports.length < 5 || !isThis([reportedMs])) return;
   const earliers = keptEarliers(),
     inUse = earliers.at(-1),
@@ -320,7 +326,8 @@ const followOutput = (room: Player) => {
     saved = Number(storage.getItem(earlierKey)) || 0,
     isSet = saved !== inUse?.[1];
   if (known === inUse && !isSet) return;
-  const earlier = isSet || !known ? saved : known[1]!,
+  const earlier =
+      isSet || !known ? saved : present(known[1], "The output's own delay"),
     others = earliers.filter((output) => output !== known);
   storage.setItem(
     earliersKey,
@@ -348,7 +355,10 @@ const declareRoomNeed = (room: Player) => {
   latencyReadings = [...latencyReadings, outputMs].slice(-windowSeconds);
   const lateMs = recurringLateMs(arrivals);
   if (lateMs === undefined) return;
-  const next = Math.min(limitMs, Math.ceil(median(latencyReadings)! + lateMs));
+  const next = Math.min(
+    limitMs,
+    Math.ceil(present(median(latencyReadings), "The output's latency") + lateMs)
+  );
   if (Math.abs(next - (roomNeedMs ?? Infinity)) <= steadyMs) return;
   roomNeedMs = next;
   storage.setItem(needKey, String(next));
@@ -384,7 +394,7 @@ export function listen(
     clearInterval(bufferTimer);
     reportBehind({ sound: false });
     waitForTap(null);
-    void current?.then(dispose).catch(() => {});
+    void current?.then(dispose).catch(ignore);
     if (!on && !watch) return;
   }
   if (!credentials) return;
@@ -392,6 +402,19 @@ export function listen(
   const hear = on && !hearing;
   hearing = on;
   if (!on) waitForTap(null);
+  function stopped(reason: unknown) {
+    if (player !== current) return;
+    player = connected = null;
+    group = undefined;
+    hearing = false;
+    clearInterval(bufferTimer);
+    reportBehind({ sound: false });
+    failed("The sound didn't start.", reason);
+    waitForTap(() => {
+      if (configuration === next)
+        listen(on, watch, credentials, name, live, false, tone);
+    });
+  }
   const current: Promise<Player> = (player ??= Promise.all([
     live || playsWorklets() ? undefined : import("@sendspin/sendspin-js"),
     live || playsWorklets() ? import("./live-player") : undefined,
@@ -438,7 +461,7 @@ export function listen(
       storage.setItem("sendspin-output-latency-us", "");
       const created = livePlayer
         ? new livePlayer.LivePlayer(options, Boolean(live), playsWorklets())
-        : new sendspin!.SendspinPlayer({
+        : new (present(sendspin, "Sendspin's player").SendspinPlayer)({
             ...options,
             correctionThresholds: correction,
           });
@@ -460,40 +483,24 @@ export function listen(
         1000
       );
       // oxlint-disable-next-line promise/no-nesting -- It goes on by itself, and nothing waits for it.
-      void created.connect().catch(() => {});
+      void created.connect().catch(ignore);
       return created;
     })
     .catch((reason: unknown) => {
       stopped(reason);
       throw reason;
     }));
-  function stopped(reason: unknown) {
-    if (player !== current) return;
-    player = connected = null;
-    group = undefined;
-    hearing = false;
-    clearInterval(bufferTimer);
-    reportBehind({ sound: false });
-    failed("The sound didn't start.", reason);
-    waitForTap(() => {
-      if (configuration === next)
-        listen(on, watch, credentials, name, live, false, tone);
-    });
-  }
   if (!hear) return;
   void current
     .then((created) => {
       if (player !== current || !hearing) return;
       let unlocked = false;
-      void created.unlock().then(
-        () => {
-          if (player !== current || !hearing) return;
-          unlocked = true;
-          sounding = created;
-          waitForTap(null);
-        },
-        () => {}
-      );
+      void created.unlock().then(() => {
+        if (player !== current || !hearing) return;
+        unlocked = true;
+        sounding = created;
+        waitForTap(null);
+      }, ignore);
       const retry = () => {
         if (player !== current || !hearing) return;
         void created.unlock().then(
@@ -513,7 +520,7 @@ export function listen(
         if (!unlocked && player === current && hearing) waitForTap(retry);
       }, 500);
     })
-    .catch(() => {});
+    .catch(ignore);
 }
 
 setSoundClock((id) => {
