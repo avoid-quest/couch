@@ -87,7 +87,7 @@ export function RadioNext({
           thumbnail={show.artworkUrl}
           images={show.images}
           aria-hidden="true"
-          className="rounded-sm [--cover-h:3.5rem] [--cover-w:4.75rem]"
+          className="cover-h-14 cover-w-19 rounded-sm"
         >
           <MediaArtwork
             thumbnail={show.artworkUrl}

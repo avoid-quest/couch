@@ -284,7 +284,7 @@ export function RemotePage() {
                     shape={entryShape(current)}
                     thumbnail={artwork.thumbnail}
                     images={artwork.images}
-                    className="rounded-sm [--cover-h:3rem] [--cover-w:4.75rem]"
+                    className="cover-h-12 cover-w-19 rounded-sm"
                   >
                     <MediaArtwork {...artwork} />
                   </CoverFrame>

@@ -109,6 +109,12 @@
   --text-sm--line-height: var(--text-body--line-height);
   --text-base: var(--text-body);
   --text-base--line-height: var(--text-body--line-height);
+  --text-lg: var(--text-heading);
+  --text-lg--line-height: var(--text-heading--line-height);
+  --text-lg--letter-spacing: var(--text-heading--letter-spacing);
+  --text-2xl: var(--text-page);
+  --text-2xl--line-height: var(--text-page--line-height);
+  --text-2xl--letter-spacing: var(--text-page--letter-spacing);
   --font-weight-medium: 400;
   --font-weight-semibold: 440;
   --font-weight-bold: 440;
@@ -191,6 +197,13 @@ body.tv-presentation {
   box-shadow: var(--rim);
 }
 
+@utility cover-w-* {
+  --cover-w: --spacing(--value(number));
+}
+@utility cover-h-* {
+  --cover-h: --spacing(--value(number));
+}
+
 @layer base {
   html {
     @apply font-sans;
@@ -233,6 +246,10 @@ body.tv-presentation {
   [data-slot="toggle-group-item"]
 ) {
   --radius: 0.625rem;
+}
+[data-slot="toggle"],
+[data-slot="toggle-group-item"] {
+  --muted: transparent;
 }
 .group\/button:is([data-variant="secondary"], [data-variant="outline"]),
 :is([data-slot="input"], .group\/input-group, [data-slot="select-trigger"]) {

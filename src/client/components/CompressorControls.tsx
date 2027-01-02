@@ -9,6 +9,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  FieldLabel,
   Input,
   Label,
   Switch,
@@ -74,9 +75,9 @@ export function CompressorControls({
         className="flex min-h-11 items-center gap-2"
         title={unavailable}
       >
-        <Label htmlFor={id} className="flex-1 text-sm">
+        <FieldLabel htmlFor={id} className="flex-1">
           Softer loud parts
-        </Label>
+        </FieldLabel>
         <CollapsibleTrigger
           render={<Button variant="ghost" />}
           aria-label="Advanced settings of Softer loud parts"

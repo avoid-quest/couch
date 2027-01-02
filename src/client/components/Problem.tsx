@@ -11,10 +11,7 @@ export function DidntLoad({
   page = false,
   first = page,
   ...props
-}: Omit<
-  ComponentProps<typeof Missing>,
-  "reason" | "retryProps" | "titleClassName"
-> & {
+}: Omit<ComponentProps<typeof Missing>, "reason" | "retryProps"> & {
   error?: unknown;
   first?: boolean;
 }) {
@@ -24,7 +21,6 @@ export function DidntLoad({
       page={page}
       reason={!!error && errorText(error)}
       retryProps={{ "data-page-first": first || undefined }}
-      titleClassName={page ? "text-page" : undefined}
     />
   );
 }
