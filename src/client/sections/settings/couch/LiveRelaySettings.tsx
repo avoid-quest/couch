@@ -231,7 +231,7 @@ function ExternalForm({
     event.preventDefault();
     if (!isBusy) store(relay);
   };
-  const isWhole = Object.values(relay).every(Boolean);
+  const isWhole = relay.urls && relay.username && relay.credential;
   return (
     <form onSubmit={submit}>
       <RelayFields
