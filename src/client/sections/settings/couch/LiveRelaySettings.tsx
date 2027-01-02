@@ -26,27 +26,28 @@ import type {
   LocalRelayState,
 } from "../../../../shared/live-relay";
 
+type Props = { credentials: ApiCredentials; connected: boolean };
+
 const emptyRelay: LiveRelay = { urls: "", username: "", credential: "" };
 
-export function LiveRelaySettings({
-  credentials,
-  connected,
-  device,
-  couch,
-  host,
-}: {
-  credentials: ApiCredentials;
-  connected: boolean;
-  device: string;
-  couch: string;
-  host: boolean;
-}) {
+function useCheck(reached: string) {
+  const checking = useRef<AbortController | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A check of the relay ends with the page.
+  useEffect(() => () => checking.current?.abort(), []);
+  return useMutation({
+    mutationFn: async (value: LiveRelay) => {
+      checking.current?.abort();
+      const controller = (checking.current = new AbortController());
+      await checkLiveRelay(value, controller.signal);
+    },
+    onSuccess: () => notice(reached, "Try it from the device that listens too"),
+  });
+}
+type Check = ReturnType<typeof useCheck>;
+
+function useLocalRelay({ credentials, connected }: Props, check: Check) {
   const client = useQueryClient();
   const query = useQuery({
-    ...liveRelayQuery(credentials),
-    enabled: connected,
-  });
-  const local = useQuery({
     ...localRelayQuery(credentials),
     enabled: connected,
   });
@@ -60,25 +61,16 @@ export function LiveRelaySettings({
       check.reset();
     },
   });
-  const [draft, setDraft] = useState<LiveRelay | null>(null);
-  const ownRelay = local.data?.relay;
-  const savedRelay = query.data?.relay;
-  const relay = draft ?? savedRelay ?? emptyRelay;
-  const checking = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A check of the relay ends with the page.
-  useEffect(() => () => checking.current?.abort(), []);
-  const check = useMutation({
-    mutationFn: async (value: LiveRelay) => {
-      checking.current?.abort();
-      const controller = (checking.current = new AbortController());
-      await checkLiveRelay(value, controller.signal);
-    },
-    onSuccess: () =>
-      notice(
-        `${host ? "This device" : device} reaches the relay`,
-        "Try it from the device that listens too"
-      ),
+  return { query, toggle };
+}
+
+function useExternalRelay({ credentials, connected }: Props) {
+  const client = useQueryClient();
+  const query = useQuery({
+    ...liveRelayQuery(credentials),
+    enabled: connected,
   });
+  const [draft, setDraft] = useState<LiveRelay | null>(null);
   const save = useMutation({
     mutationFn: (value: LiveRelay | null) =>
       apiSend<RelaySettings>(credentials, "/api/settings/live-relay", {
@@ -90,70 +82,223 @@ export function LiveRelaySettings({
       notice(result.relay ? "External relay saved" : "External relay removed");
     },
   });
-  const busy =
+  return { query, draft, setDraft, save };
+}
+type External = ReturnType<typeof useExternalRelay>;
+
+function localHelp(local?: LocalRelayState, external?: RelaySettings) {
+  switch (local?.status) {
+    case "running":
+      return "Only paired devices on this network can use it.";
+    case "starting":
+      return "Starting the bundled relay…";
+    case "waiting":
+      return "It starts once this Couch is shared on the network.";
+    default:
+      if (!local || local.enabled || !external?.relay) return undefined;
+      return external.source === "environment"
+        ? "Using an external relay from launch settings."
+        : "Using the saved external relay.";
+  }
+}
+
+function LocalRow({
+  couch,
+  help,
+  local: { query, toggle },
+  disabled,
+}: {
+  couch: string;
+  help?: string;
+  local: ReturnType<typeof useLocalRelay>;
+  disabled: boolean;
+}) {
+  const isOn = query.data?.enabled ?? false;
+  return (
+    <SwitchRow
+      label={`Run relay on ${couch}`}
+      description={help && <output>{help}</output>}
+      problem={
+        toggle.error ? (
+          <NotSaved save={toggle} />
+        ) : query.error ? (
+          <Problem
+            what="This setting didn't load."
+            error={query.error}
+            onRetry={query.refetch}
+          />
+        ) : (
+          <Problem error={query.data?.error} />
+        )
+      }
+      checked={toggle.isPending ? toggle.variables : isOn}
+      disabled={
+        disabled || query.isPending || query.isError || toggle.isPending
+      }
+      onCheckedChange={(enabled) => toggle.mutate(enabled)}
+    />
+  );
+}
+
+function RelayFields({
+  relay,
+  isFromLaunch,
+  disabled,
+  onChange,
+}: {
+  relay: LiveRelay;
+  isFromLaunch: boolean;
+  disabled: boolean;
+  onChange: (change: Partial<LiveRelay>) => void;
+}) {
+  return (
+    <>
+      <SettingsRow
+        label="TURN address"
+        htmlFor="live-relay-url"
+        description={`Used when the built-in relay is off. Get a turn: or turns: address from your provider.${isFromLaunch ? " Using launch settings until you save or remove them here." : ""}`}
+      >
+        <Input
+          id="live-relay-url"
+          value={relay.urls}
+          placeholder="turn:relay.example:3478?transport=tcp"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={2048}
+          required
+          disabled={disabled}
+          onChange={(event) => onChange({ urls: event.target.value.trim() })}
+        />
+      </SettingsRow>
+      <SettingsRow label="Username" htmlFor="live-relay-username">
+        <Input
+          id="live-relay-username"
+          value={relay.username}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={1024}
+          required
+          disabled={disabled}
+          onChange={(event) => onChange({ username: event.target.value })}
+        />
+      </SettingsRow>
+      <SettingsRow
+        label="Password"
+        htmlFor="live-relay-password"
+        description="Saved on this Couch and shared only with its paired devices for live playback."
+      >
+        <Input
+          id="live-relay-password"
+          type="password"
+          value={relay.credential}
+          autoComplete="new-password"
+          maxLength={1024}
+          required
+          disabled={disabled}
+          onChange={(event) => onChange({ credential: event.target.value })}
+        />
+      </SettingsRow>
+    </>
+  );
+}
+
+function ExternalForm({
+  external: { query, draft, setDraft, save },
+  check,
+  connected,
+  isLocalOn,
+}: {
+  external: External;
+  check: Check;
+  connected: boolean;
+  isLocalOn: boolean;
+}) {
+  const saved = query.data?.relay;
+  const relay = draft ?? saved ?? emptyRelay;
+  const isBusy =
     !connected ||
     query.isPending ||
     query.isError ||
     save.isPending ||
     check.isPending;
-  const change = (key: keyof LiveRelay, value: string) => {
-    setDraft({ ...relay, [key]: value });
+  const store = (value: LiveRelay | null) => {
     check.reset();
-    save.reset();
+    save.mutate(value);
   };
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (!busy) {
-      check.reset();
-      save.mutate(relay);
-    }
+    if (!isBusy) store(relay);
   };
-  const localStatus =
-    local.data?.status === "running"
-      ? "Only paired devices on this network can use it."
-      : local.data?.status === "starting"
-        ? "Starting the bundled relay…"
-        : local.data?.status === "waiting"
-          ? "It starts once this Couch is shared on the network."
-          : local.data && !local.data.enabled && savedRelay
-            ? query.data?.source === "environment"
-              ? "Using an external relay from launch settings."
-              : "Using the saved external relay."
-            : undefined;
+  const isWhole = relay.urls && relay.username && relay.credential;
+  return (
+    <form onSubmit={submit}>
+      <RelayFields
+        relay={relay}
+        isFromLaunch={query.data?.source === "environment"}
+        disabled={isBusy}
+        onChange={(change) => {
+          setDraft({ ...relay, ...change });
+          check.reset();
+          save.reset();
+        }}
+      />
+      <div className="flex flex-wrap gap-2 pt-3">
+        <Button type="submit" disabled={isBusy || !draft || !isWhole}>
+          {save.isPending ? "Saving…" : "Save relay"}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={isBusy || !!draft || !saved || isLocalOn}
+          onClick={() => saved && check.mutate(saved)}
+        >
+          {check.isPending ? "Checking…" : "Check external relay"}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={isBusy || !saved}
+          onClick={() => store(null)}
+        >
+          Remove relay
+        </Button>
+      </div>
+      <Problem
+        className="pt-3"
+        what="Couldn't save the relay."
+        error={save.error}
+      />
+      {!isLocalOn && <Problem className="pt-3" error={check.error} />}
+    </form>
+  );
+}
+
+export function LiveRelaySettings({
+  credentials,
+  connected,
+  device,
+  couch,
+  host,
+}: Props & { device: string; couch: string; host: boolean }) {
+  const check = useCheck(`${host ? "This device" : device} reaches the relay`);
+  const local = useLocalRelay({ credentials, connected }, check);
+  const external = useExternalRelay({ credentials, connected });
+  const own = local.query.data;
+  const isLocalOn = own?.enabled ?? false;
   return (
     <SettingsSection
       title="Relay"
       description="For devices that can't reach a shared screen or sound directly. It applies from the next share."
     >
-      <SwitchRow
-        label={`Run relay on ${couch}`}
-        description={localStatus && <output>{localStatus}</output>}
-        problem={
-          toggle.error ? (
-            <NotSaved save={toggle} />
-          ) : local.error ? (
-            <Problem
-              what="This setting didn't load."
-              error={local.error}
-              onRetry={local.refetch}
-            />
-          ) : (
-            <Problem error={local.data?.error} />
-          )
-        }
-        checked={
-          toggle.isPending ? toggle.variables : (local.data?.enabled ?? false)
-        }
-        disabled={
-          !connected ||
-          local.isPending ||
-          local.isError ||
-          toggle.isPending ||
-          check.isPending
-        }
-        onCheckedChange={(enabled) => toggle.mutate(enabled)}
+      <LocalRow
+        couch={couch}
+        help={localHelp(own, external.query.data)}
+        local={local}
+        disabled={!connected || check.isPending}
       />
-      {local.data?.enabled && (
+      {isLocalOn && (
         <SettingsRow
           label="Check from this device"
           description={`Tests whether ${host ? "this device" : device} can reach the relay. Try it from the device that listens too.`}
@@ -161,8 +306,8 @@ export function LiveRelaySettings({
         >
           <Button
             variant="secondary"
-            disabled={!connected || !ownRelay || check.isPending}
-            onClick={() => ownRelay && check.mutate(ownRelay)}
+            disabled={!connected || !own?.relay || check.isPending}
+            onClick={() => own?.relay && check.mutate(own.relay)}
           >
             {check.isPending ? "Checking…" : "Check relay"}
           </Button>
@@ -179,102 +324,18 @@ export function LiveRelaySettings({
           />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <form onSubmit={submit}>
-            <SettingsRow
-              label="TURN address"
-              htmlFor="live-relay-url"
-              description={`Used when the built-in relay is off. Get a turn: or turns: address from your provider.${query.data?.source === "environment" ? " Using launch settings until you save or remove them here." : ""}`}
-            >
-              <Input
-                id="live-relay-url"
-                value={relay.urls}
-                placeholder="turn:relay.example:3478?transport=tcp"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={2048}
-                required
-                disabled={busy}
-                onChange={(event) => change("urls", event.target.value.trim())}
-              />
-            </SettingsRow>
-            <SettingsRow label="Username" htmlFor="live-relay-username">
-              <Input
-                id="live-relay-username"
-                value={relay.username}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={1024}
-                required
-                disabled={busy}
-                onChange={(event) => change("username", event.target.value)}
-              />
-            </SettingsRow>
-            <SettingsRow
-              label="Password"
-              htmlFor="live-relay-password"
-              description="Saved on this Couch and shared only with its paired devices for live playback."
-            >
-              <Input
-                id="live-relay-password"
-                type="password"
-                value={relay.credential}
-                autoComplete="new-password"
-                maxLength={1024}
-                required
-                disabled={busy}
-                onChange={(event) => change("credential", event.target.value)}
-              />
-            </SettingsRow>
-            <div className="flex flex-wrap gap-2 pt-3">
-              <Button
-                type="submit"
-                disabled={
-                  busy ||
-                  !relay.urls ||
-                  !relay.username ||
-                  !relay.credential ||
-                  !draft
-                }
-              >
-                {save.isPending ? "Saving…" : "Save relay"}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy || !!draft || !savedRelay || local.data?.enabled}
-                onClick={() => savedRelay && check.mutate(savedRelay)}
-              >
-                {check.isPending ? "Checking…" : "Check external relay"}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy || !savedRelay}
-                onClick={() => {
-                  check.reset();
-                  save.mutate(null);
-                }}
-              >
-                Remove relay
-              </Button>
-            </div>
-            <Problem
-              className="pt-3"
-              what="Couldn't save the relay."
-              error={save.error}
-            />
-            {!local.data?.enabled && (
-              <Problem className="pt-3" error={check.error} />
-            )}
-          </form>
+          <ExternalForm
+            external={external}
+            check={check}
+            connected={connected}
+            isLocalOn={isLocalOn}
+          />
         </CollapsibleContent>
       </Collapsible>
       <Problem
         what="The external relay didn't load."
-        error={query.error}
-        onRetry={query.refetch}
+        error={external.query.error}
+        onRetry={external.query.refetch}
       />
     </SettingsSection>
   );

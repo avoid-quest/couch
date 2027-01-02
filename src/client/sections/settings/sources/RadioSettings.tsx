@@ -27,33 +27,27 @@ const playlistPath = ({ id }: RadioPlaylist) =>
 const refreshPath = (playlist: RadioPlaylist) =>
   `${playlistPath(playlist)}/refresh`;
 
-export function RadioSettings({
+const stationsIn = ({ stationCount }: RadioPlaylist) =>
+  `${stationCount} ${stationCount === 1 ? "station" : "stations"}`;
+
+type NewList = { name: string; url: string; guideUrl?: string | null };
+type Change = { path: string; method: string; body?: NewList };
+const emptyList = { name: "", url: "", guideUrl: "" };
+
+function useRadioLists({
   credentials,
   connected,
   canManage,
 }: SourceSettingsProps) {
   const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [guideUrl, setGuideUrl] = useState("");
-  const [removing, setRemoving] = useState<RadioPlaylist | null>(null);
-  const available = connected && canManage && !!credentials;
-  const page = useQuery({
-    ...radioSourcesQuery(credentials ?? unpaired),
-    enabled: available,
-  });
+  const [draft, setDraft] = useState(emptyList);
+  const isAvailable = connected && canManage && !!credentials;
+  const api = credentials ?? unpaired;
+  const page = useQuery({ ...radioSourcesQuery(api), enabled: isAvailable });
   const mutation = useMutation({
-    mutationFn: async ({
-      path,
-      method,
-      body,
-    }: {
-      path: string;
-      method: string;
-      body?: { name: string; url: string; guideUrl?: string | null };
-    }) => {
+    mutationFn: async ({ path, method, body }: Change) => {
       const result = await apiSend<{ playlist?: RadioPlaylist } | undefined>(
-        credentials ?? unpaired,
+        api,
         `/api/radio/${path}`,
         body,
         method
@@ -62,120 +56,213 @@ export function RadioSettings({
       return result?.playlist;
     },
     onSuccess: async (_, { body }) => {
-      if (body) {
-        setName("");
-        setUrl("");
-        setGuideUrl("");
-      }
+      if (body) setDraft(emptyList);
       await queryClient.invalidateQueries({ queryKey: ["radio"] });
     },
   });
-  const canWrite = available && !mutation.isPending;
-  const update = (
-    path: string,
-    method: string,
-    body?: { name: string; url: string; guideUrl?: string | null }
-  ) => {
-    if (canWrite) mutation.mutate({ path, method, body });
+  const canWrite = isAvailable && !mutation.isPending;
+  return {
+    page,
+    isAvailable,
+    canWrite,
+    draft,
+    setDraft,
+    isAdding: mutation.isPending && !!mutation.variables.body,
+    update: (path: string, method: string, body?: NewList) => {
+      if (canWrite) mutation.mutate({ path, method, body });
+    },
+    hasFailed: mutation.isError,
+    problem: (path: string) =>
+      mutation.variables?.path === path && (
+        <Problem what="Couldn't save this list." error={mutation.error} />
+      ),
   };
-  const sources = page.data?.sources ?? [];
-  const builtIn = sources.find((source) => source.id === avoidRadioPlaylistId);
-  const problem = (path: string) =>
-    mutation.variables?.path === path && (
-      <Problem what="Couldn't save this list." error={mutation.error} />
-    );
+}
+type Lists = ReturnType<typeof useRadioLists>;
 
-  function add(event: SubmitEvent) {
+function BuiltInRow({
+  builtIn,
+  lists: { canWrite, update, problem },
+}: {
+  builtIn?: RadioPlaylist;
+  lists: Lists;
+}) {
+  const facts = builtIn?.updatedAt
+    ? [stationsIn(builtIn), updated(builtIn.updatedAt)]
+    : [];
+  return (
+    <SettingsRow
+      data-avoid-radio
+      label="avoid radio"
+      description={["Built in", ...facts].join(", ")}
+      problem={
+        problem("avoid?refresh=true") || <Problem error={builtIn?.error} />
+      }
+    >
+      <Button
+        variant="secondary"
+        disabled={!canWrite}
+        onClick={() => update("avoid?refresh=true", "GET")}
+      >
+        Update stations
+      </Button>
+    </SettingsRow>
+  );
+}
+
+function ListRow({
+  source,
+  lists: { canWrite, update, hasFailed, problem },
+  onRemove,
+}: {
+  source: RadioPlaylist;
+  lists: Lists;
+  onRemove: () => void;
+}) {
+  const { id, name, url, error, updatedAt } = source;
+  const guide = source.guideUrl || source.discoveredGuideUrl;
+  return (
+    <SettingsRow
+      data-radio-source-id={id}
+      label={name}
+      description={
+        <>
+          <span className="block break-all">{url}</span>
+          {guide && <span className="block break-all">Guide: {guide}</span>}
+          <span className="block">
+            {updatedAt ? `${stationsIn(source)}, ` : ""}
+            {updated(updatedAt)}
+          </span>
+        </>
+      }
+      problem={
+        (hasFailed &&
+          (problem(refreshPath(source)) || problem(playlistPath(source)))) || (
+          <Problem
+            error={
+              error &&
+              `${error}${updatedAt ? " Showing the last stations." : ""}`
+            }
+          />
+        )
+      }
+    >
+      <Button
+        variant="secondary"
+        disabled={!canWrite}
+        onClick={() => update(refreshPath(source), "POST")}
+      >
+        Update stations
+      </Button>
+      <RowOptions
+        title={name}
+        disabled={!canWrite}
+        actions={[{ label: "Remove", run: onRemove }]}
+      />
+    </SettingsRow>
+  );
+}
+
+function AddList({
+  lists: { canWrite, draft, setDraft, isAdding, update, problem },
+}: {
+  lists: Lists;
+}) {
+  const name = draft.name.trim();
+  const url = draft.url.trim();
+  const notAdded = problem("playlists");
+  const write = (change: Partial<typeof emptyList>) =>
+    setDraft((before) => ({ ...before, ...change }));
+  const add = (event: SubmitEvent) => {
     event.preventDefault();
-    update("playlists", "POST", {
-      name: name.trim(),
-      url: url.trim(),
-      guideUrl: guideUrl.trim() || null,
-    });
-  }
+    const guideUrl = draft.guideUrl.trim() || null;
+    update("playlists", "POST", { name, url, guideUrl });
+  };
+  return (
+    <form onSubmit={add}>
+      <SettingsSection
+        title="Add a list"
+        description="Adding one again updates it."
+      >
+        <SettingsRow label="Name" htmlFor="radio-source-name">
+          <Input
+            className="w-full"
+            disabled={!canWrite}
+            id="radio-source-name"
+            maxLength={200}
+            onChange={(event) => write({ name: event.target.value })}
+            placeholder="My stations"
+            required
+            value={draft.name}
+          />
+        </SettingsRow>
+        <SettingsRow label="Address of an M3U list" htmlFor="radio-source-url">
+          <Input
+            className="w-full"
+            disabled={!canWrite}
+            id="radio-source-url"
+            maxLength={4096}
+            onChange={(event) => write({ url: event.target.value })}
+            placeholder="https://example.com/playlist.m3u"
+            required
+            type="url"
+            value={draft.url}
+          />
+        </SettingsRow>
+        <Advanced>
+          <SettingsSection>
+            <SettingsRow
+              label="Address of its guide"
+              htmlFor="radio-guide-url"
+              description="Without one, the guide the list names is used."
+            >
+              <Input
+                className="w-full"
+                disabled={!canWrite}
+                id="radio-guide-url"
+                maxLength={4096}
+                onChange={(event) => write({ guideUrl: event.target.value })}
+                placeholder="https://example.com/guide.xml"
+                type="url"
+                value={draft.guideUrl}
+              />
+            </SettingsRow>
+          </SettingsSection>
+        </Advanced>
+        <div>
+          <Button type="submit" disabled={!canWrite || !name || !url}>
+            {isAdding ? "Adding…" : "Add"}
+          </Button>
+          {notAdded && <div className="pt-3">{notAdded}</div>}
+        </div>
+      </SettingsSection>
+    </form>
+  );
+}
 
+const isBuiltIn = ({ id }: RadioPlaylist) => id === avoidRadioPlaylistId;
+
+export function RadioSettings(props: SourceSettingsProps) {
+  const lists = useRadioLists(props);
+  const { page, isAvailable, update } = lists;
+  const [removing, setRemoving] = useState<RadioPlaylist | null>(null);
+  const sources = page.data?.sources ?? [];
   return (
     <div className="flex min-w-0 flex-col gap-8" data-radio-settings>
       <SettingsSection aria-label="Radio playlists">
-        {available && page.isPending && <SettingsRowsSkeleton />}
+        {isAvailable && page.isPending && <SettingsRowsSkeleton />}
         {page.data && (
-          <SettingsRow
-            data-avoid-radio
-            label="avoid radio"
-            description={
-              <>
-                {[
-                  "Built in",
-                  builtIn?.updatedAt &&
-                    `${builtIn.stationCount} ${builtIn.stationCount === 1 ? "station" : "stations"}`,
-                  builtIn?.updatedAt && updated(builtIn.updatedAt),
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </>
-            }
-            problem={
-              problem("avoid?refresh=true") || (
-                <Problem error={builtIn?.error} />
-              )
-            }
-          >
-            <Button
-              variant="secondary"
-              disabled={!canWrite}
-              onClick={() => update("avoid?refresh=true", "GET")}
-            >
-              Update stations
-            </Button>
-          </SettingsRow>
+          <BuiltInRow builtIn={sources.find(isBuiltIn)} lists={lists} />
         )}
         {sources
-          .filter((source) => source.id !== avoidRadioPlaylistId)
+          .filter((source) => !isBuiltIn(source))
           .map((source) => (
-            <SettingsRow
+            <ListRow
               key={source.id}
-              data-radio-source-id={source.id}
-              label={source.name}
-              description={
-                <>
-                  <span className="block break-all">{source.url}</span>
-                  {(source.guideUrl || source.discoveredGuideUrl) && (
-                    <span className="block break-all">
-                      Guide: {source.guideUrl || source.discoveredGuideUrl}
-                    </span>
-                  )}
-                  <span className="block">
-                    {source.updatedAt
-                      ? `${source.stationCount} ${source.stationCount === 1 ? "station" : "stations"}, ${updated(source.updatedAt)}`
-                      : updated(null)}
-                  </span>
-                </>
-              }
-              problem={
-                (mutation.error && problem(refreshPath(source))) ||
-                (mutation.error && problem(playlistPath(source))) || (
-                  <Problem
-                    error={
-                      source.error &&
-                      `${source.error}${source.updatedAt ? " Showing the last stations." : ""}`
-                    }
-                  />
-                )
-              }
-            >
-              <Button
-                variant="secondary"
-                disabled={!canWrite}
-                onClick={() => update(refreshPath(source), "POST")}
-              >
-                Update stations
-              </Button>
-              <RowOptions
-                title={source.name}
-                disabled={!canWrite}
-                actions={[{ label: "Remove", run: () => setRemoving(source) }]}
-              />
-            </SettingsRow>
+              source={source}
+              lists={lists}
+              onRemove={() => setRemoving(source)}
+            />
           ))}
         {page.error && (
           <DidntLoad
@@ -185,74 +272,7 @@ export function RadioSettings({
           />
         )}
       </SettingsSection>
-      <form onSubmit={add}>
-        <SettingsSection
-          title="Add a list"
-          description="Adding one again updates it."
-        >
-          <SettingsRow label="Name" htmlFor="radio-source-name">
-            <Input
-              className="w-full"
-              disabled={!canWrite}
-              id="radio-source-name"
-              maxLength={200}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="My stations"
-              required
-              value={name}
-            />
-          </SettingsRow>
-          <SettingsRow
-            label="Address of an M3U list"
-            htmlFor="radio-source-url"
-          >
-            <Input
-              className="w-full"
-              disabled={!canWrite}
-              id="radio-source-url"
-              maxLength={4096}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://example.com/playlist.m3u"
-              required
-              type="url"
-              value={url}
-            />
-          </SettingsRow>
-          <Advanced>
-            <SettingsSection>
-              <SettingsRow
-                label="Address of its guide"
-                htmlFor="radio-guide-url"
-                description="Without one, the guide the list names is used."
-              >
-                <Input
-                  className="w-full"
-                  disabled={!canWrite}
-                  id="radio-guide-url"
-                  maxLength={4096}
-                  onChange={(event) => setGuideUrl(event.target.value)}
-                  placeholder="https://example.com/guide.xml"
-                  type="url"
-                  value={guideUrl}
-                />
-              </SettingsRow>
-            </SettingsSection>
-          </Advanced>
-          <div>
-            <Button
-              type="submit"
-              disabled={!canWrite || !name.trim() || !url.trim()}
-            >
-              {mutation.isPending && mutation.variables?.body
-                ? "Adding…"
-                : "Add"}
-            </Button>
-            {problem("playlists") && (
-              <div className="pt-3">{problem("playlists")}</div>
-            )}
-          </div>
-        </SettingsSection>
-      </form>
+      <AddList lists={lists} />
       <Confirm
         data-tv-local-only
         open={!!removing}

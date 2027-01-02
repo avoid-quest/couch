@@ -51,6 +51,16 @@ function SourceLink({
   );
 }
 
+function iptvStatus(lists?: { channelCount: number }[]) {
+  if (!lists?.length) return lists && "No lists yet";
+  const channels = lists.reduce((total, item) => total + item.channelCount, 0);
+  return `${plural(lists.length, "list")}, ${plural(channels, "channel")}`;
+}
+function radioStatus(sources?: { id: string }[]) {
+  const own = sources?.filter((item) => item.id !== avoidRadioPlaylistId);
+  return own?.length ? plural(own.length, "list") : own && "avoid radio";
+}
+
 function SourcesOverview({
   credentials,
   connected,
@@ -69,34 +79,18 @@ function SourcesOverview({
     ...streamingCommunityQuery(credentials ?? unpaired),
     enabled: available && canManage,
   });
-  const radioSources = radio.data?.sources.filter(
-    (item) => item.id !== avoidRadioPlaylistId
-  );
   const failed = [iptv, radio, streaming].filter((query) => query.isError);
-  const lists = iptv.data?.sources;
-  const channels =
-    lists?.reduce((total, item) => total + item.channelCount, 0) ?? 0;
   return (
     <>
       {canManage && (
         <SettingsSection aria-label="Sources">
           <SourceLink
             page="source-iptv"
-            status={
-              lists &&
-              (lists.length
-                ? `${plural(lists.length, "list")}, ${plural(channels, "channel")}`
-                : "No lists yet")
-            }
+            status={iptvStatus(iptv.data?.sources)}
           />
           <SourceLink
             page="source-radio"
-            status={
-              radioSources &&
-              (radioSources.length
-                ? plural(radioSources.length, "list")
-                : "avoid radio")
-            }
+            status={radioStatus(radio.data?.sources)}
           />
           {failed.length > 0 && (
             <DidntLoad
