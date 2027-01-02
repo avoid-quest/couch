@@ -344,6 +344,220 @@ const viewSigns: Record<PlaybackView, LucideIcon> = {
   audioDelay: Timer,
 };
 
+type Now = PlaybackSettingsProps & {
+  can: PlaybackControls;
+  commands: ReturnType<typeof usePlaybackCommands>;
+};
+type Option = { view: PlaybackView; value: string; list: ReactNode };
+
+const byTenth = (value: number, direction: number) =>
+  Math.round((value + direction * 0.1) * 10) / 10;
+
+const truncated = (options: readonly { value: string; label: string }[]) =>
+  options.map(({ value, label }) => ({
+    value,
+    label: <span className="truncate">{label}</span>,
+  }));
+
+function subtitlesOption(
+  { player, credentials, connected, can, commands }: Now,
+  captions: ReturnType<typeof useCaptionsOptions>
+): Option | undefined {
+  if (!can.programme) return undefined;
+  const { disabled, idle, command, saveDefault } = commands;
+  const hasSubtitles = player.tracks?.some(({ kind }) => kind === "subtitle");
+  const delay = player.subtitleDelay ?? 0;
+  return {
+    view: "subtitles",
+    value: captions?.selectedLabel ?? "Off",
+    list: (
+      <>
+        {captions?.state.availability === "available" ? (
+          <ChoiceGroup
+            label="Subtitles"
+            orientation="vertical"
+            disabled={captions.disabled}
+            value={captions.value}
+            onValueChange={captions.setValue}
+            options={truncated(captions.options)}
+          />
+        ) : (
+          <p className="text-muted-foreground py-2">None in this video</p>
+        )}
+        {hasSubtitles && saveDefault("subtitles", "subtitles")}
+        <div className="grid gap-2 border-t pt-2">
+          <SubtitleUpload
+            playbackId={player.playbackId}
+            credentials={credentials}
+            connected={connected}
+            disabled={disabled}
+          />
+          {can.subtitleDelay && (
+            <Stepper
+              label="Subtitle delay"
+              value={seconds(delay)}
+              disabled={idle}
+              onStep={(direction) =>
+                command((playbackId) => ({
+                  type: "subtitleDelay",
+                  playbackId,
+                  delay: byTenth(delay, direction),
+                }))
+              }
+            />
+          )}
+        </div>
+      </>
+    ),
+  };
+}
+
+function audioOption(
+  { can, commands }: Now,
+  sound: ReturnType<typeof useAudioTrackOptions>
+): Option | undefined {
+  if (!can.programme || sound?.state.availability !== "available")
+    return undefined;
+  return {
+    view: "audio",
+    value: sound.selectedLabel,
+    list: (
+      <>
+        <ChoiceGroup
+          label="Audio"
+          orientation="vertical"
+          disabled={sound.disabled}
+          value={sound.value}
+          onValueChange={sound.setValue}
+          options={truncated(sound.options)}
+        />
+        {commands.saveDefault("audio", "audio language")}
+      </>
+    ),
+  };
+}
+
+function speedOption(
+  { entry, player, can, commands }: Now,
+  rate: ReturnType<typeof usePlaybackRateOptions>
+): Option | undefined {
+  if (!can.speed || !player.seekable || entry?.endless) return undefined;
+  return {
+    view: "speed",
+    value: rate?.selectedLabel ?? speedLabel(player.speed ?? 1),
+    list: (
+      <>
+        {rate && (
+          <ChoiceGroup
+            label="Speed"
+            orientation="vertical"
+            disabled={rate.disabled}
+            value={rate.value}
+            onValueChange={rate.setValue}
+            options={rate.options.map(({ value, label }) => ({ value, label }))}
+          />
+        )}
+        {commands.saveDefault("speed", "speed")}
+      </>
+    ),
+  };
+}
+
+function qualityOption({
+  entry,
+  player,
+  videoQualities,
+  can,
+  commands: { idle, command },
+}: Now): Option | undefined {
+  if (!can.programme || !videoQualities) return undefined;
+  if (!supportsCurrentVideoQuality(entry, player)) return undefined;
+  const quality = videoQualityOffers(videoQualities, entry?.quality);
+  return {
+    view: "quality",
+    value: quality.label,
+    list: (
+      <ChoiceGroup
+        label="Quality"
+        orientation="vertical"
+        disabled={idle}
+        value={quality.value}
+        onValueChange={(choice) =>
+          command((playbackId) => ({
+            type: "videoQuality",
+            playbackId,
+            quality: choice,
+          }))
+        }
+        options={quality.options}
+      />
+    ),
+  };
+}
+
+function chaptersOption(
+  { player, can, commands: { idle, command } }: Now,
+  position: number
+): Option | undefined {
+  const { chapters, seekable } = player;
+  if (!can.seek || !seekable || !chapters?.length) return undefined;
+  const current = chapterAt(chapters, position);
+  return {
+    view: "chapters",
+    value: current.name ?? "",
+    list: (
+      <ChoiceGroup
+        label="Chapters"
+        orientation="vertical"
+        disabled={idle}
+        value={String(current.index)}
+        onValueChange={(value) => {
+          const chosen = chapters[Number(value)];
+          if (chosen)
+            command((playbackId) => ({
+              type: "seek",
+              playbackId,
+              position: chosen.startSec,
+            }));
+        }}
+        options={chapters.map((listed, index) => ({
+          value: String(index),
+          label: (
+            <span className="truncate">{chapterName(chapters, index)}</span>
+          ),
+          count: clock(listed.startSec),
+        }))}
+      />
+    ),
+  };
+}
+
+function audioDelayOption({
+  player: { audioDelay },
+  can,
+  commands: { idle, command },
+}: Now): Option | undefined {
+  if (!can.audioDelay || audioDelay === undefined) return undefined;
+  return {
+    view: "audioDelay",
+    value: seconds(audioDelay),
+    list: (
+      <Stepper
+        label="Audio delay"
+        value={seconds(audioDelay)}
+        disabled={idle}
+        onStep={(direction) =>
+          command((playbackId) => ({
+            type: "audioDelay",
+            playbackId,
+            delay: byTenth(audioDelay, direction),
+          }))
+        }
+      />
+    ),
+  };
+}
+
 export function PlaybackMenu({
   details,
   tracks: showTracks = true,
@@ -356,11 +570,9 @@ export function PlaybackMenu({
   view: PlaybackView | null;
   setView: (view: PlaybackView | null) => void;
 }) {
-  const { entry, player, credentials, connected } = props;
-  const controls = playbackControls({ controls: props.controls });
-  const playbackClock = usePlaybackClock();
-  const { disabled, idle, command, saveDefault, messages } =
-    usePlaybackCommands(props);
+  const { position } = usePlaybackClock();
+  const commands = usePlaybackCommands(props);
+  const { disabled, idle, messages } = commands;
   const sound = useAudioTrackOptions({ disabled });
   const captions = useCaptionsOptions({ disabled });
   const rate = usePlaybackRateOptions({
@@ -383,196 +595,19 @@ export function PlaybackMenu({
       : menu.querySelector<HTMLElement>(`[data-view="${opener.current}"]`)
     )?.focus({ preventScroll: true });
   }, [view]);
-  const tracks = player.tracks ?? [];
-  const subtitles = tracks.filter((track) => track.kind === "subtitle");
-  const chapters = player.chapters ?? [];
-  const chapter = chapterAt(chapters, playbackClock.position);
-  const qualityAvailable =
-    supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
-  const quality = videoQualityOffers(
-    props.videoQualities ?? {},
-    entry?.quality
-  );
-  const rows: { view: PlaybackView; value: string }[] = [
-    ...(controls.programme && showTracks
-      ? [
-          {
-            view: "subtitles" as const,
-            value: captions?.selectedLabel ?? "Off",
-          },
-        ]
-      : []),
-    ...(controls.programme &&
-    showTracks &&
-    sound?.state.availability === "available"
-      ? [{ view: "audio" as const, value: sound.selectedLabel }]
-      : []),
-    ...(controls.speed && player.seekable && !entry?.endless
-      ? [
-          {
-            view: "speed" as const,
-            value: rate?.selectedLabel ?? speedLabel(player.speed ?? 1),
-          },
-        ]
-      : []),
-    ...(controls.programme && qualityAvailable
-      ? [{ view: "quality" as const, value: quality.label }]
-      : []),
-    ...(controls.seek && chapters.length > 0 && player.seekable
-      ? [
-          {
-            view: "chapters" as const,
-            value: chapter.name ?? "",
-          },
-        ]
-      : []),
-    ...(controls.audioDelay && player.audioDelay !== undefined
-      ? [
-          {
-            view: "audioDelay" as const,
-            value: seconds(player.audioDelay ?? 0),
-          },
-        ]
-      : []),
-  ];
-  const permittedView =
-    view && rows.some((row) => row.view === view) ? view : null;
-  const body =
-    permittedView === "subtitles" ? (
-      <>
-        {captions?.state.availability === "available" ? (
-          <ChoiceGroup
-            label="Subtitles"
-            orientation="vertical"
-            disabled={captions.disabled}
-            value={captions.value}
-            onValueChange={captions.setValue}
-            options={captions.options.map((option) => ({
-              value: option.value,
-              label: <span className="truncate">{option.label}</span>,
-            }))}
-          />
-        ) : (
-          <p className="text-muted-foreground py-2">None in this video</p>
-        )}
-        {subtitles.length > 0 && saveDefault("subtitles", "subtitles")}
-        <div className="grid gap-2 border-t pt-2">
-          <SubtitleUpload
-            playbackId={player.playbackId}
-            credentials={credentials}
-            connected={connected}
-            disabled={disabled}
-          />
-          {controls.subtitleDelay && (
-            <Stepper
-              label="Subtitle delay"
-              value={seconds(player.subtitleDelay ?? 0)}
-              disabled={idle}
-              onStep={(direction) =>
-                command((playbackId) => ({
-                  type: "subtitleDelay",
-                  playbackId,
-                  delay:
-                    Math.round(
-                      ((player.subtitleDelay ?? 0) + direction * 0.1) * 10
-                    ) / 10,
-                }))
-              }
-            />
-          )}
-        </div>
-      </>
-    ) : permittedView === "audio" ? (
-      <>
-        {sound && (
-          <ChoiceGroup
-            label="Audio"
-            orientation="vertical"
-            disabled={sound.disabled}
-            value={sound.value}
-            onValueChange={sound.setValue}
-            options={sound.options.map((option) => ({
-              value: option.value,
-              label: <span className="truncate">{option.label}</span>,
-            }))}
-          />
-        )}
-        {saveDefault("audio", "audio language")}
-      </>
-    ) : permittedView === "speed" ? (
-      <>
-        {rate && (
-          <ChoiceGroup
-            label="Speed"
-            orientation="vertical"
-            disabled={rate.disabled}
-            value={rate.value}
-            onValueChange={rate.setValue}
-            options={rate.options.map((option) => ({
-              value: option.value,
-              label: option.label,
-            }))}
-          />
-        )}
-        {saveDefault("speed", "speed")}
-      </>
-    ) : permittedView === "quality" ? (
-      <ChoiceGroup
-        label="Quality"
-        orientation="vertical"
-        disabled={idle || !qualityAvailable}
-        value={quality.value}
-        onValueChange={(choice) =>
-          command((playbackId) => ({
-            type: "videoQuality",
-            playbackId,
-            quality: choice,
-          }))
-        }
-        options={quality.options}
-      />
-    ) : permittedView === "chapters" ? (
-      <ChoiceGroup
-        label="Chapters"
-        orientation="vertical"
-        disabled={idle}
-        value={String(chapter.index)}
-        onValueChange={(value) => {
-          const chosen = chapters[Number(value)];
-          if (chosen)
-            command((playbackId) => ({
-              type: "seek",
-              playbackId,
-              position: chosen.startSec,
-            }));
-        }}
-        options={chapters.map((listed, index) => ({
-          value: String(index),
-          label: (
-            <span className="truncate">{chapterName(chapters, index)}</span>
-          ),
-          count: clock(listed.startSec),
-        }))}
-      />
-    ) : permittedView === "audioDelay" ? (
-      <Stepper
-        label="Audio delay"
-        value={seconds(player.audioDelay ?? 0)}
-        disabled={idle}
-        onStep={(direction) =>
-          command((playbackId) => ({
-            type: "audioDelay",
-            playbackId,
-            delay:
-              Math.round(((player.audioDelay ?? 0) + direction * 0.1) * 10) /
-              10,
-          }))
-        }
-      />
-    ) : null;
+  const now = { ...props, can: playbackControls(props), commands };
+  const options = [
+    showTracks && subtitlesOption(now, captions),
+    showTracks && audioOption(now, sound),
+    speedOption(now, rate),
+    qualityOption(now),
+    chaptersOption(now, position),
+    audioDelayOption(now),
+  ].filter((option) => !!option);
+  const shown = options.find((option) => option.view === view);
   return (
     <div ref={content} data-player-menu className="grid min-w-0">
-      {permittedView ? (
+      {shown ? (
         <>
           <div className="mb-1 flex items-center gap-1 border-b pb-1">
             <Button
@@ -584,16 +619,16 @@ export function PlaybackMenu({
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
-            <h2 className="text-sm font-medium">{viewTitles[permittedView]}</h2>
+            <h2 className="text-sm font-medium">{viewTitles[shown.view]}</h2>
           </div>
           <div data-view-body className="grid gap-2 py-1">
-            {body}
+            {shown.list}
             {messages}
           </div>
         </>
       ) : (
         <div className="grid">
-          {rows.map((item) => {
+          {options.map((item) => {
             const Sign = viewSigns[item.view];
             return (
               <Button
