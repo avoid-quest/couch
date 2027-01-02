@@ -1,34 +1,16 @@
-import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
+import { Button, ButtonGroup } from "@avoid.quest/ui";
 import {
   useAudioTrackOptions,
   useCaptionsOptions,
   usePlaybackRateOptions,
 } from "@videojs/react";
-import {
-  AudioLines,
-  Captions,
-  ChevronLeft,
-  ChevronRight,
-  Gauge,
-  ListVideo,
-  Minus,
-  Plus,
-  SlidersHorizontal,
-  Timer,
-  type LucideIcon,
-} from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Minus, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { apiJson } from "@/api/client";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Problem } from "@/components/Problem";
-import { errorText } from "@/error-text";
-import { useLifetime } from "@/lifetime";
 import { chapterAt, chapterName } from "@/sections/now/player-presentation";
-import { usePlaybackClock } from "@/session/playback-clock";
-import { playbackControls } from "@/session/playback-controls";
 import type { ClientPlayerState, Credentials } from "@/session/session";
-import { useStateFor } from "@/state-for";
 import { videoQualityOffers } from "@/video-quality";
 
 import {
@@ -44,8 +26,9 @@ import type {
 } from "../../shared/protocol";
 import { supportsCurrentVideoQuality } from "../../shared/video-quality";
 import type { WatchingProfile } from "../../shared/viewing";
+import { SubtitleUpload } from "./SubtitleUpload";
 
-type PlaybackSettingsProps = {
+export type PlaybackSettingsProps = {
   controls?: PlaybackControls;
   entry?: QueueEntry;
   player: ClientPlayerState;
@@ -57,102 +40,6 @@ type PlaybackSettingsProps = {
   videoQualities?: VideoQualityLabels | null;
   onCommand: (action: Action) => Promise<boolean>;
 };
-
-function SubtitleUpload({
-  playbackId,
-  credentials,
-  connected,
-  disabled,
-}: {
-  playbackId: string | null;
-  credentials: Credentials;
-  connected: boolean;
-  disabled: boolean;
-}) {
-  const id = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const key = JSON.stringify([
-    playbackId,
-    credentials.origin,
-    credentials.token,
-    connected,
-  ]);
-  const lifetime = useLifetime(key);
-  const [{ isPending, error, notice }, show] = useStateFor<{
-    isPending?: boolean;
-    error?: string;
-    notice?: string;
-  }>(key, (before) =>
-    before?.isPending
-      ? { error: "What plays changed. Choose the file again." }
-      : {}
-  );
-
-  const upload = async (file: File) => {
-    const signal = lifetime.current?.signal;
-    if (!playbackId || disabled || isPending || !signal) return;
-    if (!/\.(?:srt|vtt)$/iu.test(file.name)) {
-      show({ error: "Choose an SRT or VTT subtitle file." });
-      return;
-    }
-    if (!file.size || file.size > 2 * 1024 * 1024) {
-      show({ error: "Subtitle file is empty or over 2 MB." });
-      return;
-    }
-    show({ isPending: true });
-    const query = new URLSearchParams({ playbackId, name: file.name });
-    const result = await apiJson<{ ok?: boolean }>(
-      credentials,
-      `/api/subtitles?${query}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: file,
-        signal,
-      }
-    ).then(
-      ({ ok }) =>
-        ok === true
-          ? { notice: "Subtitles added." }
-          : { error: "Couldn't add subtitles." },
-      (reason: unknown) => ({ error: errorText(reason) })
-    );
-    if (!signal.aborted) show(result);
-  };
-
-  return (
-    <div className="grid gap-2">
-      <Button
-        variant="ghost"
-        className="-mx-2.5 justify-start"
-        disabled={disabled || isPending || !playbackId}
-        onClick={() => fileInput.current?.click()}
-      >
-        <Plus aria-hidden="true" />
-        Add subtitles
-      </Button>
-      <Input
-        ref={fileInput}
-        id={id}
-        type="file"
-        tabIndex={-1}
-        className="hidden"
-        accept=".srt,.vtt"
-        disabled={disabled || isPending || !playbackId}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file) void upload(file);
-        }}
-      />
-      {isPending && (
-        <output className="text-muted-foreground block text-sm">Adding…</output>
-      )}
-      {notice && <output className="block text-sm">{notice}</output>}
-      <Problem error={error} />
-    </div>
-  );
-}
 
 function Stepper({
   label,
@@ -199,9 +86,9 @@ const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const seconds = (value: number) =>
   `${value > 0 ? "+" : ""}${value.toFixed(1)} s`;
-const speedLabel = (speed: number) => `${speed}×`;
+export const speedLabel = (speed: number) => `${speed}×`;
 
-function usePlaybackCommands({
+export function usePlaybackCommands({
   entry,
   player,
   ready,
@@ -326,24 +213,6 @@ export type PlaybackView =
   | "quality"
   | "chapters"
   | "audioDelay";
-const viewTitles: Record<PlaybackView, string> = {
-  subtitles: "Subtitles",
-  audio: "Audio",
-  speed: "Speed",
-  quality: "Quality",
-  chapters: "Chapters",
-  audioDelay: "Audio delay",
-};
-
-const viewSigns: Record<PlaybackView, LucideIcon> = {
-  subtitles: Captions,
-  audio: AudioLines,
-  speed: Gauge,
-  quality: SlidersHorizontal,
-  chapters: ListVideo,
-  audioDelay: Timer,
-};
-
 type Now = PlaybackSettingsProps & {
   can: PlaybackControls;
   commands: ReturnType<typeof usePlaybackCommands>;
@@ -359,7 +228,7 @@ const truncated = (options: readonly { value: string; label: string }[]) =>
     label: <span className="truncate">{label}</span>,
   }));
 
-function subtitlesOption(
+export function subtitlesOption(
   { player, credentials, connected, can, commands }: Now,
   captions: ReturnType<typeof useCaptionsOptions>
 ): Option | undefined {
@@ -412,7 +281,7 @@ function subtitlesOption(
   };
 }
 
-function audioOption(
+export function audioOption(
   { can, commands }: Now,
   sound: ReturnType<typeof useAudioTrackOptions>
 ): Option | undefined {
@@ -437,7 +306,7 @@ function audioOption(
   };
 }
 
-function speedOption(
+export function speedOption(
   { entry, player, can, commands }: Now,
   rate: ReturnType<typeof usePlaybackRateOptions>
 ): Option | undefined {
@@ -463,7 +332,7 @@ function speedOption(
   };
 }
 
-function qualityOption({
+export function qualityOption({
   entry,
   player,
   videoQualities,
@@ -495,7 +364,7 @@ function qualityOption({
   };
 }
 
-function chaptersOption(
+export function chaptersOption(
   { player, can, commands: { idle, command } }: Now,
   position: number
 ): Option | undefined {
@@ -532,7 +401,7 @@ function chaptersOption(
   };
 }
 
-function audioDelayOption({
+export function audioDelayOption({
   player: { audioDelay },
   can,
   commands: { idle, command },
@@ -556,104 +425,4 @@ function audioDelayOption({
       />
     ),
   };
-}
-
-export function PlaybackMenu({
-  details,
-  tracks: showTracks = true,
-  view,
-  setView,
-  ...props
-}: PlaybackSettingsProps & {
-  details?: ReactNode;
-  tracks?: boolean;
-  view: PlaybackView | null;
-  setView: (view: PlaybackView | null) => void;
-}) {
-  const { position } = usePlaybackClock();
-  const commands = usePlaybackCommands(props);
-  const { disabled, idle, messages } = commands;
-  const sound = useAudioTrackOptions({ disabled });
-  const captions = useCaptionsOptions({ disabled });
-  const rate = usePlaybackRateOptions({
-    disabled: idle,
-    formatRate: speedLabel,
-  });
-  const content = useRef<HTMLDivElement>(null);
-  const opener = useRef<PlaybackView | null>(null);
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes with the list that is shown.
-  useEffect(() => {
-    const menu = content.current;
-    if (!menu || !opener.current) return;
-    (view
-      ? (menu.querySelector<HTMLElement>(
-          '[data-view-body] [aria-pressed="true"]'
-        ) ??
-        menu.querySelector<HTMLElement>(
-          "[data-view-body] button:not(:disabled)"
-        ))
-      : menu.querySelector<HTMLElement>(`[data-view="${opener.current}"]`)
-    )?.focus({ preventScroll: true });
-  }, [view]);
-  const now = { ...props, can: playbackControls(props), commands };
-  const options = [
-    showTracks && subtitlesOption(now, captions),
-    showTracks && audioOption(now, sound),
-    speedOption(now, rate),
-    qualityOption(now),
-    chaptersOption(now, position),
-    audioDelayOption(now),
-  ].filter((option) => !!option);
-  const shown = options.find((option) => option.view === view);
-  return (
-    <div ref={content} data-player-menu className="grid min-w-0">
-      {shown ? (
-        <>
-          <div className="mb-1 flex items-center gap-1 border-b pb-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Back to Options"
-              title="Back to Options"
-              onClick={() => setView(null)}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <h2 className="text-sm font-medium">{viewTitles[shown.view]}</h2>
-          </div>
-          <div data-view-body className="grid gap-2 py-1">
-            {shown.list}
-            {messages}
-          </div>
-        </>
-      ) : (
-        <div className="grid">
-          {options.map((item) => {
-            const Sign = viewSigns[item.view];
-            return (
-              <Button
-                key={item.view}
-                data-view={item.view}
-                variant="ghost"
-                ends="tight"
-                className="h-11 w-full justify-start"
-                onClick={() => {
-                  opener.current = item.view;
-                  setView(item.view);
-                }}
-              >
-                <Sign aria-hidden="true" className="mr-1" />
-                {viewTitles[item.view]}
-                <span className="text-muted-foreground ml-auto min-w-0 truncate">
-                  {item.value}
-                </span>
-                <ChevronRight aria-hidden="true" className="-mr-1" />
-              </Button>
-            );
-          })}
-          {details}
-        </div>
-      )}
-    </div>
-  );
 }
