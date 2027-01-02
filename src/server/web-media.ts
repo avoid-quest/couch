@@ -17,18 +17,14 @@ import type {
 } from "../shared/protocol";
 import { providerForUrl, publicProviderMediaUrl } from "../shared/providers";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
-import {
-  buildKitWebMedia,
-  mediaUrl,
-  normalizeQuality,
-  sourceMetadata,
-} from "./kit-video-media";
+import { buildKitWebMedia, sourceMetadata } from "./kit-video-media";
 import {
   INSPECT_TIMEOUT_MS,
   playbackFailure,
   RESOLVE_TIMEOUT_MS,
 } from "./kit-video-transport";
 import { ExtractionError } from "./media-errors";
+import { mediaUrl, normalizeQuality } from "./media-selection";
 import type { PreviewInput } from "./preview-manifest";
 import { archiveEpisode } from "./providers/archives";
 import { catalogueTransport } from "./providers/http";

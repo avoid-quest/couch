@@ -10,10 +10,6 @@ import { constVoid } from "effect/Function";
 
 import {
   buildKitWebMedia,
-  buildQualityLabels,
-  mediaUrl,
-  normalizeQuality,
-  pickForChoice,
   sanitizeMetadata,
   sourceMetadata,
   type VideoDeliveryOptions,
@@ -24,6 +20,12 @@ import {
   RESOLVE_TIMEOUT_MS,
 } from "./kit-video-transport";
 import { ExtractionError } from "./media-errors";
+import {
+  buildQualityLabels,
+  mediaUrl,
+  normalizeQuality,
+  pickForChoice,
+} from "./media-selection";
 import { catalogueTransport } from "./providers/http";
 import { browseYouTube, youtubeThumbnail } from "./providers/youtube";
 import { runtime } from "./runtime";

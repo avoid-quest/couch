@@ -5,7 +5,6 @@ import { FetchHttpClient } from "effect/http";
 
 import {
   buildKitWebMedia,
-  mediaUrl,
   sanitizeMetadata,
   sourceMetadata,
 } from "./kit-video-media";
@@ -20,6 +19,7 @@ import {
   type KitInspectOptions,
 } from "./kit-video-transport";
 import { ExtractionError, UnavailableError } from "./media-errors";
+import { mediaUrl } from "./media-selection";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
