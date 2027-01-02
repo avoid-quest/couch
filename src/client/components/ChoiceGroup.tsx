@@ -60,15 +60,15 @@ export function ChoiceGroup<T extends string>({
           value={option.value}
           disabled={option.disabled}
           tabIndex={choiceTabIndex(options, value, option.value)}
-          className="justify-start gap-2 px-2"
+          className="justify-start px-2"
         >
           <Check
             aria-hidden="true"
-            className={option.value === value ? "" : "invisible"}
+            className={cn("mr-1", option.value !== value && "invisible")}
           />
           {option.label}
           {Predicate.isNotNullish(option.count) && (
-            <span className="text-muted-foreground ml-auto pl-3">
+            <span className="text-muted-foreground ml-auto pl-4">
               {option.count}
             </span>
           )}

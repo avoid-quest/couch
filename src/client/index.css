@@ -89,6 +89,7 @@
   --spacing-stack: 0.5rem;
   --spacing-item: 1.125rem;
   --spacing-section: 2.375rem;
+  --spacing-foot: max(1.5rem, env(safe-area-inset-bottom));
   --text-*: initial;
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.125rem;

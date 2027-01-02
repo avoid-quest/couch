@@ -72,12 +72,12 @@ function GroupRow({
       <Button
         variant="ghost"
         aria-pressed={isCurrent}
-        className={cn(pageLine, "min-w-0 flex-1 py-1.5 whitespace-normal")}
+        className={cn(pageLine, "min-w-0 flex-1 whitespace-normal")}
         disabled={!connected || !outputs.length || !state.outputs?.length}
         onClick={() => void run({ type: "arrange", outputs })}
       >
         <MonitorSpeaker aria-hidden="true" className="size-5 shrink-0" />
-        <span className="grid min-w-0 flex-1">
+        <span className="grid min-w-0 flex-1 py-1.5">
           <span className="truncate">{group.name}</span>
           <span className="text-meta text-soft truncate">
             {outputs.length ? names.join(", ") : "Off"}

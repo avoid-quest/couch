@@ -240,10 +240,12 @@ export function InSync({
   const id = useId();
   return (
     <div data-nav-row className="flex min-h-11 items-center gap-3 px-1 py-1">
-      <FieldLabel htmlFor={id} className="grid flex-1 cursor-pointer gap-0">
-        In sync
-        <span id={`${id}-help`} className="text-meta text-muted-foreground">
-          Everybody a few seconds behind
+      <FieldLabel htmlFor={id} className="flex-1 cursor-pointer">
+        <span className="grid">
+          In sync
+          <span id={`${id}-help`} className="text-meta text-muted-foreground">
+            Everybody a few seconds behind
+          </span>
         </span>
       </FieldLabel>
       <Switch

@@ -132,7 +132,7 @@ export function FxControls({
         if (!next) sharedFxSaves.flush();
         setOpen(next);
       }}
-      className="px-1"
+      className="mx-1"
     >
       <div
         data-nav-row
@@ -165,109 +165,112 @@ export function FxControls({
           {unavailable}
         </p>
       )}
-      <CollapsibleContent className="grid gap-2 pb-2">
-        {shown.effects.map((effect) => {
-          const { name } = describeEffect(effect.type);
-          return (
-            <section
-              key={effect.id}
-              aria-label={name}
-              className="grid gap-2 border-t pt-2"
+      <CollapsibleContent>
+        <div className="grid gap-2 pb-2">
+          {shown.effects.map((effect) => {
+            const { name } = describeEffect(effect.type);
+            return (
+              <section
+                key={effect.id}
+                aria-label={name}
+                className="grid gap-2 border-t pt-2"
+              >
+                <div data-nav-row className="flex min-h-11 items-center gap-2">
+                  <Label htmlFor={`${id}-${effect.id}`} className="flex-1">
+                    {name}
+                  </Label>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={disabled}
+                    aria-label={`Remove ${name}`}
+                    onClick={() => remove(effect.id)}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                  <Switch
+                    size="sm"
+                    id={`${id}-${effect.id}`}
+                    disabled={disabled}
+                    checked={effect.enabled}
+                    onCheckedChange={(enabled) =>
+                      changeEffect(effect.id, (current) => ({
+                        ...current,
+                        enabled,
+                      }))
+                    }
+                  />
+                </div>
+                <div data-nav-row className="flex flex-wrap gap-x-3 gap-y-2">
+                  {knobsOf(effect.type).map((param) => (
+                    <div
+                      key={param.key}
+                      className="grid w-18 justify-items-center gap-1"
+                    >
+                      <AudioKnob
+                        ariaLabel={`${name} ${param.name}`}
+                        title={param.description}
+                        min={param.min}
+                        max={param.max}
+                        step={param.step}
+                        mapping={
+                          param.mapping.floating() ? param.mapping : undefined
+                        }
+                        className={
+                          // oxlint-disable-next-line shadcn/no-restyle -- A band that is off fades like a knob that is, and both together fade once.
+                          isBandOff(effect, param) ? "opacity-50" : undefined
+                        }
+                        bipolar={param.min < 0 && param.max > 0}
+                        defaultValue={param.rest}
+                        value={numberField(effect, param.key) ?? param.min}
+                        format={param.text}
+                        disabled={disabled || !effect.enabled}
+                        onChange={(knob) =>
+                          changeEffect(
+                            effect.id,
+                            (current) => turnKnob(current, param, knob),
+                            true
+                          )
+                        }
+                      />
+                      <span className="text-muted-foreground text-center text-xs">
+                        {param.name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          <div data-nav-row className="flex items-center gap-2 border-t pt-2">
+            <Select
+              value={null}
+              disabled={disabled || shown.effects.length >= MAX_FX_EFFECTS}
+              onValueChange={(type: string | null) => {
+                const offered = OFFERED_FX_EFFECTS.find(
+                  (offer) => offer.type === type
+                );
+                if (offered) add(offered.type);
+              }}
             >
-              <div data-nav-row className="flex min-h-11 items-center gap-2">
-                <Label htmlFor={`${id}-${effect.id}`} className="flex-1">
-                  {name}
-                </Label>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  disabled={disabled}
-                  aria-label={`Remove ${name}`}
-                  onClick={() => remove(effect.id)}
-                >
-                  <X aria-hidden="true" />
-                </Button>
-                <Switch
-                  size="sm"
-                  id={`${id}-${effect.id}`}
-                  disabled={disabled}
-                  checked={effect.enabled}
-                  onCheckedChange={(enabled) =>
-                    changeEffect(effect.id, (current) => ({
-                      ...current,
-                      enabled,
-                    }))
+              <SelectTrigger aria-label="Add an effect" className="w-full">
+                <SelectValue
+                  placeholder={
+                    shown.effects.length >= MAX_FX_EFFECTS
+                      ? `Up to ${MAX_FX_EFFECTS} effects`
+                      : "Add an effect"
                   }
                 />
-              </div>
-              <div data-nav-row className="flex flex-wrap gap-x-3 gap-y-2">
-                {knobsOf(effect.type).map((param) => (
-                  <div
-                    key={param.key}
-                    className="grid w-18 justify-items-center gap-1"
-                  >
-                    <AudioKnob
-                      ariaLabel={`${name} ${param.name}`}
-                      title={param.description}
-                      min={param.min}
-                      max={param.max}
-                      step={param.step}
-                      mapping={
-                        param.mapping.floating() ? param.mapping : undefined
-                      }
-                      className={
-                        isBandOff(effect, param) ? "opacity-50" : undefined
-                      }
-                      bipolar={param.min < 0 && param.max > 0}
-                      defaultValue={param.rest}
-                      value={numberField(effect, param.key) ?? param.min}
-                      format={param.text}
-                      disabled={disabled || !effect.enabled}
-                      onChange={(knob) =>
-                        changeEffect(
-                          effect.id,
-                          (current) => turnKnob(current, param, knob),
-                          true
-                        )
-                      }
-                    />
-                    <span className="text-muted-foreground text-center text-xs">
-                      {param.name}
-                    </span>
-                  </div>
+              </SelectTrigger>
+              <SelectList>
+                {OFFERED_FX_EFFECTS.map(({ name, type }) => (
+                  <SelectItem key={type} value={type}>
+                    {name}
+                  </SelectItem>
                 ))}
-              </div>
-            </section>
-          );
-        })}
-        <div data-nav-row className="flex items-center gap-2 border-t pt-2">
-          <Select
-            value={null}
-            disabled={disabled || shown.effects.length >= MAX_FX_EFFECTS}
-            onValueChange={(type: string | null) => {
-              const offered = OFFERED_FX_EFFECTS.find(
-                (offer) => offer.type === type
-              );
-              if (offered) add(offered.type);
-            }}
-          >
-            <SelectTrigger aria-label="Add an effect" className="w-full">
-              <SelectValue
-                placeholder={
-                  shown.effects.length >= MAX_FX_EFFECTS
-                    ? `Up to ${MAX_FX_EFFECTS} effects`
-                    : "Add an effect"
-                }
-              />
-            </SelectTrigger>
-            <SelectList>
-              {OFFERED_FX_EFFECTS.map(({ name, type }) => (
-                <SelectItem key={type} value={type}>
-                  {name}
-                </SelectItem>
-              ))}
-            </SelectList>
-          </Select>
+              </SelectList>
+            </Select>
+          </div>
         </div>
       </CollapsibleContent>
     </Collapsible>

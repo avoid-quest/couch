@@ -65,7 +65,6 @@ export function PairingDialog({
       <DialogContent
         ref={panel}
         size="2xl"
-        className="gap-8"
         initialFocus={() => panel.current?.querySelector("button") ?? true}
         finalFocus={openerRef}
       >
@@ -75,77 +74,81 @@ export function PairingDialog({
             Connect to {deviceName(name)} on the same Wi-Fi.
           </DialogDescription>
         </LayerHeader>
-        {connected && url ? (
-          <div className="grid min-w-0 items-center gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <div className="grid min-w-0 gap-4">
-              <p className="text-body">
-                Scan with your phone, or open this address and enter the code.
-              </p>
-              <a
-                data-text-link
-                className="decoration-foreground/40 hover:decoration-foreground w-fit break-all underline underline-offset-4"
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {url}
-              </a>
-              <p className="text-muted-foreground text-sm">
-                {url.startsWith("https:")
-                  ? "Couch uses its own certificate. If your browser warns that the connection isn’t private, continue only for this address."
-                  : "HTTP is unencrypted. Use it only on a network you trust."}
-              </p>
-              {!!alternatives.length && (
-                <Collapsible>
-                  <CollapsibleTrigger
-                    render={
-                      <Button variant="ghost" className="group -ml-3.5" />
-                    }
-                  >
-                    Other addresses
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="group-aria-expanded:rotate-180"
-                    />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="grid gap-3 pt-3">
-                    <ul className="grid gap-2">
-                      {alternatives.map((address) => (
-                        <li key={address}>
-                          <a
-                            data-text-link
-                            className="decoration-foreground/40 hover:decoration-foreground break-all underline underline-offset-4"
-                            href={address}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {address}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                    {alternatives.some((address) =>
-                      address.startsWith("http:")
-                    ) && (
-                      <p className="text-muted-foreground text-sm">
-                        If your TV refuses HTTPS, try HTTP on a network you
-                        trust. HTTP is unencrypted.
-                      </p>
-                    )}
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
+        <div className="mt-4 min-w-0">
+          {connected && url ? (
+            <div className="grid min-w-0 items-center gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="grid min-w-0 gap-4">
+                <p className="text-body">
+                  Scan with your phone, or open this address and enter the code.
+                </p>
+                <a
+                  data-text-link
+                  className="decoration-foreground/40 hover:decoration-foreground w-fit break-all underline underline-offset-4"
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {url}
+                </a>
+                <p className="text-muted-foreground text-sm">
+                  {url.startsWith("https:")
+                    ? "Couch uses its own certificate. If your browser warns that the connection isn’t private, continue only for this address."
+                    : "HTTP is unencrypted. Use it only on a network you trust."}
+                </p>
+                {!!alternatives.length && (
+                  <Collapsible>
+                    <CollapsibleTrigger
+                      render={
+                        <Button variant="ghost" className="group -ml-3.5" />
+                      }
+                    >
+                      Other addresses
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="group-aria-expanded:rotate-180"
+                      />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <div className="grid gap-3 pt-3">
+                        <ul className="grid gap-2">
+                          {alternatives.map((address) => (
+                            <li key={address}>
+                              <a
+                                data-text-link
+                                className="decoration-foreground/40 hover:decoration-foreground break-all underline underline-offset-4"
+                                href={address}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {address}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                        {alternatives.some((address) =>
+                          address.startsWith("http:")
+                        ) && (
+                          <p className="text-muted-foreground text-sm">
+                            If your TV refuses HTTPS, try HTTP on a network you
+                            trust. HTTP is unencrypted.
+                          </p>
+                        )}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                )}
+              </div>
+              <div className="max-sm:row-start-1">
+                <SetupQr url={url} credentials={credentials} />
+              </div>
             </div>
-            <div className="max-sm:row-start-1">
-              <SetupQr url={url} credentials={credentials} />
-            </div>
-          </div>
-        ) : (
-          <output className="text-muted-foreground block text-sm">
-            {connected &&
-              `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`}
-          </output>
-        )}
+          ) : (
+            <output className="text-muted-foreground block text-sm">
+              {connected &&
+                `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`}
+            </output>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
