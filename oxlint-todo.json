@@ -4,7 +4,6 @@
     "tests/ts-repack.test.ts"
   ],
   "complexity": [
-    "app/live-audio.ts",
     "src/client/collection-pagination.ts",
     "src/client/components/BigPicture.tsx",
     "src/client/components/DetailHeader.tsx",
@@ -291,7 +290,6 @@
     "src/server/hub.ts"
   ],
   "typescript/consistent-type-assertions": [
-    "app/live-audio.ts",
     "app/main.ts",
     "src/server/airplay.ts",
     "src/server/audio-worker.ts",
@@ -321,7 +319,6 @@
     "src/server/hub.ts"
   ],
   "typescript/no-misused-promises": [
-    "app/live-audio.ts",
     "src/server/audio-worker.ts"
   ],
   "typescript/no-non-null-assertion": [
