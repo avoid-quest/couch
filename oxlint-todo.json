@@ -142,12 +142,6 @@
     "src/server/session.ts",
     "src/server/source-preparation.ts"
   ],
-  "no-shadow": [
-    "app/capture.ts",
-    "app/live-audio.ts",
-    "app/main.ts",
-    "app/native-capture.ts"
-  ],
   "no-use-before-define": [
     "app/main.ts",
     "src/client/session/live-opus.ts",
@@ -203,22 +197,12 @@
     "src/server/sound-pulse.ts",
     "src/server/ts-repack.ts"
   ],
-  "promise/no-callback-in-promise": [
-    "app/capture.ts",
-    "app/main.ts"
-  ],
   "promise/no-nesting": [
     "app/main.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
     "src/client/session/sendspin.ts",
     "src/server/pass-through.ts"
-  ],
-  "promise/prefer-await-to-callbacks": [
-    "app/capture.ts",
-    "app/main.ts",
-    "app/native-capture.ts",
-    "app/native-input-process.ts"
   ],
   "react/exhaustive-effect-dependencies": [
     "src/client/session/playback-clock.ts"

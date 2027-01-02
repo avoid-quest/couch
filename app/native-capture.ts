@@ -200,8 +200,8 @@ export async function prepareNativeCapture(
         if (socket.bufferedAmount + bytes <= 192_000) {
           const outgoing = muted ? Buffer.from(packet) : packet;
           if (muted) outgoing.fill(0, 40);
-          socket.send(outgoing, (error) => {
-            if (error)
+          socket.send(outgoing, (failure) => {
+            if (failure)
               fail(new Error("The native capture upload disconnected."));
           });
         }
@@ -242,14 +242,14 @@ export async function prepareNativeCapture(
       const nonce = nextNonce++,
         reply = wait(`clock:${nonce}`);
       child.stdin.write(`clock ${nonce}\n`);
-      const event = await reply;
+      const told = await reply;
       if (
-        typeof event.nativeUs !== "number" ||
-        !Number.isSafeInteger(event.nativeUs) ||
-        event.nativeUs < 0
+        typeof told.nativeUs !== "number" ||
+        !Number.isSafeInteger(told.nativeUs) ||
+        told.nativeUs < 0
       )
         throw new Error("Invalid native capture clock.");
-      return event.nativeUs;
+      return told.nativeUs;
     };
     return {
       format,
