@@ -66,6 +66,7 @@ export function ChaptersTool({
               </span>
             }
             render={
+              // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The row puts its words into it.
               <button
                 type="button"
                 data-chapter-now={index === now ? "" : undefined}

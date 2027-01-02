@@ -9,8 +9,7 @@ export function StatusLine({
   children: ReactNode;
 }) {
   return (
-    <div
-      role="status"
+    <output
       data-status-line
       className="text-muted-foreground flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
     >
@@ -28,6 +27,6 @@ export function StatusLine({
         />
       )}
       <span className="min-w-0">{children}</span>
-    </div>
+    </output>
   );
 }

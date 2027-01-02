@@ -540,13 +540,13 @@ export function ShareForm({
           </Button>
         )}
       </div>
-      <span role="status" className="sr-only">
+      <output className="sr-only">
         {pending
           ? "Starting sharing…"
           : listing && kind.inputs
             ? "Finding inputs…"
             : ""}
-      </span>
+      </output>
     </form>
   );
 }

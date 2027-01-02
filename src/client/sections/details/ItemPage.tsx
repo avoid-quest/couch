@@ -223,9 +223,9 @@ function LoadedItem({
           />
         ) : (
           !connected && (
-            <p role="status" className="text-muted-foreground text-sm">
+            <output className="text-muted-foreground block text-sm">
               Connect to Couch to load this item.
-            </p>
+            </output>
           )
         )}
       </>

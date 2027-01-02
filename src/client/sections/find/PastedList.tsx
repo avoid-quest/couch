@@ -37,6 +37,7 @@ import { usePress } from "./usePress";
 function ListSkeleton() {
   return (
     <div
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- An output holds words, and these are blocks.
       role="status"
       aria-label="Loading this list…"
       data-loading="search"

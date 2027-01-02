@@ -90,13 +90,16 @@ export function RemotePad({
   return (
     <div
       className="mx-auto grid w-full max-w-72 gap-3"
+      role="presentation"
       onKeyDown={(event) => {
         if (event.repeat && event.key === "Enter") event.preventDefault();
       }}
     >
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The pad takes a keyboard's arrows as a whole, and its buttons are for fingers. */}
       <section
         data-remote-pad
         aria-label="TV directions"
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- It takes the arrows while it has the focus.
         tabIndex={0}
         onKeyDown={keydown}
         className="relative aspect-square overflow-hidden rounded-full border"

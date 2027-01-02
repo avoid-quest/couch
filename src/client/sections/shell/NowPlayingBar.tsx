@@ -110,13 +110,9 @@ export function NowPlayingBar({
               />
             )}
           </span>
-          <span
-            role="status"
-            className="min-w-0 truncate empty:hidden"
-            title={status}
-          >
+          <output className="min-w-0 truncate empty:hidden" title={status}>
             {status}
-          </span>
+          </output>
         </span>
       }
       line={<PlaybackTimeline state={state} connected={connected} />}

@@ -24,76 +24,78 @@ export function HereSearch({
     onChange(next);
   };
   return (
-    <form
-      role="search"
+    <search
       aria-label={`Search in ${label}`}
       className={cn("min-w-0", className)}
-      onSubmit={(event) => {
-        event.preventDefault();
-        onEnter?.();
-        if (isTouch()) input.current?.blur();
-      }}
     >
-      <InputGroup className="glass pr-0">
-        <InputGroupAddon className="shrink-0 pl-1.5">
-          <SearchToken
-            label={label}
-            hint="Search everywhere"
-            isReached={isTvPresentation()}
-            onRemove={() => searchEverywhere()}
-          />
-        </InputGroupAddon>
-        <InputGroupInput
-          ref={input}
-          id="media-search"
-          data-remote-field="find"
-          type="search"
-          aria-label={`Search in ${label}`}
-          placeholder="Search here"
-          autoComplete="off"
-          maxLength={200}
-          className="h-full min-w-0 [&::-webkit-search-cancel-button]:hidden"
-          value={value}
-          onFocus={() => setTyped(found)}
-          onBlur={() => setTyped(undefined)}
-          onChange={({ target }) =>
-            isLink(target.value)
-              ? searchEverywhere(target.value)
-              : change(target.value)
-          }
-          onKeyDown={(event) => {
-            const { selectionStart, form } = event.currentTarget;
-            const buttons = [...(form?.querySelectorAll("button") ?? [])];
-            const beside =
-              (event.key === "ArrowLeft" &&
-                selectionStart === 0 &&
-                buttons[0]) ||
-              (event.key === "ArrowRight" &&
-                value &&
-                selectionStart === value.length &&
-                buttons[1]);
-            if (isTvPresentation() && beside) {
-              event.preventDefault();
-              beside.focus();
-            } else if (event.key === "ArrowDown") {
-              const page = document.querySelector<HTMLElement>("[data-page]");
-              if (!page) return;
-              event.preventDefault();
-              focusPageControl(page);
-            } else if (event.key === "Backspace" && !value) {
-              event.preventDefault();
-              searchEverywhere();
-            } else if (event.key === "Escape" && !isTvPresentation()) {
-              event.preventDefault();
-              if (value) change("");
-              else input.current?.blur();
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onEnter?.();
+          if (isTouch()) input.current?.blur();
+        }}
+      >
+        <InputGroup className="glass pr-0">
+          <InputGroupAddon className="shrink-0 pl-1.5">
+            <SearchToken
+              label={label}
+              hint="Search everywhere"
+              isReached={isTvPresentation()}
+              onRemove={() => searchEverywhere()}
+            />
+          </InputGroupAddon>
+          <InputGroupInput
+            ref={input}
+            id="media-search"
+            data-remote-field="find"
+            type="search"
+            aria-label={`Search in ${label}`}
+            placeholder="Search here"
+            autoComplete="off"
+            maxLength={200}
+            className="h-full min-w-0 [&::-webkit-search-cancel-button]:hidden"
+            value={value}
+            onFocus={() => setTyped(found)}
+            onBlur={() => setTyped(undefined)}
+            onChange={({ target }) =>
+              isLink(target.value)
+                ? searchEverywhere(target.value)
+                : change(target.value)
             }
-          }}
-        />
-        {value && (
-          <ClearField onClear={() => (change(""), input.current?.focus())} />
-        )}
-      </InputGroup>
-    </form>
+            onKeyDown={(event) => {
+              const { selectionStart, form } = event.currentTarget;
+              const buttons = [...(form?.querySelectorAll("button") ?? [])];
+              const beside =
+                (event.key === "ArrowLeft" &&
+                  selectionStart === 0 &&
+                  buttons[0]) ||
+                (event.key === "ArrowRight" &&
+                  value &&
+                  selectionStart === value.length &&
+                  buttons[1]);
+              if (isTvPresentation() && beside) {
+                event.preventDefault();
+                beside.focus();
+              } else if (event.key === "ArrowDown") {
+                const page = document.querySelector<HTMLElement>("[data-page]");
+                if (!page) return;
+                event.preventDefault();
+                focusPageControl(page);
+              } else if (event.key === "Backspace" && !value) {
+                event.preventDefault();
+                searchEverywhere();
+              } else if (event.key === "Escape" && !isTvPresentation()) {
+                event.preventDefault();
+                if (value) change("");
+                else input.current?.blur();
+              }
+            }}
+          />
+          {value && (
+            <ClearField onClear={() => (change(""), input.current?.focus())} />
+          )}
+        </InputGroup>
+      </form>
+    </search>
   );
 }

@@ -47,13 +47,12 @@ export function LiveBar({
               {now && <span className="truncate whitespace-pre">, {now}</span>}
             </>
           )}
-          <span
-            role="status"
+          <output
             title={error || undefined}
             className={isFine ? "sr-only" : "truncate"}
           >
             {error || word}
-          </span>
+          </output>
         </span>
       }
       choices={

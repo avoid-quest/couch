@@ -80,7 +80,6 @@ export function MediaRow({
     "data-play": "",
     "data-page-first": pageFirst || undefined,
     ...options.target,
-    "aria-label": label,
     title: label !== what ? label : undefined,
   };
   return (
@@ -123,11 +122,17 @@ export function MediaRow({
         (primary.href && !primary.disabled ? (
           <a
             {...press}
+            aria-label={label}
             href={detailHref(primary.href)}
             onClick={plainClick(primary.onClick)}
           />
         ) : (
-          <button type="button" {...press} onClick={primary.onClick} />
+          <button
+            type="button"
+            {...press}
+            aria-label={label}
+            onClick={primary.onClick}
+          />
         ))
       }
       menu={

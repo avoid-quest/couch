@@ -108,17 +108,14 @@ export function TvPairing({
           </p>
         ) : (
           !request.isError && (
-            <p
-              role="status"
-              className="text-muted-foreground flex items-center gap-2"
-            >
+            <output className="text-muted-foreground flex items-center gap-2">
               <Spinner
                 role="presentation"
                 aria-hidden="true"
                 aria-label={undefined}
               />
               Getting a code…
-            </p>
+            </output>
           )
         )}
         {code && (

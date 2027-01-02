@@ -135,11 +135,11 @@ export function LiveTvPage() {
           </>
         )
       )}
-      <p id="live-tv-channels" tabIndex={-1} role="status" className="sr-only">
+      <output id="live-tv-channels" tabIndex={-1} className="sr-only">
         {guide.data && !updating
           ? `${total} ${total === 1 ? "channel" : "channels"}`
           : ""}
-      </p>
+      </output>
       {guide.error && (
         <DidntLoad
           first

@@ -88,9 +88,9 @@ export function DeviceList({
       )}
       {isMany && !shown.length && !offline.length && (
         <div className="flex items-center gap-3 px-1 py-2">
-          <p role="status" className="text-meta text-muted-foreground">
+          <output className="text-meta text-muted-foreground block">
             No devices match.
-          </p>
+          </output>
           <Button
             variant="ghost"
             onClick={() => {

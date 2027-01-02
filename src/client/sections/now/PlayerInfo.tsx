@@ -42,9 +42,9 @@ export function InfoText() {
       )}
       <Description text={text} />
       {!text && (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           {isLoading ? "Loading…" : "No description."}
-        </p>
+        </output>
       )}
     </>
   );

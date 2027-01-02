@@ -92,10 +92,10 @@ function AirPlayControls({
       <SwitchRow
         label="Receive AirPlay"
         description={
-          <span role="status">
+          <output>
             {status ??
               "Sound from an iPhone, iPad or Mac plays here, a few seconds later."}
-          </span>
+          </output>
         }
         problem={
           toggle.error ? (

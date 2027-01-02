@@ -127,7 +127,7 @@ export function LiveRelaySettings({
     >
       <SwitchRow
         label={`Run relay on ${couch}`}
-        description={localStatus && <span role="status">{localStatus}</span>}
+        description={localStatus && <output>{localStatus}</output>}
         problem={
           toggle.error ? (
             <NotSaved save={toggle} />
@@ -154,21 +154,19 @@ export function LiveRelaySettings({
         onCheckedChange={(enabled) => toggle.mutate(enabled)}
       />
       {local.data?.enabled && (
-        <>
-          <SettingsRow
-            label="Check from this device"
-            description={`Tests whether ${host ? "this device" : device} can reach the relay. Try it from the device that listens too.`}
-            problem={<Problem error={check.error} />}
+        <SettingsRow
+          label="Check from this device"
+          description={`Tests whether ${host ? "this device" : device} can reach the relay. Try it from the device that listens too.`}
+          problem={<Problem error={check.error} />}
+        >
+          <Button
+            variant="secondary"
+            disabled={!connected || !ownRelay || check.isPending}
+            onClick={() => ownRelay && check.mutate(ownRelay)}
           >
-            <Button
-              variant="secondary"
-              disabled={!connected || !ownRelay || check.isPending}
-              onClick={() => ownRelay && check.mutate(ownRelay)}
-            >
-              {check.isPending ? "Checking…" : "Check relay"}
-            </Button>
-          </SettingsRow>
-        </>
+            {check.isPending ? "Checking…" : "Check relay"}
+          </Button>
+        </SettingsRow>
       )}
       <Collapsible>
         <CollapsibleTrigger

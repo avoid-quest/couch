@@ -30,17 +30,14 @@ export function SetupQr({
     );
   if (!code)
     return (
-      <p
-        role="status"
-        className="text-muted-foreground flex items-center gap-2 text-sm"
-      >
+      <output className="text-muted-foreground flex items-center gap-2 text-sm">
         <Spinner
           role="presentation"
           aria-label={undefined}
           aria-hidden="true"
         />
         Loading…
-      </p>
+      </output>
     );
   return (
     <figure className="grid min-w-0 justify-items-center gap-5">

@@ -60,9 +60,9 @@ function RadioItems({ station }: { station?: RadioStation }) {
         </Link>
       </h2>
       {!connected && (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           Connect to Couch to load stations.
-        </p>
+        </output>
       )}
       {summary.loading && !hits.length && <MediaRowsSkeleton count={4} />}
       <HitList

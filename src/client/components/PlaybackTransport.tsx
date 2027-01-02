@@ -309,14 +309,13 @@ export function PlaybackTransport({
   ...props
 }: Props & { asksHere?: boolean }) {
   return (
-    <div
-      className="flex shrink-0 items-center gap-0.5"
-      role="group"
+    <fieldset
+      className="flex min-w-auto shrink-0 items-center gap-0.5"
       aria-label="Playback controls"
     >
       <PlayButton {...props} />
       <StopPlayback {...props} asksHere={asksHere} />
-    </div>
+    </fieldset>
   );
 }
 
@@ -404,9 +403,8 @@ export function PlaybackVolume({
   const target = targetDeviceId ?? (isLive ? deviceId() : undefined);
   const device = state.devices?.find((item) => item.id === target);
   const volume = (
-    <div
+    <fieldset
       data-volume
-      role="group"
       aria-label={isLive && !targetDeviceId ? "Your volume" : "Volume"}
       className={cn("flex min-w-0 items-center gap-2", className)}
     >
@@ -428,7 +426,7 @@ export function PlaybackVolume({
           )}
         </span>
       )}
-    </div>
+    </fieldset>
   );
   if (!targetDeviceId) return volume;
   return (

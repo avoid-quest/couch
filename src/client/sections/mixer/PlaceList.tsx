@@ -21,7 +21,7 @@ export function PlaceList({
   const { missing } = usePlayOn();
   const chosen = state.playsOn?.deviceId ?? deviceId();
   return (
-    <div role="group" aria-label="Play on" className="grid">
+    <fieldset aria-label="Play on" className="grid min-w-auto">
       <p className="text-meta text-muted-foreground flex min-h-11 items-center px-1">
         Play on
       </p>
@@ -58,6 +58,6 @@ export function PlaceList({
           );
         }}
       </DeviceList>
-    </div>
+    </fieldset>
   );
 }

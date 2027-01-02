@@ -76,15 +76,17 @@ export function IdentifySong({
             }
           >
             <div className="min-w-0 flex-1">
-              <div role="status" aria-live="polite" aria-atomic="true">
+              <output className="block" aria-live="polite" aria-atomic="true">
                 {pending && (
-                  <p className="text-muted-foreground">Identifying…</p>
+                  <span className="text-muted-foreground block">
+                    Identifying…
+                  </span>
                 )}
                 {result &&
                   (result.track
                     ? `${result.track.title}${result.track.artist ? `, ${result.track.artist}` : ""}`
                     : "No song identified. Try another moment.")}
-              </div>
+              </output>
               <Problem error={error} />
             </div>
             {(error || (result && !result.track)) && (

@@ -40,6 +40,7 @@ function ReleaseEntry({ release }: { release: Release }) {
       {release.items.length > 0 && (
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
           {release.items.map((item, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- The lines of a release stay where they are, and two can be the same.
             <li className="break-words whitespace-pre-wrap" key={index}>
               {item}
             </li>
@@ -191,17 +192,14 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
         </div>
       )}
       {query.isPending && credentials && (
-        <p
-          role="status"
-          className="text-muted-foreground flex items-center gap-2 text-sm"
-        >
+        <output className="text-muted-foreground flex items-center gap-2 text-sm">
           <Spinner />
           Loading release notes…
-        </p>
+        </output>
       )}
       {(!credentials || query.isError) && (
         <p className="text-muted-foreground text-sm">
-          What's new didn't load. You can still update.
+          What&apos;s new didn&apos;t load. You can still update.
           {credentials && (
             <>
               {" "}

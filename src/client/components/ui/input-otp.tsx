@@ -66,6 +66,7 @@ function InputOTPSlot({
 
 function InputOTPSeparator({ ...props }: React.ComponentProps<"div">) {
   return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A rule can't hold the sign between the digits.
     <div data-slot="input-otp-separator" role="separator" {...props}>
       <MinusIcon />
     </div>

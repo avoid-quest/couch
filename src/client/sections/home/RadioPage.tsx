@@ -166,11 +166,11 @@ export function RadioPage() {
           />
         )}
       </Strip>
-      <p id="radio-stations" tabIndex={-1} role="status" className="sr-only">
+      <output id="radio-stations" tabIndex={-1} className="sr-only">
         {!loading
           ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}`
           : ""}
-      </p>
+      </output>
       {connected && loading && !hits.length && (
         <MediaRowsSkeleton label="Loading stations…" />
       )}

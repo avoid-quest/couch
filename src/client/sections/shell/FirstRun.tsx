@@ -159,9 +159,9 @@ export function FirstRun({
         url ? (
           <SetupQr url={url} credentials={credentials} address />
         ) : error ? undefined : (
-          <p role="status" className="text-body text-muted-foreground max-w-60">
-            Looking for this computer's network address…
-          </p>
+          <output className="text-body text-muted-foreground block max-w-60">
+            Looking for this computer&apos;s network address…
+          </output>
         )
       }
       data-tv-navigation-scope
@@ -172,8 +172,8 @@ export function FirstRun({
       {failure}
       {url && url.startsWith("https:") && (
         <p className="text-meta text-muted-foreground max-w-prose">
-          If your phone warns that the connection isn't private, continue: Couch
-          makes its own certificate.
+          If your phone warns that the connection isn&apos;t private, continue:
+          Couch makes its own certificate.
         </p>
       )}
       {others}

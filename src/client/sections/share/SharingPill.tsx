@@ -86,9 +86,7 @@ export function SharingPill({
           <Square aria-hidden="true" className="fill-current" />
         )}
       </Button>
-      <span role="status" className="sr-only">
-        Sharing {title}
-      </span>
+      <output className="sr-only">Sharing {title}</output>
     </div>
   );
 }

@@ -91,6 +91,7 @@ export function DisplaySettings({
       ))}
       {preview && (
         <SettingsRow
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The tag is the component's own, and all of it is told.
           role="status"
           label="Keep this screen?"
           description={`Reverting in ${Math.max(0, Math.ceil((preview.expiresAt - now) / 1_000))} s.`}
@@ -112,9 +113,9 @@ export function DisplaySettings({
         </SettingsRow>
       )}
       {state?.notice && (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           {state.notice}
-        </p>
+        </output>
       )}
       {display.error && (
         <DidntLoad

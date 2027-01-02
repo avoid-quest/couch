@@ -213,11 +213,11 @@ export function SearchResults({
     >
       <h1 className="sr-only">Results for “{query}”</h1>
       <SearchFilters scope={scope} onChange={onFilterChange} />
-      <p role="status" className="sr-only">
+      <output className="sr-only">
         {!count && (asking.length || !isComplete)
           ? `Searching for “${query}”…`
           : `${count} ${count === 1 ? "result" : "results"} for “${query}”.`}
-      </p>
+      </output>
       {devices.isNamed && <FoundDevices rows={devices.found} />}
       {settings.isNamed && (
         <FoundSettings settings={settings.found.slice(0, rowLimit)} />
@@ -265,6 +265,7 @@ export function SearchResults({
         </Button>
       )}
       {nothing && !summaries.some(([, summary]) => summary.error) && (
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The tag is the component's own, and all of it is told.
         <Empty role="status" className="my-6">
           <EmptyHeader>
             <EmptyTitle>

@@ -169,10 +169,7 @@ export function RemotePage() {
               }
             />
           )}
-          <p
-            className="text-muted-foreground text-sm empty:hidden"
-            role="status"
-          >
+          <output className="text-muted-foreground block text-sm empty:hidden">
             {!target
               ? "Pair a TV with this Couch to use Remote."
               : !connected
@@ -182,7 +179,7 @@ export function RemotePage() {
                   : !allowed
                     ? `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → This TV.`
                     : !ready && "Selecting TV…"}
-          </p>
+          </output>
         </div>
       </div>
       {target && (
@@ -217,7 +214,7 @@ export function RemotePage() {
                         {title}
                       </ContentLink>
                     </h2>
-                    <div role="status" className="text-meta text-soft truncate">
+                    <output className="text-meta text-soft block truncate">
                       {status || episode || byline || (
                         <MediaContext
                           creator={current.creator}
@@ -226,7 +223,7 @@ export function RemotePage() {
                           className="text-meta flex-nowrap"
                         />
                       )}
-                    </div>
+                    </output>
                   </div>
                   <PlaybackTransport
                     state={state}
