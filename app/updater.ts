@@ -368,6 +368,38 @@ export function createUpdates(
     void installNow(expected, delay, interrupt);
   }
 
+  async function download(version: string) {
+    set({ status: "downloading", available: version, progress: 0 });
+    const manifest = windows ? await findAppUpdate(version, fetch) : null;
+    if (manifest) {
+      autoUpdater.autoInstallOnAppQuit = false;
+      await downloadAppUpdate(manifest, fetch);
+      appOnly = version;
+      ready(version);
+    } else {
+      autoUpdater.autoInstallOnAppQuit = !windows;
+      await autoUpdater.downloadUpdate();
+    }
+  }
+
+  function notChecked(error: unknown, waiting: string | null) {
+    const failure = `Update failed: ${messageOf(error)}`;
+    if (noRelease(error) || isReported(error))
+      printDiagnostic("update", "error", failure);
+    else logAppError("update", failure);
+    set({
+      status: waiting ? "ready" : "error",
+      available: waiting,
+      progress: null,
+      error:
+        state.status === "downloading"
+          ? "Couldn't download the update. Try again later."
+          : noRelease(error)
+            ? "No release on this channel yet."
+            : "Couldn't check for updates. Try again later.",
+    });
+  }
+
   async function run() {
     if (state.status === "installing") return state;
     if (!app.isPackaged)
@@ -381,45 +413,20 @@ export function createUpdates(
         throw new Error(
           "The native updater is disabled for this installation."
         );
-      const found = result.isUpdateAvailable ? result.updateInfo : null;
-      if (found && !isUpdateVersion(found.version))
+      const version = result.isUpdateAvailable
+        ? result.updateInfo.version
+        : null;
+      if (version !== null && !isUpdateVersion(version))
         throw new Error("Invalid update version.");
       set({ checkedAt: Date.now() });
       if (waiting && !tv) ready(waiting);
-      else if (!found) return set({ status: "up-to-date", available: null });
-      else if (found.version === blocked)
-        return set({ status: "error", available: null, error: blockedError });
-      else if (!tv) {
-        set({ status: "downloading", available: found.version, progress: 0 });
-        const manifest = windows
-          ? await findAppUpdate(found.version, fetch)
-          : null;
-        if (manifest) {
-          autoUpdater.autoInstallOnAppQuit = false;
-          await downloadAppUpdate(manifest, fetch);
-          appOnly = found.version;
-          ready(found.version);
-        } else {
-          autoUpdater.autoInstallOnAppQuit = !windows;
-          await autoUpdater.downloadUpdate();
-        }
-      } else ready(found.version);
+      else if (!version) set({ status: "up-to-date", available: null });
+      else if (version === blocked)
+        set({ status: "error", available: null, error: blockedError });
+      else if (tv) ready(version);
+      else await download(version);
     } catch (error) {
-      const failure = `Update failed: ${messageOf(error)}`;
-      if (noRelease(error) || isReported(error))
-        printDiagnostic("update", "error", failure);
-      else logAppError("update", failure);
-      set({
-        status: waiting ? "ready" : "error",
-        available: waiting,
-        progress: null,
-        error:
-          state.status === "downloading"
-            ? "Couldn't download the update. Try again later."
-            : noRelease(error)
-              ? "No release on this channel yet."
-              : "Couldn't check for updates. Try again later.",
-      });
+      notChecked(error, waiting);
     }
     return state;
   }

@@ -11,7 +11,6 @@
     "app/live-audio.ts",
     "app/native-capture.ts",
     "app/native-input-process.ts",
-    "app/updater.ts",
     "apps/web/src/pages/u/[...path].ts",
     "src/client/collection-pagination.ts",
     "src/client/components/BigPicture.tsx",
