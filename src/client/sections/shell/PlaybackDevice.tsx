@@ -196,7 +196,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
 }
 
 export const hostOf = (address: string) =>
-  address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  address.replace(/^https?:\/\//iu, "").replace(/\/$/u, "");
 export const confirmationText = (reason: string) =>
   reason === "playback,sharing"
     ? "Playback here stops and other devices disconnect."

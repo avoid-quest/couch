@@ -58,7 +58,7 @@ export function playedCaption([item, ...more]: Played, stretch?: string) {
         : undefined;
   if (lead) {
     const episodes = [item, ...more]
-      .map(({ title: name }) => /^S(\d+)E(\d+)/.exec(name))
+      .map(({ title: name }) => /^S(\d+)E(\d+)/u.exec(name))
       .filter((found) => !!found)
       .map(([, season, episode]) => ({
         season: Number(season),

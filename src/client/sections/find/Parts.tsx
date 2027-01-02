@@ -21,7 +21,7 @@ import { HitTile, SourceProblems } from "./Hits";
 import { filterAfter, NoItems } from "./NoItems";
 import { useSourceList } from "./SearchOnlineResults";
 
-const pathOf = (url: string) => new URL(url).pathname.replace(/\/$/, "");
+const pathOf = (url: string) => new URL(url).pathname.replace(/\/$/u, "");
 export function partToOpen(
   parts: readonly ProviderItem[],
   played: readonly HistoryItem[]

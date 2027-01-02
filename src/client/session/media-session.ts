@@ -65,7 +65,7 @@ export function useMediaSession() {
       : null;
   const stream =
     !!current?.endless &&
-    /^(?:web:)?https:\/\/(?:www\.)?twitch\.tv\//.test(current.source) &&
+    /^(?:web:)?https:\/\/(?:www\.)?twitch\.tv\//u.test(current.source) &&
     !player?.nowPlaying;
   const title = listening
     ? source

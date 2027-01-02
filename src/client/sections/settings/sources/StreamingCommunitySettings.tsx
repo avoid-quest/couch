@@ -38,7 +38,7 @@ export function StreamingCommunitySettings({
     },
   });
   const pending = saving.isPending;
-  const value = site.trim().replace(/\/$/, "");
+  const value = site.trim().replace(/\/$/u, "");
 
   function save(event: SubmitEvent) {
     event.preventDefault();

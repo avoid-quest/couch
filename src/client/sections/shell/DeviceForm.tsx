@@ -15,7 +15,7 @@ import {
   useShellReady,
 } from "./PlaybackDevice";
 
-const trayName = /Mac/.test(navigator.platform) ? "menu bar" : "tray";
+const trayName = /Mac/u.test(navigator.platform) ? "menu bar" : "tray";
 
 export default function DeviceForm() {
   useShellReady();

@@ -27,7 +27,7 @@ export const providerPageQuery = (
         request.cursor ||
         page.nextCursor ||
         page.item?.kind !== "collection" ||
-        !/\/titles\/\d+(?:-[\w-]+)?$/.test(new URL(request.url).pathname) ||
+        !/\/titles\/\d+(?:-[\w-]+)?$/u.test(new URL(request.url).pathname) ||
         page.items.length !== 1 ||
         season?.kind !== "collection" ||
         !season.url.startsWith(`${page.item.url}/season-`)
@@ -58,7 +58,7 @@ export const providerPageQuery = (
   });
 
 const normalize = (value: string) =>
-  value.toLocaleLowerCase().replace(/\s/g, "");
+  value.toLocaleLowerCase().replace(/\s/gu, "");
 
 async function browse(
   credentials: ApiCredentials,

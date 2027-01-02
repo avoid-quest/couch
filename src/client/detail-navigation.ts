@@ -80,8 +80,8 @@ export const useOwnSearch = <T>(read: (search: Record<string, unknown>) => T) =>
 export function keepSection(href: string, section: string | undefined) {
   const from = detailFrom(section);
   return from &&
-    /^\/(?:item|collection)\?/.test(href) &&
-    !/[?&]from=/.test(href)
+    /^\/(?:item|collection)\?/u.test(href) &&
+    !/[?&]from=/u.test(href)
     ? `${href}&from=${from}`
     : href;
 }
@@ -109,7 +109,7 @@ export const plainClick =
 export function queueItemLocation(
   entry: Pick<QueueEntry, "id" | "source" | "collection">
 ) {
-  const url = entry.source.replace(/^web:/, ""),
+  const url = entry.source.replace(/^web:/u, ""),
     provider = providerForUrl(url);
   return entry.source.startsWith("radio:")
     ? itemLocation("radio", entry.source.slice(6))

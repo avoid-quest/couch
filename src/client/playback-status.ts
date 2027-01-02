@@ -84,8 +84,8 @@ export function playbackStatus(
 }
 
 export function whyParts(why: string): [what: string, then?: string] {
-  const [, what, then] = /^(.+?[.!?])\s+(.+)$/s.exec(why) ?? [];
-  return [(what ?? why).replace(/\.$/, ""), then];
+  const [, what, then] = /^(.+?[.!?])\s+(.+)$/su.exec(why) ?? [];
+  return [(what ?? why).replace(/\.$/u, ""), then];
 }
 export const statusLine = ({
   label,
@@ -104,7 +104,7 @@ const sounding = (
 ) =>
   connected && state?.player?.status === "playing" && !state.player.buffering;
 
-const address = (source: string) => source.replace(/^web:/, "");
+const address = (source: string) => source.replace(/^web:/u, "");
 
 export function levelOf(
   state: ClientSessionState | null | undefined,

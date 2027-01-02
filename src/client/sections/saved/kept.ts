@@ -59,15 +59,15 @@ const isChannel = (item: ProviderItem) =>
 const artistLabel = (item: ProviderItem) =>
   item.provider === "archives" ? "Show" : "Artist";
 
-const partOf = /^(?:(?:Season|Stagione) \d+|Puntate|Episodi)$/;
+const partOf = /^(?:(?:Season|Stagione) \d+|Puntate|Episodi)$/u;
 function wholeName({ title, url, collection }: ProviderItem) {
   if (!partOf.test(title)) return { title };
-  const slug = /\/titles\/\d+-([^/]+)|\/programmi\/([^/]+)/.exec(url);
+  const slug = /\/titles\/\d+-([^/]+)|\/programmi\/([^/]+)/u.exec(url);
   const whole =
     collection?.parent?.title ??
     collection?.title ??
     (slug?.[1] ?? slug?.[2])
-      ?.replace(/-/g, " ")
+      ?.replace(/-/gu, " ")
       .replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
   return whole && whole !== title ? { title: whole, part: title } : { title };
 }
@@ -177,7 +177,7 @@ const plain = (text: string) =>
 export function hasWords(text: string, search: string) {
   const within = plain(text);
   return plain(search)
-    .split(/\s+/)
+    .split(/\s+/u)
     .every((word) => within.includes(word));
 }
 

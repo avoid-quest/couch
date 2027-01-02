@@ -25,7 +25,7 @@ function startClientMonitoring() {
         traceXHR: false,
       }),
     ],
-    ignoreSpans: [{ op: /^resource\./ }],
+    ignoreSpans: [{ op: /^resource\./u }],
     tracePropagationTargets: [],
   });
   Sentry.logger.info("Couch client started");

@@ -131,19 +131,20 @@ function CollectionPage({
   const path = url ? new URL(page?.item?.url ?? url).pathname : "";
   const posterCatalogue =
     (provider === "streamingcommunity" &&
-      (!url || /^\/(?:[a-z]{2}\/)?(?:archive|browse\/genre)\/?$/.test(path))) ||
+      (!url ||
+        /^\/(?:[a-z]{2}\/)?(?:archive|browse\/genre)\/?$/u.test(path))) ||
     (provider === "movies123" &&
       (!url ||
         path === "/" ||
-        /^\/(?:(?:movies|tv-series)(?:\/{1,2}[1-9]\d{0,3})?|home)\/?$/.test(
+        /^\/(?:(?:movies|tv-series)(?:\/{1,2}[1-9]\d{0,3})?|home)\/?$/u.test(
           path
         ))) ||
     (provider === "animesaturn" &&
       (!url ||
         path === "/" ||
-        /^\/anime(?:\/page\/[1-9]\d*)?\/?$/.test(path))) ||
+        /^\/anime(?:\/page\/[1-9]\d*)?\/?$/u.test(path))) ||
     (provider === "animeunity" &&
-      (!url || path === "/" || /^\/archivio\/?$/.test(path)));
+      (!url || path === "/" || /^\/archivio\/?$/u.test(path)));
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A poster that has the focus stays in sight when more come.
   useEffect(() => {
     if (!posterCatalogue) return;
@@ -155,7 +156,7 @@ function CollectionPage({
     return () => cancelAnimationFrame(frame);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Posters that come move the one that has the focus.
   }, [posterCatalogue, summary.hits]);
-  const source = current?.source.replace(/^web:/, "");
+  const source = current?.source.replace(/^web:/u, "");
   const hits = (summary.hits ?? []).filter((hit) =>
     `${hit.title} ${hit.meta}`
       .toLocaleLowerCase()
@@ -175,22 +176,22 @@ function CollectionPage({
     !summary.error &&
     !summary.hits?.length;
   const episodeList =
-    (provider === "movies123" && /^\/season\/[\w-]+-\d+\/?$/.test(path)) ||
-    /\/season-\d+|\/ContentSet-/.test(url) ||
+    (provider === "movies123" && /^\/season\/[\w-]+-\d+\/?$/u.test(path)) ||
+    /\/season-\d+|\/ContentSet-/u.test(url) ||
     (["streamingcommunity", "animesaturn", "animeunity"].includes(provider) &&
       page?.item?.kind === "collection" &&
       !!page.items.length &&
       page.items.every((item) => item.kind === "media"));
   const seasonList =
     provider === "streamingcommunity" &&
-    /\/titles\/\d+/.test(url) &&
+    /\/titles\/\d+/u.test(url) &&
     !!page?.items.length &&
     page.items.every((item) => item.kind === "collection");
   const channelParts =
     provider === "youtube" &&
     !!page?.items.length &&
     page.items.every((item) => item.kind === "collection") &&
-    page.items.some((item) => /\/videos\/?$/.test(item.url));
+    page.items.some((item) => /\/videos\/?$/u.test(item.url));
   const parts = page && (channelParts || seasonList) ? page.items : undefined;
   const filterable =
     !parts &&
@@ -369,7 +370,7 @@ function CollectionPage({
             <output>
               {cold || parts
                 ? ""
-                : `${hits.length} ${noun.toLocaleLowerCase().replace(/s$/, hits.length === 1 ? "" : "s")}${paging.remote ? " on this page" : ""}`}
+                : `${hits.length} ${noun.toLocaleLowerCase().replace(/s$/u, hits.length === 1 ? "" : "s")}${paging.remote ? " on this page" : ""}`}
             </output>
           </h2>
           {cold && !posterCatalogue && <MediaRowsSkeleton />}
@@ -549,7 +550,7 @@ function CollectionHeader({
   );
 }
 
-const moved = / Set it in Settings → Sources\.$/;
+const moved = / Set it in Settings → Sources\.$/u;
 function MovedSource({
   name,
   message,

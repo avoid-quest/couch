@@ -58,7 +58,7 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
         : series.provider === "animeunity"
           ? animeUnityPageUrl(value)
           : undefined;
-    return url && /^\/anime\/[^/]+\/?$/.test(url.pathname)
+    return url && /^\/anime\/[^/]+\/?$/u.test(url.pathname)
       ? url.href
       : undefined;
   };
@@ -82,7 +82,7 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
     series.provider === "streamingcommunity" && series.kind === "collection"
       ? mediaIdentity(series.url)
       : undefined;
-  const episodePrefix = key?.replace(/:film$/, ":");
+  const episodePrefix = key?.replace(/:film$/u, ":");
   return key && episodePrefix
     ? history.find((progress) => {
         const episode = progress.url && mediaIdentity(progress.url);

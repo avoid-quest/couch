@@ -45,7 +45,7 @@ const pageOf = (what: Savable) =>
 const isPicture = (address: string) => {
   const url = URL.parse(address);
   return (
-    /^https?:$/.test(url?.protocol ?? "") &&
+    /^https?:$/u.test(url?.protocol ?? "") &&
     !url?.username &&
     address.length <= 2048
   );

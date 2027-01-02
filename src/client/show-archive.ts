@@ -7,7 +7,7 @@ import { useSessionGate } from "@/session/session-context";
 
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 
-const everybody = /^(?:guests?|guest mix(?:es)?|specials?)$/i;
+const everybody = /^(?:guests?|guest mix(?:es)?|specials?)$/iu;
 
 export function archiveOf(
   item: Pick<ProviderItem, "kind" | "title" | "url" | "collection">

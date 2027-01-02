@@ -46,7 +46,7 @@ export const metaLine = (...parts: (string | false | null | undefined)[]) =>
     ...new Set(
       parts
         .flatMap((part) => (part ? part.split(" · ") : []))
-        .map((part) => part.replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatDay))
+        .map((part) => part.replace(/\b\d{4}-\d{2}-\d{2}\b/gu, formatDay))
         .map((part) => part.trim())
         .filter(Boolean)
     ),
@@ -68,10 +68,10 @@ export function collectionSubtitle(
     .join(" · ");
 }
 
-const address = /(?:https?:\/\/|www\.)[^\s<>"]+/gi;
+const address = /(?:https?:\/\/|www\.)[^\s<>"]+/giu;
 const label = /(?:^|\s)(?:[^\s:]+\s+){0,3}[^\s:]+:\s*$/u;
 const words = (text: string) =>
-  text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 export const withoutUrls = (text?: string | null) =>
   (text ?? "")
     .split("\n")
@@ -85,16 +85,16 @@ export const withoutUrls = (text?: string | null) =>
           ? head
           : `${head} ${line.slice(first).replace(address, "")}`
       )
-        .replace(/\s+/g, " ")
+        .replace(/\s+/gu, " ")
         .trim();
       return words(rest) > 3 ? [rest] : [];
     })
     .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\n{3,}/gu, "\n\n")
     .trim();
 
 const channelTab =
-  /\s+[-–]\s+(?:Videos|Shorts|Live|Streams|Playlists|Podcasts|Releases|Courses|Home|Featured|Community)$/;
+  /\s+[-–]\s+(?:Videos|Shorts|Live|Streams|Playlists|Podcasts|Releases|Courses|Home|Featured|Community)$/u;
 export const pageTitle = (title: string) => title.replace(channelTab, "");
 export const isChannelTab = (title: string) => channelTab.test(title);
 
@@ -115,7 +115,7 @@ export function episodeLabel({
   const episode = episodeTitle.exec(title);
   if (episode) return `S${Number(episode[1])} E${Number(episode[2])}`;
   const season = collection?.title.match(
-    /\b(?:Season|Stagione)\s+(\d{1,3})\b/i
+    /\b(?:Season|Stagione)\s+(\d{1,3})\b/iu
   );
   return season && Predicate.isNotNullish(collection?.index)
     ? `S${Number(season[1])} E${collection.index + 1}`

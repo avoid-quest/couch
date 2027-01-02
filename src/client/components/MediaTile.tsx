@@ -46,7 +46,7 @@ export function MediaTile({
   "title" | "children" | "onClick" | "className"
 >) {
   const options = useItemMenu(
-    menu.filter(({ label }) => !/^(Play next|Open in)/.test(label))
+    menu.filter(({ label }) => !/^(Play next|Open in)/u.test(label))
   );
   const level = useLevel(source);
   const [art, ratio] = useArtRatio(

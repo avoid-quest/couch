@@ -11,9 +11,9 @@ export function mediaToolVersion({
   const value = version?.trim();
   const banner =
     name === "ffmpeg"
-      ? /^ffmpeg version\s+(\S+)/
+      ? /^ffmpeg version\s+(\S+)/u
       : name === "mpv"
-        ? /^mpv\s+(\S+)/
+        ? /^mpv\s+(\S+)/u
         : null;
   return value ? (banner?.exec(value)?.[1] ?? value) : null;
 }

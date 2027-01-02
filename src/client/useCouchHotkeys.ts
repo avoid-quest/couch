@@ -46,7 +46,7 @@ export function useCouchHotkeys(shortcuts: Shortcut[]) {
           return;
         if (
           location.pathname === "/search" &&
-          /^[a-z0-9]$/i.test(event.key) &&
+          /^[A-Za-z0-9]$/u.test(event.key) &&
           isBackground(target)
         )
           return;

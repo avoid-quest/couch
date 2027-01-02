@@ -180,7 +180,7 @@ export function PlaybackTimeline({
       preview={preview}
       onKeyDownCapture={(event) => {
         if (
-          /^Arrow(Left|Right)$/.test(event.key) &&
+          /^Arrow(Left|Right)$/u.test(event.key) &&
           media instanceof CouchMedia
         )
           media.seekKey();

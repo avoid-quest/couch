@@ -435,7 +435,7 @@ export function DevicesSettings({
                 type="submit"
                 disabled={
                   claiming.isPending ||
-                  !/^(?:\d{10}|[a-f\d]{32,256})$/i.test(code.trim())
+                  !/^(?:\d{10}|[a-f\d]{32,256})$/iu.test(code.trim())
                 }
               >
                 {claiming.isPending ? "Checking…" : "Become admin"}

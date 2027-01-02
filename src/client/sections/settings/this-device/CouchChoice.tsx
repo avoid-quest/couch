@@ -32,7 +32,7 @@ export function CouchChoice(props: Props) {
 function destinationOrigin(address: string): string | null {
   try {
     const url = new URL(
-      /^[a-z]+:\/\//i.test(address.trim())
+      /^[a-z]+:\/\//iu.test(address.trim())
         ? address.trim()
         : `http://${address.trim()}`
     );

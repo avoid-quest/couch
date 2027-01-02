@@ -10,7 +10,7 @@ export const queuePageUrl = (entry: QueueEntry) =>
     : undefined;
 
 export function originalPageUrl(value?: string | null): string | undefined {
-  if (!value || value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value))
+  if (!value || value.length > 2048 || /[\u0000-\u0020\u007f\\]/u.test(value))
     return;
   try {
     const url = new URL(value);
@@ -21,7 +21,7 @@ export function originalPageUrl(value?: string | null): string | undefined {
     )
       return;
     if (
-      /\.(?:m3u8?|mpd|mp4|mkv|webm|mov|avi|ts|mp3|m4a|aac|ogg|opus|flac|wav)$/i.test(
+      /\.(?:m3u8?|mpd|mp4|mkv|webm|mov|avi|ts|mp3|m4a|aac|ogg|opus|flac|wav)$/iu.test(
         url.pathname
       )
     )
@@ -31,18 +31,18 @@ export function originalPageUrl(value?: string | null): string | undefined {
         return `${animeUnitySiteOrigin}${url.pathname}${url.search}${url.hash}`;
       case "raiplay":
         url.pathname = url.pathname.replace(
-          /\/ContentSet-[a-f0-9-]+\.json$/i,
+          /\/ContentSet-[a-f0-9-]+\.json$/iu,
           ""
         );
         url.pathname = url.pathname.replace(
-          /\.json$/,
+          /\.json$/u,
           url.pathname.startsWith("/video/") ? ".html" : ""
         );
         if (url.search === "?json") url.search = "";
         if (url.hash.startsWith("#block=")) url.hash = "";
         break;
       case "streamingcommunity":
-        url.pathname = url.pathname.replace(/\/season-\d+\/?$/, "");
+        url.pathname = url.pathname.replace(/\/season-\d+\/?$/u, "");
         break;
       case "movies123":
         url.searchParams.delete("episode");

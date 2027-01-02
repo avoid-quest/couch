@@ -46,7 +46,7 @@ export function readCollectionSearch(search: Record<string, unknown>) {
     typeof link.title === "string" &&
     link.title.length > 0 &&
     link.title.length <= 300 &&
-    !/[\u0000-\u001f\u007f]/.test(link.title) &&
+    !/[\u0000-\u001f\u007f]/u.test(link.title) &&
     "url" in link &&
     typeof link.url === "string" &&
     link.url.length <= 4096 &&

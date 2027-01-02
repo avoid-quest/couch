@@ -331,8 +331,8 @@ function QueueDetails({ id }: { id: string }) {
         <RelatedCollection
           collection={item.collection}
           creator={item.creator}
-          provider={providerForUrl(item.source.replace(/^web:/, ""))}
-          currentUrl={item.source.replace(/^web:/, "")}
+          provider={providerForUrl(item.source.replace(/^web:/u, ""))}
+          currentUrl={item.source.replace(/^web:/u, "")}
         />
       )}
     </>

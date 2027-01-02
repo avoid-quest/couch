@@ -25,7 +25,7 @@ export const pairingCodeQuery = (credentials: ApiCredentials) =>
         { signal },
         10_000
       );
-      if (!/^\d{6}$/.test(code)) throw new Error("Couch didn't send a code.");
+      if (!/^\d{6}$/u.test(code)) throw new Error("Couch didn't send a code.");
       return code;
     },
     retry: false,
