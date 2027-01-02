@@ -83,7 +83,7 @@ const refresh = (saved: unknown) => {
   if (!offered) return undefined;
   const { id, enabled } = named;
   const parameters = [...offered.parameters, ...WRAPPER_PARAMETERS].map(
-    (parameter) => {
+    (parameter): [string, unknown] => {
       const value = named[parameter.key];
       return [
         parameter.key,

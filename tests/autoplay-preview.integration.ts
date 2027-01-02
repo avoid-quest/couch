@@ -334,7 +334,7 @@ void test("a Play waiting for its list outlasts Autoplay moving on, and Stop or 
       /something else started/u
     );
     const reset = session.reservePlay();
-    session.viewing(state().activeProfile, state().preferences, true);
+    session.viewing(state().activeProfile, present(state().preferences), true);
     assert.throws(
       () => session.playNewEntries([entry("late")], { intent: reset }),
       /something else started/u

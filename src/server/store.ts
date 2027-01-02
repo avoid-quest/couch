@@ -677,7 +677,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         "INSERT INTO streamingcommunity_origin VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin"
       ).run(origin);
     },
-    audioOutput() {
+    audioOutput(this: void) {
       return (
         db
           .query<{ name: string }, []>(
@@ -705,7 +705,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         })
         .immediate();
     },
-    audioProfile() {
+    audioProfile(this: void) {
       const value = db
         .query<{ card: string | null; profile: string | null }, []>(
           "SELECT card, profile FROM audio_output WHERE id = 1"
@@ -724,7 +724,11 @@ export function openStore(path: string, remoteControlEnabled = false) {
           }
         : null;
     },
-    saveAudioOutput(name: string, profile?: SavedSoundProfile | null) {
+    saveAudioOutput(
+      this: void,
+      name: string,
+      profile?: SavedSoundProfile | null
+    ) {
       db.transaction(() => {
         db.query(
           "INSERT INTO audio_output VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,card=excluded.card,profile=excluded.profile"
@@ -1232,7 +1236,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         "UPDATE viewing_progress SET position = 0, continueAt = NULL WHERE mediaId = ?"
       ).run(mediaId);
     },
-    takeSharedProgress(mediaId: string): ProgressSnapshot {
+    takeSharedProgress(this: void, mediaId: string): ProgressSnapshot {
       return db
         .transaction(() => {
           const rows = db

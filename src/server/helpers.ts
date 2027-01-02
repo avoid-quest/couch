@@ -492,7 +492,7 @@ export async function useHelper(name: Helper) {
     inUse.set(path, (inUse.get(path) ?? 0) + 1);
     return {
       path,
-      release() {
+      release(this: void) {
         if (released) return;
         released = true;
         const count = inUse.get(path)! - 1;

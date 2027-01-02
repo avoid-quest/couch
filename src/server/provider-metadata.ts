@@ -173,7 +173,7 @@ export function createProviderMetadata({
   return {
     cached,
     load,
-    refreshHistory(items: HistoryItem[]) {
+    refreshHistory(this: void, items: HistoryItem[]) {
       for (const item of items.filter(
         (played) => !played.watched && played.position > 0
       )) {

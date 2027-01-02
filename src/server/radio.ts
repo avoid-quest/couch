@@ -621,7 +621,7 @@ export function createRadio({
         );
       return current;
     },
-    takeFavorites(asked: Parameters<Take>[0]) {
+    takeFavorites(this: void, asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "radio_favorites", asked);
       if (!taken) return;
       onChange();

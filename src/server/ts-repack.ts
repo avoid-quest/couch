@@ -76,7 +76,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
   const run = async (repack: Repack, source: string) => {
     const ffmpeg = await useHelper("ffmpeg");
     const directory = await mkdtemp(join(tmpdir(), "couch-ts-repack-")).catch(
-      (error) => {
+      (error: unknown) => {
         ffmpeg.release();
         throw error;
       }

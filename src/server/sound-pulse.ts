@@ -48,7 +48,7 @@ export type SoundBackend = {
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class SoundError extends Error {}
 export const hasPulseTools = () => existsSync("/usr/bin/pactl");
-export const environment = () =>
+export const environment = (): Record<string, string> =>
   Object.fromEntries(
     [
       "HOME",
@@ -59,7 +59,7 @@ export const environment = () =>
       "PULSE_COOKIE",
       "DBUS_SESSION_BUS_ADDRESS",
     ]
-      .flatMap((name) =>
+      .flatMap((name): [string, string][] =>
         process.env[name] ? [[name, process.env[name]!]] : []
       )
       .concat([["LC_ALL", "C"]])

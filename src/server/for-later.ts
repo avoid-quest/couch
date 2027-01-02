@@ -263,7 +263,7 @@ export function createForLater({
   }
 
   return {
-    take(asked: Parameters<Take>[0]) {
+    take(this: void, asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "for_later", asked);
       if (!taken) return;
       onChange();

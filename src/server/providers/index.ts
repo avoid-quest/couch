@@ -229,6 +229,7 @@ export function createProviders({
         .filter(publishes)
         .map((page) => ({ ...page, id: pageItemId(page.provider, page.url) })),
     async latest(
+      this: void,
       { provider, url }: ProviderItem,
       signal: AbortSignal
     ): Promise<Latest> {

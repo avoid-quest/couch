@@ -396,7 +396,7 @@ export function createPlaylists({
   }
 
   return {
-    take(asked: Parameters<Take>[0]) {
+    take(this: void, asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "saved_playlists", asked, (row) => {
         const name = freeName(String(row.name));
         return { ...row, name, name_key: name.toLowerCase() };

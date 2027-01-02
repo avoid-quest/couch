@@ -11,6 +11,7 @@ import { WebSocket } from "ws";
 
 import type { LiveSource } from "../shared/live-input";
 import type { PlayerState } from "../shared/protocol";
+import type { FromWorker, GroupCall, ToWorker } from "./audio-worker";
 import type { CaptureAudioPacket } from "./capture-audio";
 import { useHelper } from "./helpers";
 import { loopbackPeer } from "./lan-listener";
@@ -19,6 +20,13 @@ import type { GroupCommand, Member } from "./scheduled-audio";
 import type { Ffmpeg } from "./scheduled-capture";
 export type { Member, SyncedLoad } from "./scheduled-audio";
 
+type Called = {
+  type: "group";
+  group: string;
+  epoch: string;
+  method: GroupCall["method"];
+  args: unknown[];
+};
 export function createSendspin(options: {
   serverId?: string;
   privateKey?: string;
@@ -76,7 +84,7 @@ export function createSendspin(options: {
     delays = new Map<string, number>(),
     receivers = new Map<
       string,
-      { error: string; group: string; epoch: string }
+      { error: string; group: string; epoch: string | undefined }
     >(),
     stalled = new Set<string>(),
     started = new Set<string>();
@@ -158,7 +166,7 @@ export function createSendspin(options: {
     readyReject = reject;
   });
   void ready.catch(() => {});
-  const post = (message: Record<string, unknown>) => {
+  const post = (message: ToWorker | Called) => {
     if (!closed && !failed) worker.postMessage(message);
   };
   const fail = (error: Error) => {
@@ -197,7 +205,7 @@ export function createSendspin(options: {
       resolve();
     })
   );
-  worker.on("message", async (message) => {
+  worker.on("message", async (message: FromWorker) => {
     if (message.type === "ffmpegRelease") {
       releaseHelper(message.id);
       return;
@@ -289,12 +297,10 @@ export function createSendspin(options: {
       stalled = new Set(message.value.stalled);
       started = new Set(message.value.started);
       receivers = new Map(
-        message.value.receivers.map(
-          ([id, error, group, epoch]: [string, string, string, string]) => [
-            id,
-            { error, group, epoch },
-          ]
-        )
+        message.value.receivers.map(([id, error, group, epoch]) => [
+          id,
+          { error, group, epoch },
+        ])
       );
       const changed = [...new Set([...before.keys(), ...known()])].filter(
         (id) => before.get(id) !== stateOf(id)
@@ -458,7 +464,10 @@ export function createSendspin(options: {
     group(id: string, observe: (state: PlayerState) => void) {
       const group: Group = { epoch: randomUUID(), observe, members: [] };
       groups.set(id, group);
-      const call = (method: string, ...args: unknown[]) => {
+      const call = <Method extends GroupCall["method"]>(
+        method: Method,
+        ...args: Extract<GroupCall, { method: Method }>["args"]
+      ) => {
         if (groups.get(id) === group)
           post({ type: "group", group: id, epoch: group.epoch, method, args });
       };
