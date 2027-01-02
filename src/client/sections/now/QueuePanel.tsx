@@ -4,7 +4,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   formatMediaDuration,
-  FieldLabel,
+  Label,
   MediaRow,
   Switch,
 } from "@avoid.quest/ui";
@@ -375,8 +375,8 @@ function Autoplay({
         <h3 className="text-muted-foreground min-w-0 truncate text-sm">
           {autoplay.enabled ? `Then from ${autoplay.contextTitle}` : ""}
         </h3>
-        <FieldLabel htmlFor={id} className="touch:min-h-11">
-          Autoplay
+        <Label htmlFor={id} className="touch:min-h-11">
+          <span className="text-sm">Autoplay</span>
           <Switch
             size="sm"
             id={id}
@@ -384,7 +384,7 @@ function Autoplay({
             disabled={!connected || save.isPending}
             onCheckedChange={(isOn) => save.mutate(isOn)}
           />
-        </FieldLabel>
+        </Label>
       </div>
       {entries.length > 0 && (
         <ul aria-label="Autoplay" className={rowsClass}>
