@@ -215,16 +215,17 @@ type HubOptions = {
 const validOriginDomain = (domain: string) =>
   domain.length <= 253 &&
   !isIP(domain) &&
-  !/^\d+(?:\.\d+)*$/.test(domain) &&
+  !/^\d+(?:\.\d+)*$/u.test(domain) &&
   domain
     .split(".")
     .every(
       (label) =>
-        label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
+        label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(label)
     );
 const originDomainUrl = (value: string, port: number, legacy = false) => {
   const match =
-    /^(?:http:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(\d{1,5}))?\/?$/i.exec(
+    // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and hosts with them would pass
+    /^(?:http:\/\/)?(?<host>[a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(?<port>\d{1,5}))?\/?$/i.exec(
       value
     );
   if (
@@ -306,7 +307,7 @@ export async function createHub(options: HubOptions) {
           url.pathname !== "/" ||
           url.search ||
           url.hash ||
-          /[\s\\]/.test(value)
+          /[\s\\]/u.test(value)
         )
           throw new Error(
             "Advertised LAN addresses must be HTTP or HTTPS origins without credentials or paths."
@@ -1376,7 +1377,7 @@ export async function createHub(options: HubOptions) {
     const { currentEntryId, queue } = stateOf(playback);
     const page = queue
       .find((entry) => entry.id === currentEntryId)
-      ?.source.replace(/^web:/, "");
+      ?.source.replace(/^web:/u, "");
     const provider = page && providerForUrl(page);
     return `This doesn't play at ${provider ? providerNames[provider] : "the website"} right now. Try again.`;
   };
@@ -2667,7 +2668,7 @@ export async function createHub(options: HubOptions) {
           sharedResolution(playback, entry, playbackId, soundOnly, null, signal)
         ).media);
     await lookupPublic(
-      new URL(media.source).hostname.replace(/^\[|\]$/g, "")
+      new URL(media.source).hostname.replace(/^\[|\]$/gu, "")
     ).catch((error: unknown) => {
       throw error instanceof PublicNetworkError
         ? new SongRecognitionError(
@@ -3057,7 +3058,7 @@ export async function createHub(options: HubOptions) {
             sourceSelection(playback, !!next)
           );
       let preview: ReturnType<typeof hlsPreview>;
-      if (!isLiveMedia && entry && /^https?:/.test(entry.source))
+      if (!isLiveMedia && entry && /^https?:/u.test(entry.source))
         isLiveMedia = await preparation
           .live(picked.source, picked, (master, playlist) => {
             preview = hlsPreview(master.url, master.lines.join("\n"), {
@@ -3309,7 +3310,7 @@ export async function createHub(options: HubOptions) {
           );
         },
         comesNext: (entry) => {
-          if (!/^(web|https?):/.test(entry.source)) return;
+          if (!/^(?:web|https?):/u.test(entry.source)) return;
           const tab = decidingTab(playback),
             output = { ...sourceOutput(playback) },
             key = aheadKey(entry, tab, playback, output);
@@ -4799,7 +4800,7 @@ export async function createHub(options: HubOptions) {
   const aheadMs = 30_000;
   const AHEAD = "ahead";
   const isMusic = (entry: QueueEntry, { audioOnly }: MediaSource) => {
-    const url = entry.source.replace(/^web:/, "");
+    const url = entry.source.replace(/^web:/u, "");
     return (
       audioOnly ||
       ["youtube", "spotify"].includes(providerForUrl(url) ?? "") ||
@@ -4963,7 +4964,7 @@ export async function createHub(options: HubOptions) {
       );
       return { ...station, radio: true };
     }
-    if (!/^https?:/.test(entry.source))
+    if (!/^https?:/u.test(entry.source))
       throw new Error("Couch can't play this anymore. Remove it from Up next.");
     return { source: entry.source };
   }
@@ -5433,7 +5434,7 @@ export async function createHub(options: HubOptions) {
     tabName?: string | null
   ): PlaybackActor | undefined => {
     const tab =
-      tabName && /^[\w-]{1,64}$/.test(tabName) ? { tab: tabName } : {};
+      tabName && /^[\w-]{1,64}$/u.test(tabName) ? { tab: tabName } : {};
     if (deviceId === null)
       return {
         deviceId: store.hostDevice()?.id ?? "host",
@@ -5484,7 +5485,7 @@ export async function createHub(options: HubOptions) {
       const title = item.title?.trim();
       const url = new URL(item.url);
       const linkTitle =
-        `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}${url.search}`.slice(
+        `${url.host.replace(/^www\./u, "")}${url.pathname.replace(/\/$/u, "")}${url.search}`.slice(
           0,
           200
         );
@@ -5743,11 +5744,11 @@ export async function createHub(options: HubOptions) {
   };
 
   const writes: [RegExp, Domain[]][] = [
-    [/^\/api\/settings\/streamingcommunity$/, ["settings", "providers"]],
-    [/^\/api\/settings\//, ["settings"]],
-    [/^\/api\/sound(?:\/|$)/, ["sound"]],
-    [/^\/api\/bluetooth(?:\/|$)/, ["bluetooth", "sound"]],
-    [/^\/api\/display(?:\/|$)/, ["display"]],
+    [/^\/api\/settings\/streamingcommunity$/u, ["settings", "providers"]],
+    [/^\/api\/settings\//u, ["settings"]],
+    [/^\/api\/sound(?:\/|$)/u, ["sound"]],
+    [/^\/api\/bluetooth(?:\/|$)/u, ["bluetooth", "sound"]],
+    [/^\/api\/display(?:\/|$)/u, ["display"]],
   ];
   type Fetch = (
     request: Request,
@@ -5923,7 +5924,7 @@ export async function createHub(options: HubOptions) {
       );
     const token = websocket
       ? (url.searchParams.get("token") ?? "")
-      : (request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "");
+      : (request.headers.get("authorization")?.replace(/^Bearer /u, "") ?? "");
     const trusted =
       token === options.hostToken &&
       (!options.managedLan || loopbackPeer(requestPeer(request)));
@@ -6353,7 +6354,9 @@ export async function createHub(options: HubOptions) {
         );
       }
     }
-    const tvRequest = /^\/api\/pair\/tv\/(\d{6})$/.exec(url.pathname)?.[1];
+    const tvRequest = /^\/api\/pair\/tv\/(?<code>\d{6})$/u.exec(
+      url.pathname
+    )?.[1];
     if (tvRequest) {
       const refused = administrator();
       if (refused) return refused;
@@ -6382,7 +6385,7 @@ export async function createHub(options: HubOptions) {
     {
       let on: PlayOutput[] = [];
       try {
-        if (!websocket && /\/(?:load|play)$/.test(url.pathname))
+        if (!websocket && /\/(?:load|play)$/u.test(url.pathname))
           on = parsePlayOn(url.searchParams.getAll("on"));
       } catch (error) {
         return cors(request, json({ error: (error as Error).message }, 400));
@@ -6422,7 +6425,7 @@ export async function createHub(options: HubOptions) {
               request,
               await startup.handle(request, currentIdentity)
             );
-          if (/^\/api\/bluetooth(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/bluetooth(?:\/|$)/u.test(url.pathname))
             return cors(
               request,
               await bluetoothSettings(
@@ -6431,9 +6434,9 @@ export async function createHub(options: HubOptions) {
                 options.nativeBluetooth
               )
             );
-          if (/^\/api\/sound(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/sound(?:\/|$)/u.test(url.pathname))
             return cors(request, await sound!.handle(request, currentIdentity));
-          if (/^\/api\/display(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/display(?:\/|$)/u.test(url.pathname))
             return cors(
               request,
               await displaySettings(
@@ -6442,7 +6445,7 @@ export async function createHub(options: HubOptions) {
                 options.nativeDisplay
               )
             );
-          if (/^\/api\/updates(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/updates(?:\/|$)/u.test(url.pathname))
             return cors(
               request,
               await updateSettings(
@@ -6472,18 +6475,18 @@ export async function createHub(options: HubOptions) {
                 }
               )
             );
-          if (/^\/api\/appearance(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/appearance(?:\/|$)/u.test(url.pathname))
             return cors(
               request,
               await appearance.handle(request, currentIdentity)
             );
-          if (/^\/api\/iptv(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/iptv(?:\/|$)/u.test(url.pathname))
             return cors(
               request,
               await guide.handle(request, currentIdentity, playedBy)
             );
           if (
-            /^\/api\/devices(?:\/|$)/.test(url.pathname) ||
+            /^\/api\/devices(?:\/|$)/u.test(url.pathname) ||
             url.pathname === "/api/settings" ||
             url.pathname === "/api/settings/setup"
           )
@@ -6492,7 +6495,7 @@ export async function createHub(options: HubOptions) {
               await devices.handle(request, currentIdentity)
             );
           if (
-            /^\/api\/radio\/(?:avoid(?:\/programmes)?|programmes|sources|playlists(?:\/[\w-]{1,80}(?:\/refresh)?)?)$/.test(
+            /^\/api\/radio\/(?:avoid(?:\/programmes)?|programmes|sources|playlists(?:\/[\w-]{1,80}(?:\/refresh)?)?)$/u.test(
               url.pathname
             )
           )
@@ -6505,18 +6508,18 @@ export async function createHub(options: HubOptions) {
               request,
               await songIdentification.handle(request, authorize, playedBy!)
             );
-          if (/^\/api\/for-later(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/for-later(?:\/|$)/u.test(url.pathname))
             return cors(
               request,
               await forLater.handle(request, authorize, playedBy)
             );
-          if (/^\/api\/hidden(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/hidden(?:\/|$)/u.test(url.pathname))
             return cors(request, await hidden.handle(request, authorize));
           if (url.pathname === "/api/new")
             return cors(request, await whatsNew.handle(request, authorize));
-          if (/^\/api\/saved(?:\/|$)/.test(url.pathname))
+          if (/^\/api\/saved(?:\/|$)/u.test(url.pathname))
             return cors(request, await saved.handle(request, authorize));
-          if (/^\/api\/home(?:\/|$)/.test(url.pathname)) {
+          if (/^\/api\/home(?:\/|$)/u.test(url.pathname)) {
             const pairedAt =
               playedBy && store.device(playedBy.deviceId)?.createdAt;
             return cors(
@@ -6601,7 +6604,7 @@ export async function createHub(options: HubOptions) {
             );
           return cors(
             request,
-            await (/^\/api\/playlists(?:\/|$)/.test(url.pathname)
+            await (/^\/api\/playlists(?:\/|$)/u.test(url.pathname)
               ? playlists.handle(request, authorize, playedBy)
               : url.pathname.startsWith("/api/providers/")
                 ? providers.handle(request, authorize)
@@ -6660,9 +6663,9 @@ export async function createHub(options: HubOptions) {
       const route = routes[pathname] ?? routes[`${request.method} ${pathname}`];
       if (route) return route(request);
       const audioToken =
-        /^\/api\/audio\/([^/]+)\/sendspin$/.exec(pathname)?.[1] ??
+        /^\/api\/audio\/(?<token>[^/]+)\/sendspin$/u.exec(pathname)?.[1] ??
         (pathname === "/sendspin"
-          ? /(?:^|;\s*)couch_audio=([^;]*)/.exec(
+          ? /(?:^|;\s*)couch_audio=(?<token>[^;]*)/u.exec(
               request.headers.get("cookie") ?? ""
             )?.[1]
           : undefined);
@@ -6693,7 +6696,7 @@ export async function createHub(options: HubOptions) {
       }
       if (
         request.method === "GET" &&
-        /^\/api\/subtitles\/[\w-]+\.vtt$/.test(pathname)
+        /^\/api\/subtitles\/[\w-]+\.vtt$/u.test(pathname)
       )
         return subtitles.serve(new URL(request.url));
       if (request.method === "GET" && pathname.startsWith("/api/relay/"))
@@ -6717,7 +6720,7 @@ export async function createHub(options: HubOptions) {
           ),
           supplied = Buffer.from(signature);
         const playback = playing(playbackId),
-          peer = requestPeer(request).replace(/^::ffff:/, "");
+          peer = requestPeer(request).replace(/^::ffff:/u, "");
         const source = live.source(sourceId);
         const entitled =
           principal === "core"

@@ -371,9 +371,9 @@ async function interruption() {
 }
 
 const lan = (ip: string) =>
-  /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
-    ip.replace(/^::ffff:/i, "")
-  ) || /^(::1$|f[cd]|fe[89ab])/i.test(ip);
+  /^(?:10\.|127\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/u.test(
+    ip.replace(/^::ffff:/iu, "")
+  ) || /^(?:::1$|f[cd]|fe[89ab])/iu.test(ip);
 async function lanOrigin(input: unknown) {
   const text = typeof input === "string" ? input.trim() : "";
   let url: URL;
@@ -392,7 +392,7 @@ async function lanOrigin(input: unknown) {
     url.hash
   )
     throw new Error("Enter only the address that Couch shows.");
-  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const host = url.hostname.replace(/^\[|\]$/gu, "");
   const addresses = isIP(host)
     ? [host]
     : await Promise.race([
@@ -418,7 +418,7 @@ const spki = (certificate: X509Certificate) =>
     .digest("base64");
 function served(origin: string) {
   const { hostname, port: servedPort } = new URL(origin);
-  const host = hostname.replace(/^\[|\]$/g, "");
+  const host = hostname.replace(/^\[|\]$/gu, "");
   return new Promise<string>((done, reject) => {
     const socket = connectTls(
       {
@@ -454,7 +454,7 @@ async function trust(address: string, again: boolean) {
     origin = new URL(
       location?.startsWith("https://")
         ? location
-        : address.replace(/^http:/, "https:")
+        : address.replace(/^http:/u, "https:")
     ).origin;
   }
   const { hostname } = new URL(origin);
@@ -710,7 +710,7 @@ function createWindow() {
           icon: join(
             app.getAppPath(),
             process.platform === "win32"
-              ? appIcon.replace(/\.png$/, ".ico")
+              ? appIcon.replace(/\.png$/u, ".ico")
               : appIcon
           ),
         }
@@ -800,7 +800,7 @@ function createWindow() {
     }
   });
   contents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    if (/^https?:\/\//u.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
   void load();
@@ -1075,7 +1075,9 @@ else {
     session.defaultSession.webRequest.onBeforeSendHeaders(
       googlevideo,
       ({ requestHeaders }, answer) => {
-        const start = /^bytes=(\d+)-$/.exec(requestHeaders.Range ?? "")?.[1];
+        const start = /^bytes=(?<start>\d+)-$/u.exec(
+          requestHeaders.Range ?? ""
+        )?.[1];
         answer({
           requestHeaders:
             start === undefined
@@ -1092,6 +1094,7 @@ else {
       ({ responseHeaders = {} }, answer) => {
         const headers = Object.fromEntries(
           Object.entries(responseHeaders).filter(
+            // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and another header would go as well
             ([name]) => !/^access-control-allow-origin$/i.test(name)
           )
         );

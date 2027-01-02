@@ -140,7 +140,7 @@ export function createSendspin(options: {
               { timeout: 1000 }
             );
             for (const line of stdout.trim().split("\n")) {
-              const [pid, parent, state] = line.trim().split(/\s+/);
+              const [pid, parent, state] = line.trim().split(/\s+/u);
               if (Number(parent) === process.pid && state?.startsWith("Z"))
                 children.delete(Number(pid));
             }

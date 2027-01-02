@@ -159,7 +159,7 @@ const player = Effect.runSync(
       const url = new URL(path, location.href);
       const isRelayed =
         url.origin === location.origin &&
-        /^\/api\/(relay|subtitles)\//.test(url.pathname);
+        /^\/api\/(?:relay|subtitles)\//u.test(url.pathname);
       return (isRelayed && url.searchParams.get("url")) || undefined;
     },
     onChange: () => heed(),

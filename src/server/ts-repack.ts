@@ -45,7 +45,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
     const repack = [...repacks.values()].find((item) => item.token === token);
     if (
       !repack?.directory ||
-      !/^(?:stream\.m3u8|segment-\d{9,}\.ts)$/.test(file)
+      !/^(?:stream\.m3u8|segment-\d{9,}\.ts)$/u.test(file)
     )
       return new Response(null, { status: 404 });
     const body = await readFile(join(repack.directory, file)).catch(() => null);

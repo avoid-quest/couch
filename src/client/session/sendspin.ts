@@ -32,7 +32,7 @@ const isOwn = (player: Player): player is LivePlayer => "sampleLoss" in player;
 export const playsWorklets = () =>
   !isAndroid() && !isIOS() && "audioWorklet" in AudioContext.prototype;
 const isIOS = () =>
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  /iPad|iPhone|iPod/u.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const correction = { sync: { samplesBelowMs: 0, rate1AboveMs: 1 } };
 const nearMs = 10;
@@ -62,7 +62,7 @@ if (AndroidAudioContext)
     configurable: true,
     value: undefined,
   });
-const firefox = /(?:Linux|Macintosh).*Firefox\/(\d+)/.exec(
+const firefox = /(?:Linux|Macintosh).*Firefox\/(?<version>\d+)/u.exec(
   globalThis.navigator?.userAgent ?? ""
 );
 if (typeof AudioContext !== "undefined" && firefox && Number(firefox[1]) < 164)
@@ -84,7 +84,9 @@ if (AndroidAudioContext)
 const playRelaxed = (relaxed: boolean) => {
   latencyHint = relaxed ? "playback" : undefined;
 };
-const untoldMs = /Firefox/.test(globalThis.navigator?.userAgent ?? "") ? 0 : 29;
+const untoldMs = /Firefox/u.test(globalThis.navigator?.userAgent ?? "")
+  ? 0
+  : 29;
 const androidHorizonSec = 1.5;
 let horizonCapped = false;
 const capAndroidHorizon = (sendspin: typeof Sendspin) => {
@@ -411,7 +413,7 @@ export function listen(
       }
       const options = {
         suite: "aesgcm",
-        url: `${credentials.origin.replace(/^http/, "ws")}/sendspin`,
+        url: `${credentials.origin.replace(/^http/u, "ws")}/sendspin`,
         clientName: sendspinName(name),
         storage,
         ...(live

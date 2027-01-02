@@ -212,7 +212,7 @@ export function createAirPlay(options: {
       ready = true;
       options.changed();
     } else if (
-      /^New connection \S+ identified as Connection type RAOP$/.test(text)
+      /^New connection \S+ identified as Connection type RAOP$/u.test(text)
     ) {
       end();
       connected = true;
@@ -228,7 +228,7 @@ export function createAirPlay(options: {
         text === "Mirroring initialized successfully")
     )
       streamSetUp = true;
-    else if (/^removing connection type RAOP socket \d+ /.test(text)) {
+    else if (/^removing connection type RAOP socket \d+ /u.test(text)) {
       end();
       connected = false;
       log("airplay sender disconnected");
@@ -238,19 +238,21 @@ export function createAirPlay(options: {
         recycle();
       }
     } else if (
-      (match = /^connection request from (.*) \(.*\) with deviceID = /.exec(
-        text
-      ))
+      (match =
+        /^connection request from (?<sender>.*) \(.*\) with deviceID = /u.exec(
+          text
+        ))
     ) {
       if (connected && !session) sender = label(match[1]!);
     } else if (
-      (match = /error while loading shared libraries: ([^:\s]+)/.exec(text))
+      (match =
+        /error while loading shared libraries: (?<library>[^:\s]+)/u.exec(text))
     )
       error = `AirPlay needs ${label(match[1]!)}. Install ${airPlayPackages}.`;
-    else if (/Required gstreamer (?:libav )?plugin/.test(text))
+    else if (/Required gstreamer (?:libav )?plugin/u.test(text))
       error = `AirPlay needs GStreamer. Install ${airPlayPackages}.`;
     else if (
-      /dnssd_register_(?:raop|airplay) failed|mDNSResponder .* failed/.test(
+      /dnssd_register_(?:raop|airplay) failed|mDNSResponder .* failed/u.test(
         text
       )
     )

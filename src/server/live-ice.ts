@@ -11,7 +11,7 @@ export function parseLiveRelay(value: unknown): LiveRelay | null {
   if (
     typeof urls !== "string" ||
     urls.length > 2048 ||
-    !/^turns?:[^/\s?#@]+(?:\?transport=(?:tcp|udp))?$/.test(urls) ||
+    !/^turns?:[^/\s?#@]+(?:\?transport=(?:tcp|udp))?$/u.test(urls) ||
     typeof username !== "string" ||
     !username ||
     username.length > 1024 ||
@@ -36,7 +36,7 @@ export function liveTurnFromEnvironment(
   if (
     !urls ||
     urls.length > 2048 ||
-    !/^turns?:[^/\s?#]+(?:\?transport=(?:tcp|udp))?$/.test(urls) ||
+    !/^turns?:[^/\s?#]+(?:\?transport=(?:tcp|udp))?$/u.test(urls) ||
     !username ||
     username.length > 1024 ||
     !credential ||

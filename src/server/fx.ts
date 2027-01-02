@@ -13,7 +13,7 @@ import { withinReach, withNewNames } from "./old-fx";
 
 const decodeEffect = Schema.decodeUnknownOption(effectConfigSchema);
 const id = (value: unknown): value is string =>
-  typeof value === "string" && /^[\w-]{1,80}$/.test(value);
+  typeof value === "string" && /^[\w-]{1,80}$/u.test(value);
 
 const fits = (
   type: OpenDawEffectType,

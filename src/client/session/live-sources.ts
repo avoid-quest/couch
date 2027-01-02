@@ -9,7 +9,7 @@ const enough = 24 * block;
 const reach = 48 * block;
 const reachBack = 140 * block;
 const settles = 2 * block;
-const takesAsSet = /Firefox/.test(globalThis.navigator?.userAgent ?? "");
+const takesAsSet = /Firefox/u.test(globalThis.navigator?.userAgent ?? "");
 
 type Piece = {
   source: AudioBufferSourceNode;

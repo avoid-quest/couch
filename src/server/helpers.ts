@@ -80,14 +80,15 @@ async function latest(name: Helper): Promise<Release> {
         "This channel needs mpv. Install the mpv package on the computer that runs Couch."
       );
     return github("mpv-player/mpv", (asset) =>
-      new RegExp(`^mpv-v[\\d.]+-${mpv}\\.zip$`).test(asset)
+      new RegExp(`^mpv-v[\\d.]+-${mpv}\\.zip$`, "u").test(asset)
     );
   }
   if (process.platform === "win32") {
     const build = await github("BtbN/FFmpeg-Builds", (asset) =>
-      new RegExp(`^ffmpeg-n([\\d.]+)-latest-${ffmpeg}-gpl-\\1\\.zip$`).test(
-        asset
-      )
+      new RegExp(
+        `^ffmpeg-n([\\d.]+)-latest-${ffmpeg}-gpl-\\1\\.zip$`,
+        "u"
+      ).test(asset)
     );
     return { ...build, version: build.name.split("-")[1]! };
   }
@@ -99,9 +100,9 @@ async function latest(name: Helper): Promise<Release> {
   if (!location)
     throw new Error(`ffmpeg.martin-riedl.de answered ${redirect.status}`);
   const url = new URL(location, redirect.url).href;
-  const sha256 = (await (await get(`${url}.sha256`)).text()).split(/\s/)[0]!;
+  const sha256 = (await (await get(`${url}.sha256`)).text()).split(/\s/u)[0]!;
   return {
-    version: /_([^/]+)\/ffmpeg\.zip$/.exec(url)?.[1] ?? "release",
+    version: /_(?<build>[^/]+)\/ffmpeg\.zip$/u.exec(url)?.[1] ?? "release",
     url,
     sha256,
   };
@@ -130,8 +131,8 @@ const tar = (file: string, directory: string) =>
 
 function recentEnough(name: Helper, found: string) {
   if (name === "mpv")
-    return Number(/^mpv v?0\.(\d+)/.exec(found)?.[1] ?? 99) >= 35;
-  return Number(/^ffmpeg version n?(\d+)\./.exec(found)?.[1]) >= 7;
+    return Number(/^mpv v?0\.(?<minor>\d+)/u.exec(found)?.[1] ?? 99) >= 35;
+  return Number(/^ffmpeg version n?(?<major>\d+)\./u.exec(found)?.[1]) >= 7;
 }
 
 async function onPath(name: Helper) {

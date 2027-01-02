@@ -78,7 +78,7 @@ export function acceptCaptureUpload(
         if (
           message.type !== "start" ||
           generation ||
-          !/^[\w-]{1,64}$/.test(message.generation) ||
+          !/^[\w-]{1,64}$/u.test(message.generation) ||
           !Number.isSafeInteger(message.offsetUs) ||
           !Number.isFinite(message.rttUs) ||
           message.rttUs < 0 ||
