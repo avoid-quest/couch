@@ -1,7 +1,6 @@
 import { randomInt } from "node:crypto";
 
 import { Predicate } from "effect";
-import { constVoid } from "effect/Function";
 
 import {
   normalizeDeviceName,
@@ -100,33 +99,158 @@ export async function settingField(
   const fields = await settingFields(request, [field], maxBytes);
   return fields[field];
 }
-export function createDevices({
-  store,
-  onChange,
-  onRevoke = constVoid,
-  recoveryCode,
-  pairingCode,
-}: {
+type Services = {
   store: Store;
   onChange: (device?: Device) => void;
   onRevoke?: (id: string, name?: string) => void | Promise<void>;
-  recoveryCode?: string;
-  pairingCode?: string;
-}) {
-  if (recoveryCode !== undefined && !/^[a-f\d]{32,256}$/iu.test(recoveryCode))
+};
+type Caller = () => DeviceIdentity;
+
+function createAdminClaims({ store, onChange }: Services, recovery?: string) {
+  if (recovery !== undefined && !/^[a-f\d]{32,256}$/iu.test(recovery))
     throw new ControllerError("Check the admin code.");
-  if (recoveryCode) store.createControllerClaim(recoveryCode, true);
+  if (recovery) store.createControllerClaim(recovery, true);
   let setup: { code: string; expiresAt: number } | null = null;
   let claimWindow = Date.now();
   let claimAttempts = 0;
-  const claimAvailable = () => {
-    if (!store.administratorExists()) return true;
-    const recovery = recoveryCode ? store.controllerClaim(recoveryCode) : null;
-    return !!recovery && !recovery.consumed && recovery.expiresAt > Date.now();
-  };
+
+  function showCode(caller: DeviceIdentity) {
+    if (caller.authority !== "host")
+      throw new ControllerError(
+        "Only the computer that runs Couch shows this code.",
+        403
+      );
+    if (store.administratorExists())
+      throw new ControllerError("This Couch already has an admin.", 409);
+    if (!setup || setup.expiresAt <= Date.now()) {
+      const code = String(randomInt(1_000_000_000, 10_000_000_000));
+      const { expiresAt } = store.createControllerClaim(code, false);
+      setup = { code, expiresAt };
+    }
+    return json(setup);
+  }
+
+  async function claim(
+    request: Request,
+    caller: DeviceIdentity,
+    requireIdentity: Caller
+  ) {
+    if (caller.authority === "host")
+      throw new ControllerError("Become admin from a paired device.");
+    if (Date.now() - claimWindow >= 60_000) {
+      claimWindow = Date.now();
+      claimAttempts = 0;
+    }
+    if (++claimAttempts > 20)
+      throw new ControllerError("Too many tries. Try again in a minute.", 429);
+    const code = await settingField(request, "code");
+    const current = requireIdentity();
+    if (!current.device || current.authority !== "controller")
+      throw new ControllerError("This device is already an admin.", 409);
+    if (
+      typeof code !== "string" ||
+      !/^(?:\d{10}|[a-f\d]{32,256})$/iu.test(code)
+    )
+      throw new ControllerError(
+        "That code is wrong or too old. Enter the one Couch shows now.",
+        401
+      );
+    const device = store.consumeControllerClaim(current.device.id, code);
+    onChange();
+    return json({ device });
+  }
 
   return {
-    claimAvailable,
+    isOpen: () => {
+      if (!store.administratorExists()) return true;
+      const claimed = recovery ? store.controllerClaim(recovery) : null;
+      return !!claimed && !claimed.consumed && claimed.expiresAt > Date.now();
+    },
+    async answer(
+      request: Request,
+      path: string,
+      caller: DeviceIdentity,
+      requireIdentity: Caller
+    ): Promise<Response | undefined> {
+      if (path === "/api/devices/claim-code")
+        return request.method === "GET" ? showCode(caller) : methods("GET");
+      if (path === "/api/devices/claim")
+        return request.method === "POST"
+          ? claim(request, caller, requireIdentity)
+          : methods("POST");
+    },
+  };
+}
+
+async function changeDevice(
+  { store, onChange, onRevoke }: Services,
+  request: Request,
+  { id, field }: { id: string; field?: string },
+  requireIdentity: Caller
+) {
+  const authorize = () => {
+    const current = requireIdentity();
+    if (field !== "name") requireAdministrator(requireIdentity);
+    else if (current.device?.id !== id)
+      throw new ControllerError("Change this name on that device.", 403);
+  };
+  authorize();
+  if (!field) {
+    if (request.method !== "DELETE") return methods("DELETE");
+    const name = store.devices().find((device) => device.id === id)?.name;
+    store.revokeDevice(id);
+    await onRevoke?.(id, name);
+    onChange();
+    return json({ ok: true });
+  }
+  if (request.method !== "POST") return methods("POST");
+  const value = await settingField(request, field);
+  authorize();
+  const device =
+    field === "name"
+      ? store.renameDevice(id, value)
+      : store.setDeviceRole(id, value);
+  onChange(device);
+  return json({ device });
+}
+
+async function answerInstallation(
+  { store, onChange }: Services,
+  request: Request,
+  path: string,
+  administrator: () => void
+): Promise<Response | undefined> {
+  if (path === "/api/settings/setup") {
+    if (request.method !== "POST") return methods("POST");
+    administrator();
+    const expected = await settingField(request, "step");
+    administrator();
+    const step = store.advanceSetup(expected);
+    onChange();
+    return json({ step });
+  }
+  if (path === "/api/settings") {
+    if (request.method === "GET")
+      return json({ name: store.installationName() });
+    if (request.method !== "POST") return methods("GET, POST");
+    administrator();
+    const name = await settingField(request, "name");
+    administrator();
+    const saved = store.renameInstallation(name);
+    onChange();
+    return json({ name: saved });
+  }
+}
+
+export function createDevices({
+  recoveryCode,
+  pairingCode,
+  ...services
+}: Services & { recoveryCode?: string; pairingCode?: string }) {
+  const { store } = services;
+  const claims = createAdminClaims(services, recoveryCode);
+  return {
+    claimAvailable: claims.isOpen,
     async handle(
       request: Request,
       identity: () => DeviceIdentity | null
@@ -140,14 +264,14 @@ export function createDevices({
       try {
         const caller = requireIdentity();
         const path = new URL(request.url).pathname;
-        if (path === "/api/devices/me") {
-          if (request.method !== "GET") return methods("GET");
-          return json({ ...caller, claimAvailable: claimAvailable() });
-        }
-        if (path === "/api/devices") {
-          if (request.method !== "GET") return methods("GET");
-          return json({ devices: store.devices() });
-        }
+        if (path === "/api/devices/me")
+          return request.method === "GET"
+            ? json({ ...caller, claimAvailable: claims.isOpen() })
+            : methods("GET");
+        if (path === "/api/devices")
+          return request.method === "GET"
+            ? json({ devices: store.devices() })
+            : methods("GET");
         if (path === "/api/devices/pairing-code") {
           if (request.method !== "GET") return methods("GET");
           administrator();
@@ -162,106 +286,18 @@ export function createDevices({
           /^\/api\/devices\/(?<id>[\w-]{1,80})(?:\/(?<field>name|role))?$/u.exec(
             path
           )?.groups ?? {};
-        if (id && !["claim", "claim-code"].includes(id)) {
-          const authorize = () => {
-            const current = requireIdentity();
-            if (field !== "name") administrator();
-            else if (current.device?.id !== id)
-              throw new ControllerError(
-                "Change this name on that device.",
-                403
-              );
-          };
-          authorize();
-          if (!field) {
-            if (request.method !== "DELETE") return methods("DELETE");
-            const name = store
-              .devices()
-              .find((device) => device.id === id)?.name;
-            store.revokeDevice(id);
-            await onRevoke(id, name);
-            onChange();
-            return json({ ok: true });
-          }
-          if (request.method !== "POST") return methods("POST");
-          const value = await settingField(request, field);
-          authorize();
-          const device =
-            field === "name"
-              ? store.renameDevice(id, value)
-              : store.setDeviceRole(id, value);
-          onChange(device);
-          return json({ device });
-        }
-        if (path === "/api/devices/claim-code") {
-          if (request.method !== "GET") return methods("GET");
-          if (caller.authority !== "host")
-            throw new ControllerError(
-              "Only the computer that runs Couch shows this code.",
-              403
-            );
-          if (store.administratorExists())
-            throw new ControllerError("This Couch already has an admin.", 409);
-          if (!setup || setup.expiresAt <= Date.now()) {
-            const code = String(randomInt(1_000_000_000, 10_000_000_000));
-            const claim = store.createControllerClaim(code, false);
-            setup = { code, expiresAt: claim.expiresAt };
-          }
-          return json(setup);
-        }
-        if (path === "/api/devices/claim") {
-          if (request.method !== "POST") return methods("POST");
-          if (caller.authority === "host")
-            throw new ControllerError("Become admin from a paired device.");
-          if (Date.now() - claimWindow >= 60_000) {
-            claimWindow = Date.now();
-            claimAttempts = 0;
-          }
-          if (++claimAttempts > 20)
-            throw new ControllerError(
-              "Too many tries. Try again in a minute.",
-              429
-            );
-          const code = await settingField(request, "code");
-          const current = requireIdentity();
-          if (!current.device || current.authority !== "controller")
-            throw new ControllerError("This device is already an admin.", 409);
-          if (
-            typeof code !== "string" ||
-            !/^(?:\d{10}|[a-f\d]{32,256})$/iu.test(code)
-          )
-            throw new ControllerError(
-              "That code is wrong or too old. Enter the one Couch shows now.",
-              401
-            );
-          const device = store.consumeControllerClaim(current.device.id, code);
-          onChange();
-          return json({ device });
-        }
-        if (path === "/api/settings/setup") {
-          if (request.method !== "POST") return methods("POST");
-          const requireOwner = () => {
-            administrator();
-          };
-          requireOwner();
-          const expected = await settingField(request, "step");
-          requireOwner();
-          const step = store.advanceSetup(expected);
-          onChange();
-          return json({ step });
-        }
-        if (path === "/api/settings") {
-          if (request.method === "GET")
-            return json({ name: store.installationName() });
-          if (request.method !== "POST") return methods("GET, POST");
-          administrator();
-          const name = await settingField(request, "name");
-          administrator();
-          const saved = store.renameInstallation(name);
-          onChange();
-          return json({ name: saved });
-        }
-        return json({ error: "Not found." }, 404);
+        if (id && !["claim", "claim-code"].includes(id))
+          return await changeDevice(
+            services,
+            request,
+            { id, field },
+            requireIdentity
+          );
+        return (
+          (await claims.answer(request, path, caller, requireIdentity)) ??
+          (await answerInstallation(services, request, path, administrator)) ??
+          json({ error: "Not found." }, 404)
+        );
       } catch (error) {
         return failure(error, "Couldn't update devices. Try again.");
       }
