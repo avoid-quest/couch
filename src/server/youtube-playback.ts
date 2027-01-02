@@ -1,6 +1,8 @@
 import {
   parseHlsManifest,
   SourceRequestConfig,
+  type HlsMasterPlaylist,
+  type HlsVariantStream,
   type MediaDelivery,
   type StreamFormat,
 } from "@avoid.quest/sources";
@@ -74,166 +76,184 @@ async function probe(url: string, options: Options) {
   return true;
 }
 
-export async function selectYouTubeMedia(
-  delivery: MediaDelivery,
-  options: Options
-): Promise<WebMediaSource> {
-  const { item } = delivery;
-  const metadata = sourceMetadata(item, {
-    thumbnail: youtubeThumbnail(item),
-    endless: delivery.live ?? false,
-  });
-  const base = { ...options, extractor: "youtube", metadata };
-  const choice = normalizeQuality(options.quality);
-  const hls = delivery.video?.find((row) => row.protocol === "hls");
-  const soundOnly = options.output?.picture === false && options.output.sound;
-  const pictureOnly = options.output?.picture && !options.output.sound;
-  const audios = (delivery.audio ?? []).filter(
+const unplayable = () =>
+  new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
+
+type Wanted = ReturnType<typeof wantedFrom>;
+function wantedFrom(delivery: MediaDelivery, options: Options) {
+  const { video = [], audio = [] } = delivery;
+  const { output, vp9 } = options;
+  const isPictureOnly = !!output?.picture && !output.sound;
+  const audios = audio.filter(
     (row) =>
       row.protocol === "progressive" &&
-      (options.vp9 || /^(?:mp4a|aac)/u.test(row.codec ?? ""))
+      (vp9 || /^(?:mp4a|aac)/u.test(row.codec ?? ""))
   );
-  const audio = audios[0];
-  const formats = (delivery.video ?? []).filter(
+  const formats = video.filter(
     (row) =>
       row.protocol === "progressive" &&
       (/^(?:avc1|h264)/u.test(row.codec ?? "") ||
-        (options.vp9 && /^vp0?9/u.test(row.codec ?? ""))) &&
-      (!row.videoOnly || audio || pictureOnly)
+        (vp9 && /^vp0?9/u.test(row.codec ?? ""))) &&
+      (!row.videoOnly || audios.length || isPictureOnly)
   );
-  async function fromHls(playlist: StreamFormat) {
-    const url = mediaUrl(playlist.url);
-    const manifest = await fetchHlsMaster(
-      url,
-      {},
-      catalogueTransport.fetch,
-      options.signal,
-      !!delivery.live
-    );
-    const parsed = parseHlsManifest(manifest.text, manifest.url);
-    const media = buildKitWebMedia({
-      ...base,
-      url,
-      delivery: { ...delivery, primary: playlist },
-      manifest,
-      allowExternalSubtitlesOnMaster: true,
-    });
-    if (parsed?.kind !== "master" || delivery.live) return media;
-    const trackOf = (group: string | undefined) => {
-      const tracks = parsed.renditions.filter(
-        (r) => r.type === "AUDIO" && r.groupId === group && r.url
-      );
-      return (
-        tracks.find((r) => /original/iu.test(r.name)) ??
-        tracks.find((r) => r.isDefault) ??
-        tracks[0]
-      );
-    };
-    if (soundOnly) {
-      const best = parsed.variants.toSorted(
-        (a, b) => b.bandwidth - a.bandwidth
-      )[0];
-      const track = trackOf(best?.audioGroup);
-      return track?.url
-        ? { ...media, source: mediaUrl(track.url), hlsMaxHeight: undefined }
-        : media;
-    }
-    const variants = parsed.variants.filter(
-      (v) =>
-        v.resolution &&
-        (!v.codecs ||
-          /avc1|h264/u.test(v.codecs) ||
-          (options.vp9 && /vp0?9/u.test(v.codecs)))
-    );
-    const isVp9 = (address: string) =>
-      /vp0?9/u.test(variants.find((v) => v.url === address)?.codecs ?? "");
-    const all = variants.flatMap(
-      ({ url: address, resolution, frameRate, bandwidth }) =>
-        resolution
-          ? [
-              {
-                url: address,
-                height: Math.min(resolution.height, resolution.width),
-                width: Math.max(resolution.height, resolution.width),
-                fps: frameRate ?? 0,
-                bandwidth,
-              },
-            ]
-          : []
-    );
-    const sizes = all.filter(
-      (size) =>
-        isVp9(size.url) ||
-        !all.some(
-          (other) =>
-            isVp9(other.url) &&
-            other.height === size.height &&
-            other.fps === size.fps
-        )
-    );
-    const chosen = pickForChoice(sizes, choice);
-    if (!chosen)
-      throw new ExtractionError(
-        "YouTube doesn't offer this in a way Couch can play."
-      );
-    const group = variants.find((v) => v.url === chosen.url)?.audioGroup;
-    const track = trackOf(group);
-    if (group && !track?.url)
-      throw new ExtractionError(
-        "YouTube doesn't offer this in a way Couch can play."
-      );
-    const video = mediaUrl(chosen.url);
-    const paired =
-      track?.url && !pictureOnly
-        ? {
-            video,
-            audio: mediaUrl(track.url),
-            bandwidth: Math.max(1, chosen.bandwidth),
-          }
-        : undefined;
-    return {
-      ...media,
-      source: paired ? url : video,
-      hlsSelection: paired,
-      hlsMaxHeight: undefined,
-      videoQualities: buildQualityLabels(sizes, false),
-    };
-  }
-
-  const sizes = candidates(formats);
-  let triedHls = false;
-  let hlsError: ExtractionError | undefined;
-  const tryHlsFallback = async (): Promise<WebMediaSource | undefined> => {
-    if (!hls || triedHls) return undefined;
-    triedHls = true;
-    try {
-      return await fromHls(hls);
-    } catch (error) {
-      options.signal.throwIfAborted();
-      if (!(error instanceof ExtractionError)) throw error;
-      hlsError = error;
-      return undefined;
-    }
+  return {
+    choice: normalizeQuality(options.quality),
+    isSoundOnly: output?.picture === false && output.sound,
+    isPictureOnly,
+    audios,
+    sizes: candidates(formats),
+    playlist: video.find((row) => row.protocol === "hls"),
   };
-  const pickPrimary = (
-    pool: typeof sizes,
-    sound: StreamFormat | undefined
-  ): StreamFormat | undefined => {
-    if (soundOnly && sound) return sound;
-    const chosen = pickForChoice(pool, choice);
-    if (!chosen) return undefined;
-    const matches = pool
-      .filter((row) => row.height === chosen.height && row.fps === chosen.fps)
-      .map((row) => row.format);
-    return matches.find((row) => /^vp0?9/u.test(row.codec ?? "")) ?? matches[0];
-  };
+}
 
-  if (hls && (delivery.live || !soundOnly || !audio || options.playlist)) {
-    if (delivery.live || !sizes.length) return fromHls(hls);
-    const hlsMedia = await tryHlsFallback();
-    if (hlsMedia) return hlsMedia;
+function audioTrack(
+  { renditions }: HlsMasterPlaylist,
+  group: string | undefined
+) {
+  const tracks = renditions.filter(
+    (row) => row.type === "AUDIO" && row.groupId === group && row.url
+  );
+  return (
+    tracks.find((row) => /original/iu.test(row.name)) ??
+    tracks.find((row) => row.isDefault) ??
+    tracks[0]
+  );
+}
+
+const isVp9 = (codecs = "") => /vp0?9/u.test(codecs);
+
+const playableVariants = ({ variants }: HlsMasterPlaylist, vp9: boolean) =>
+  variants.filter(
+    ({ resolution, codecs }) =>
+      resolution &&
+      (!codecs || /avc1|h264/u.test(codecs) || (vp9 && isVp9(codecs)))
+  );
+
+function playlistSizes(variants: readonly HlsVariantStream[]) {
+  const isVp9At = (address: string) =>
+    isVp9(variants.find(({ url }) => url === address)?.codecs);
+  const all = variants.flatMap(({ url, resolution, frameRate, bandwidth }) =>
+    resolution
+      ? [
+          {
+            url,
+            height: Math.min(resolution.height, resolution.width),
+            width: Math.max(resolution.height, resolution.width),
+            fps: frameRate ?? 0,
+            bandwidth,
+          },
+        ]
+      : []
+  );
+  return all.filter(
+    (size) =>
+      isVp9At(size.url) ||
+      !all.some(
+        (other) =>
+          isVp9At(other.url) &&
+          other.height === size.height &&
+          other.fps === size.fps
+      )
+  );
+}
+
+function fromMaster(
+  media: WebMediaSource,
+  address: string,
+  master: HlsMasterPlaylist,
+  { choice, isSoundOnly, isPictureOnly }: Wanted,
+  vp9: boolean
+): WebMediaSource {
+  if (isSoundOnly) {
+    const [best] = master.variants.toSorted(
+      (a, b) => b.bandwidth - a.bandwidth
+    );
+    const track = audioTrack(master, best?.audioGroup);
+    return track?.url
+      ? { ...media, source: mediaUrl(track.url), hlsMaxHeight: undefined }
+      : media;
   }
+  const variants = playableVariants(master, vp9);
+  const sizes = playlistSizes(variants);
+  const chosen = pickForChoice(sizes, choice);
+  const group = variants.find(({ url }) => url === chosen?.url)?.audioGroup;
+  const track = audioTrack(master, group);
+  if (!chosen || (group && !track?.url)) throw unplayable();
+  const video = mediaUrl(chosen.url);
+  const paired =
+    track?.url && !isPictureOnly
+      ? {
+          video,
+          audio: mediaUrl(track.url),
+          bandwidth: Math.max(1, chosen.bandwidth),
+        }
+      : undefined;
+  return {
+    ...media,
+    source: paired ? address : video,
+    hlsSelection: paired,
+    hlsMaxHeight: undefined,
+    videoQualities: buildQualityLabels(sizes, false),
+  };
+}
 
+async function fromPlaylist(
+  delivery: MediaDelivery,
+  playlist: StreamFormat,
+  wanted: Wanted,
+  options: Options
+) {
+  const url = mediaUrl(playlist.url);
+  const manifest = await fetchHlsMaster(
+    url,
+    {},
+    catalogueTransport.fetch,
+    options.signal,
+    !!delivery.live
+  );
+  const parsed = parseHlsManifest(manifest.text, manifest.url);
+  const media = buildKitWebMedia({
+    ...optionsFor(delivery, options),
+    url,
+    delivery: { ...delivery, primary: playlist },
+    manifest,
+    allowExternalSubtitlesOnMaster: true,
+  });
+  return parsed.kind === "master" && !delivery.live
+    ? fromMaster(media, url, parsed, wanted, options.vp9)
+    : media;
+}
+
+const optionsFor = (delivery: MediaDelivery, options: Options) => ({
+  ...options,
+  extractor: "youtube",
+  metadata: sourceMetadata(delivery.item, {
+    thumbnail: youtubeThumbnail(delivery.item),
+    endless: delivery.live ?? false,
+  }),
+});
+
+function pickFormat(
+  sizes: Wanted["sizes"],
+  sound: StreamFormat | undefined,
+  { isSoundOnly, choice }: Wanted
+): StreamFormat | undefined {
+  if (isSoundOnly && sound) return sound;
+  const chosen = pickForChoice(sizes, choice);
+  const matches = sizes
+    .filter((row) => row.height === chosen?.height && row.fps === chosen.fps)
+    .map((row) => row.format);
+  return matches.find((row) => /^vp0?9/u.test(row.codec ?? "")) ?? matches[0];
+}
+
+// oxlint-disable-next-line complexity -- one retry: what is tried next depends on what the last try showed
+async function fromFiles(
+  delivery: MediaDelivery,
+  wanted: Wanted,
+  options: Options,
+  tryPlaylist: () => Promise<WebMediaSource | undefined>
+): Promise<WebMediaSource | undefined> {
+  const { sizes, audios, isSoundOnly, isPictureOnly } = wanted;
   let remaining = sizes;
   let audioIndex = 0;
   let sound = audios[audioIndex];
@@ -244,13 +264,13 @@ export async function selectYouTubeMedia(
   const nextAudio = () =>
     audioIndex + 1 < maxAudioCandidates ? audios[++audioIndex] : undefined;
 
-  while (remaining.length > 0 || (soundOnly && sound)) {
-    const primary = pickPrimary(remaining, sound);
+  while (remaining.length > 0 || (isSoundOnly && sound)) {
+    const primary = pickFormat(remaining, sound, wanted);
     if (!primary) break;
     const source = mediaUrl(primary.url);
     const primaryWasSound = primary === sound;
     const audioSource =
-      primary.videoOnly && !pictureOnly && sound
+      primary.videoOnly && !isPictureOnly && sound
         ? mediaUrl(sound.url)
         : undefined;
     // oxlint-disable-next-line no-await-in-loop -- tries the next choice only when this one fails
@@ -260,7 +280,7 @@ export async function selectYouTubeMedia(
     ]);
     if (valid && soundOk) {
       const media = buildKitWebMedia({
-        ...base,
+        ...optionsFor(delivery, options),
         url: source,
         delivery: { ...delivery, primary, audio: undefined, video: undefined },
       });
@@ -283,23 +303,53 @@ export async function selectYouTubeMedia(
       continue;
     }
     // oxlint-disable-next-line no-await-in-loop -- tries the next choice only when this one fails
-    const hlsMedia = await tryHlsFallback();
-    if (hlsMedia) return hlsMedia;
+    const listed = await tryPlaylist();
+    if (listed) return listed;
     if (audioFailed) {
       sound = nextAudio();
       checkedSound = false;
     }
     if (!valid && !primaryWasSound && ++videoRetries > 1) break;
-    const hasSound = !!sound || pictureOnly;
+    const hasSound = !!sound || isPictureOnly;
     remaining = remaining.filter(
       (row) =>
         (valid || row.url !== source) && (hasSound || !row.format.videoOnly)
     );
   }
-  if (hlsError) throw hlsError;
-  throw new ExtractionError(
-    "YouTube doesn't offer this in a way Couch can play."
-  );
+}
+
+export async function selectYouTubeMedia(
+  delivery: MediaDelivery,
+  options: Options
+): Promise<WebMediaSource> {
+  const wanted = wantedFrom(delivery, options);
+  const { playlist, sizes, audios, isSoundOnly } = wanted;
+  let hasTried = false;
+  let refused: ExtractionError | undefined;
+  const tryPlaylist = async (): Promise<WebMediaSource | undefined> => {
+    if (!playlist || hasTried) return undefined;
+    hasTried = true;
+    try {
+      return await fromPlaylist(delivery, playlist, wanted, options);
+    } catch (error) {
+      options.signal.throwIfAborted();
+      if (!(error instanceof ExtractionError)) throw error;
+      refused = error;
+      return undefined;
+    }
+  };
+  if (
+    playlist &&
+    (delivery.live || !isSoundOnly || !audios.length || options.playlist)
+  ) {
+    if (delivery.live || !sizes.length)
+      return fromPlaylist(delivery, playlist, wanted, options);
+    const media = await tryPlaylist();
+    if (media) return media;
+  }
+  const media = await fromFiles(delivery, wanted, options, tryPlaylist);
+  if (media) return media;
+  throw refused ?? unplayable();
 }
 
 export async function resolveYouTube(url: string, options: Options) {
