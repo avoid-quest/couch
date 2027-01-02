@@ -82,12 +82,14 @@ export async function buildAirPlay(
     );
     await run("git", ["checkout", "--quiet", "--detach", "FETCH_HEAD"], source);
   }
-  const head = await run("git", ["rev-parse", "HEAD"], source);
-  const changes = await run("git", ["status", "--porcelain"], source);
-  if (head.stdout.trim() !== uxplay.commit || changes.stdout.trim())
-    throw new Error(
+  const changed = () =>
+    new Error(
       `${source} is not UxPlay ${uxplay.commit} as published. Remove it and package again.`
     );
+  const head = await run("git", ["rev-parse", "HEAD"], source);
+  if (head.stdout.trim() !== uxplay.commit) throw changed();
+  const status = await run("git", ["status", "--porcelain"], source);
+  if (status.stdout.trim()) throw changed();
   await rm(build, { recursive: true, force: true });
   for (const patch of patches)
     // oxlint-disable-next-line no-await-in-loop -- the second patch applies on top of the first
