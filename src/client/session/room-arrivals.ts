@@ -34,6 +34,7 @@ export function measureRoomArrivals(
   if (installed || !sendspin.AudioScheduler || !sendspin.SendspinCore) return;
   installed = true;
   const protocol = sendspin.SendspinCore.prototype,
+    // oxlint-disable-next-line typescript/unbound-method -- It is called with its own `this` below.
     message = protocol.handleBinaryMessage;
   protocol.handleBinaryMessage = function (data) {
     const view = new DataView(data);
@@ -42,6 +43,7 @@ export function measureRoomArrivals(
     message.call(this, data);
   };
   const scheduling = sendspin.AudioScheduler.prototype,
+    // oxlint-disable-next-line typescript/unbound-method -- It is called with its own `this` below.
     decoded = scheduling.handleDecodedChunk;
   scheduling.handleDecodedChunk = function (chunk) {
     const room = player(),
@@ -62,6 +64,7 @@ export function measureRoomArrivals(
     context = this.getAudioContext();
     decoded.call(this, chunk);
   };
+  // oxlint-disable-next-line typescript/unbound-method -- It is called with its own `this` below.
   const clear = scheduling.clearBuffers;
   scheduling.clearBuffers = function () {
     sent.clear();

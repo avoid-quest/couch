@@ -189,6 +189,7 @@ export function createSoundRouting(options: Options) {
     }
   };
   const mutate = async (work: () => Promise<void>) => {
+    // oxlint-disable-next-line no-await-in-loop -- waits until the change before it is done
     while (busy && !closed) await sleep(10);
     if (closed) throw new ControllerError("The audio session is closing.", 503);
     busy = true;
@@ -219,12 +220,14 @@ export function createSoundRouting(options: Options) {
       await backend.move(name);
       if (hadStream) {
         const deadline = Date.now() + 2_000;
+        // oxlint-disable-next-line no-await-in-loop -- looks again until the sound plays there
         while ((await backend.route()) !== name) {
           if (closed || Date.now() >= deadline)
             throw new ControllerError(
               "The sound didn't move there. Try again.",
               503
             );
+          // oxlint-disable-next-line no-await-in-loop -- looks again until the sound plays there
           await sleep(50);
         }
       }
@@ -361,7 +364,9 @@ export function createSoundRouting(options: Options) {
                 "Nothing is connected there. Choose others.",
                 503
               );
+            // oxlint-disable-next-line no-await-in-loop -- looks again until the sound plays there
             await sleep(50);
+            // oxlint-disable-next-line no-await-in-loop -- looks again until the sound plays there
             updated = await backend.inventory();
           }
           authorize();

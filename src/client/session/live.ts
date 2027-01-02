@@ -181,8 +181,10 @@ export function createLiveSession(options: {
                   return;
                 for (const sender of peer.connection.getSenders())
                   if (sender.track?.kind === "video")
+                    // oxlint-disable-next-line no-await-in-loop -- One sender after another has its settings before the next step.
                     await configureLiveVideo(sender, quality, frameRate);
               });
+              // oxlint-disable-next-line promise/no-nesting -- Those that come later wait for it, also when it failed.
               peer.work = work.catch(() => {});
               return work;
             })
@@ -259,6 +261,7 @@ export function createLiveSession(options: {
           await peer.connection.setRemoteDescription(description);
           if (!active()) return;
           for (const queued of peer.candidates.splice(0)) {
+            // oxlint-disable-next-line no-await-in-loop -- Candidates are added in the order in which they came.
             await peer.connection.addIceCandidate(queued);
             if (!active()) return;
           }
@@ -313,12 +316,14 @@ export function createLiveSession(options: {
           if (track.kind === "video" ? target.picture : target.sound) {
             const sender = peer.connection.addTrack(track, current.stream);
             if (track.kind === "video") {
+              // oxlint-disable-next-line no-await-in-loop -- Each track has its settings before the offer is made.
               await configureLiveVideo(
                 sender,
                 current.quality,
                 current.frameRate
               );
               if (!active()) return;
+              // oxlint-disable-next-line no-await-in-loop -- Each track has its settings before the offer is made.
               await preferLiveVideoCodec(
                 peer.connection
                   .getTransceivers()
@@ -356,6 +361,7 @@ export function createLiveSession(options: {
       waiting.delete(id);
       negotiating++;
       started++;
+      // oxlint-disable-next-line no-loop-func -- They are counted together.
       void startPublisher(target).finally(() => {
         negotiating--;
       });
@@ -405,10 +411,12 @@ export function createLiveSession(options: {
     current.stopAudio?.();
     current.stopAudio = undefined;
     if (recorder) {
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- It was set like this, and here it goes.
       recorder.ondataavailable = recorder.onerror = null;
       if (recorder.state !== "inactive") recorder.stop();
     }
     if (socket) {
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- They were set like this, and here they go.
       socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
       socket.close();
     }
@@ -525,6 +533,7 @@ export function createLiveSession(options: {
         for (let at = 0; at < event.data.size; at += 64 * 1024)
           socket.send(event.data.slice(at, at + 64 * 1024));
       };
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The end of the upload takes it away again.
       recorder.onerror = () => {
         if (active())
           stopUpload(
@@ -534,6 +543,7 @@ export function createLiveSession(options: {
             )
           );
       };
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The end of the upload takes it away again.
       socket.onopen = () => {
         if (!active()) return;
         try {
@@ -547,6 +557,7 @@ export function createLiveSession(options: {
           );
         }
       };
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The end of the upload takes it away again.
       socket.onmessage = (event) => {
         if (!active()) return;
         try {
@@ -569,6 +580,7 @@ export function createLiveSession(options: {
           );
         }
       };
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The end of the upload takes it away again.
       socket.onerror = () => {
         if (active())
           stopUpload(
@@ -578,6 +590,7 @@ export function createLiveSession(options: {
             )
           );
       };
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The end of the upload takes it away again.
       socket.onclose = () => {
         if (active()) stopUpload(current);
       };
@@ -730,6 +743,7 @@ export function createLiveSession(options: {
       }
       return true;
     },
+    // oxlint-disable-next-line complexity -- Its steps belong together, and their order is the point.
     async audioInputs(live = false): Promise<AudioInput[]> {
       if (closed || starting || publication)
         throw new Error("Stop sharing before choosing another audio input.");
@@ -781,6 +795,7 @@ export function createLiveSession(options: {
         starting = false;
       }
     },
+    // oxlint-disable-next-line complexity -- Its steps belong together, and their order is the point.
     async start(selection: LiveSelection): Promise<LiveSource> {
       if (closed)
         throw new Error("Couch isn't connected. Try again when it's back.");
@@ -988,6 +1003,7 @@ export function createLiveSession(options: {
         for (const track of capture.getTracks())
           track.addEventListener(
             "ended",
+            // oxlint-disable-next-line no-loop-func -- `publication` is read when the track ends, on purpose.
             () => {
               if (publication === current) void end().catch(() => {});
             },
@@ -1088,6 +1104,7 @@ export function createLiveSession(options: {
           muted,
         }).catch((reason: unknown) => {
           if (publication !== current) return;
+          // oxlint-disable-next-line promise/no-nesting -- It goes on by itself, and nothing waits for it.
           void end().catch(() => {});
           options.failed(
             reason instanceof Error

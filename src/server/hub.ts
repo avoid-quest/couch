@@ -3206,8 +3206,10 @@ export async function createHub(options: HubOptions) {
                 output
               ),
             };
+            // oxlint-disable-next-line no-await-in-loop -- begins anew only when the devices changed meanwhile
             media = await pending.resolved.media;
           }
+          // oxlint-disable-next-line no-await-in-loop -- begins anew only when the devices changed meanwhile
           const prepared = await prepareMedia(media, pending, signal);
           if (prepared !== null) return prepared;
         }
@@ -4040,6 +4042,7 @@ export async function createHub(options: HubOptions) {
     );
     if (movedBy) return moveTo(deviceIds, volumes, movedBy, playback && levels);
     for (const [index, id] of deviceIds.entries())
+      // oxlint-disable-next-line no-await-in-loop -- sets one device after another, and none after one that was refused
       await setSound(id, { volume: volumes[index] }, authorize, actor);
     if (playback && !volume && loudest)
       playback.silenced = new Map(
@@ -6201,6 +6204,7 @@ export async function createHub(options: HubOptions) {
           void lan
             .setEnabled(
               false,
+              // oxlint-disable-next-line promise/avoid-new -- it comes later, and something else waits for it
               new Promise<void>((resolve) => afterResponse(request, resolve))
             )
             .catch((reason: unknown) =>
@@ -7827,6 +7831,7 @@ export async function createHub(options: HubOptions) {
                 ? []
                 : targets.filter((id) => soundOf(id).muted);
               for (const id of targets)
+                // oxlint-disable-next-line no-await-in-loop -- sets one device after another, and none after one that was refused
                 await setSound(
                   id,
                   { muted: action.muted },
@@ -8222,6 +8227,7 @@ export async function createHub(options: HubOptions) {
         server.stop(),
       ]);
       store.close();
+      // oxlint-disable-next-line typescript/only-throw-error -- passes on what was caught, as it was
       if (progressError) throw progressError;
       const failed = results.find((result) => result.status === "rejected");
       if (failed?.status === "rejected") throw failed.reason;

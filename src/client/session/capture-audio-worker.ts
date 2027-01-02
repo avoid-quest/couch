@@ -25,6 +25,7 @@ const fail = (reason: unknown) => {
   stopped = true;
   socket?.close();
 };
+// oxlint-disable-next-line unicorn/prefer-add-event-listener -- A worker has one listener, and this file is all there is in it.
 self.onmessage = async (event: MessageEvent<FromPage>) => {
   if (event.data.frame) {
     const frame = event.data.frame;
@@ -97,19 +98,23 @@ self.onmessage = async (event: MessageEvent<FromPage>) => {
     socket = new WebSocket(event.data.url);
     const connection = socket;
     await new Promise<void>((resolve, reject) => {
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
       connection.onopen = () => resolve();
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
       connection.onerror = () =>
         reject(new Error("The capture upload could not connect."));
     });
     let best = { rttUs: Infinity, offsetUs: 0 };
     for (let i = 0; i < 5; i++) {
       const clientUs = Math.round(performance.now() * 1000);
+      // oxlint-disable-next-line no-await-in-loop -- Each reading of the clock follows the one before it, so that none is held up by another.
       const sample = await new Promise<{ serverUs: number }>(
         (resolve, reject) => {
           const timer = setTimeout(
             () => reject(new Error("The capture clock exchange timed out.")),
             2000
           );
+          // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
           connection.onmessage = (answer) => {
             try {
               const reply = JSON.parse(answer.data);
@@ -142,6 +147,7 @@ self.onmessage = async (event: MessageEvent<FromPage>) => {
         ...best,
       })
     );
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
     connection.onmessage = (answer) => {
       try {
         const message = JSON.parse(answer.data);
@@ -150,8 +156,10 @@ self.onmessage = async (event: MessageEvent<FromPage>) => {
         fail(error);
       }
     };
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
     connection.onerror = () =>
       fail(new Error("The capture upload disconnected."));
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The next step of the connection takes the place of this one.
     connection.onclose = () =>
       fail(new Error("Couch stopped the capture upload."));
     postMessage({ ready: true });

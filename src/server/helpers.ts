@@ -109,6 +109,7 @@ async function latest(name: Helper): Promise<Release> {
 }
 
 function run(path: string, args: string[]): Promise<string | null> {
+  // oxlint-disable-next-line promise/avoid-new -- an error while it is set up has to refuse it as well
   return new Promise((done) => {
     try {
       execFile(path, args, { timeout: 60_000 }, (failure, stdout) =>
@@ -123,6 +124,7 @@ function run(path: string, args: string[]): Promise<string | null> {
 const version = (name: Helper, path: string) =>
   run(path, [name === "ffmpeg" ? "-version" : "--version"]);
 const tar = (file: string, directory: string) =>
+  // oxlint-disable-next-line promise/avoid-new -- an error while it is set up has to refuse it as well
   new Promise<void>((done, reject) =>
     execFile("tar", ["-xzf", file, "-C", directory], (failure) =>
       failure ? reject(failure) : done()
@@ -141,6 +143,7 @@ async function onPath(name: Helper) {
     .filter(Boolean)) {
     const path = join(directory, name + exe);
     if (
+      // oxlint-disable-next-line no-await-in-loop -- the first folder on PATH that has it ends the search
       await access(path, constants.X_OK).then(
         () => true,
         () => false
@@ -197,9 +200,12 @@ async function installed(name: Helper) {
     newestFirst
   )) {
     const path =
+      // oxlint-disable-next-line no-await-in-loop -- looks at one version at a time
       !unfinished(entry) && (await executable(join(directory, entry), name));
+    // oxlint-disable-next-line no-await-in-loop -- looks at one version at a time
     if (path && (await version(name, path)))
       copies.push({ version: entry, path });
+    // oxlint-disable-next-line no-await-in-loop -- looks at one version at a time
     else await remove(name, entry);
   }
   return copies;
@@ -253,7 +259,9 @@ async function install(name: Helper, release: Release) {
     if (entry.split("/").includes(".."))
       throw new Error(`the ${name} download has an unsafe path`);
     const file = join(partial, name === "ffmpeg" ? basename(entry) : entry);
+    // oxlint-disable-next-line no-await-in-loop -- writes one file at a time, each after its folder
     await mkdir(dirname(file), { recursive: true });
+    // oxlint-disable-next-line no-await-in-loop -- writes one file at a time, each after its folder
     await writeFile(file, content, { mode: 0o755 });
   }
   if (name === "mpv" && files["mpv.tar.gz"]) {
@@ -283,6 +291,7 @@ async function select(name: Helper, choice: Choice, copies: Copy[] | null) {
   if (!root) return choice;
   const kept = new Set(choice.origin === "managed" ? [choice.version] : []);
   for (const copy of copies ?? [])
+    // oxlint-disable-next-line no-await-in-loop -- removes one old version at a time
     if (copy.path !== choice.path && !(await remove(name, copy.version)))
       kept.add(copy.version);
   const now = new Date().toISOString();
@@ -309,6 +318,7 @@ async function select(name: Helper, choice: Choice, copies: Copy[] | null) {
   return choice;
 }
 
+// oxlint-disable-next-line complexity -- its steps belong together, and their order is the point
 async function check(name: Helper, update = false): Promise<Choice> {
   let copies: Copy[] | null = null;
   const managed = async () => (copies ??= await installed(name));
@@ -333,6 +343,7 @@ async function check(name: Helper, update = false): Promise<Choice> {
     )
   ) {
     for (const cached of await managed()) {
+      // oxlint-disable-next-line no-await-in-loop -- the first version that works ends the search
       const found = await version(name, cached.path);
       if (found && recentEnough(name, found))
         return select(name, { ...cached, origin: "managed" }, copies);
@@ -427,6 +438,7 @@ export async function helpersToUpdate(directory: string): Promise<Helper[]> {
   return [...names, ...(mpv ? ["mpv" as const] : [])];
 }
 
+// oxlint-disable-next-line complexity -- its steps belong together, and their order is the point
 export async function updateHelper(
   directory: string,
   name: Helper

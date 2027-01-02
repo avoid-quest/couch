@@ -303,6 +303,7 @@ export function createLiveStreams(options: {
       if (!signal) return stream.ready;
       signal.throwIfAborted();
       await new Promise<void>((resolve, reject) => {
+        // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- passes on the reason of who canceled, as it is
         const abort = () => reject(signal.reason);
         signal.addEventListener("abort", abort, { once: true });
         void stream.ready

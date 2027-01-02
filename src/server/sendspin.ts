@@ -134,6 +134,7 @@ export function createSendspin(options: {
       if (Date.now() >= deadline) {
         if (worker.threadId === -1 && process.platform !== "win32") {
           try {
+            // oxlint-disable-next-line no-await-in-loop -- asks once, when the time is up
             const { stdout } = await promisify(execFile)(
               "ps",
               ["-o", "pid=,ppid=,stat=", "-p", [...children].join(",")],
@@ -157,6 +158,7 @@ export function createSendspin(options: {
         if (children.size) throw new Error("An audio encoder did not stop.");
         return;
       }
+      // oxlint-disable-next-line no-await-in-loop -- looks again only once some time has passed
       await new Promise((done) => setTimeout(done, 10));
     }
   };
@@ -205,6 +207,7 @@ export function createSendspin(options: {
       done();
     })
   );
+  // oxlint-disable-next-line typescript/no-misused-promises -- takes each message at once; only the one that asks for FFmpeg waits
   worker.on("message", async (message: FromWorker) => {
     if (message.type === "ffmpegRelease") {
       releaseHelper(message.id);

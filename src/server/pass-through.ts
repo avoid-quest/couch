@@ -206,6 +206,7 @@ async function sniffPlaylist(
   let size = 0,
     ended = false;
   while (size < 32) {
+    // oxlint-disable-next-line no-await-in-loop -- a body comes in one part after another
     const next = await reader.read();
     if (next.done) {
       ended = true;
@@ -265,6 +266,7 @@ async function probe(
       signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
     }).then(
       async (response) => {
+        // oxlint-disable-next-line promise/no-nesting -- the next step waits for this one, and goes on also when this one failed
         await response.body?.cancel().catch(() => {});
         const type = response.headers.get("content-type") ?? "";
         if (
@@ -363,6 +365,7 @@ export function createPassThrough(
       );
     const resources: string[] = [];
     for (let at = 0; at < named.length; at += linesPerTurn) {
+      // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long playlist
       await playlistTurn();
       const part = named.slice(at, at + linesPerTurn).join("\n");
       resources.push(...parseHlsManifest(part, base).resources);
@@ -503,6 +506,7 @@ export function createPassThrough(
       for (const [readKey] of cached) reads.delete(readKey);
       const old = new Map<string, Awaited<Read["answer"]> & { text: string }>();
       for (const [readKey, read] of cached) {
+        // oxlint-disable-next-line no-await-in-loop -- reads one playlist at a time
         const answer = await read.answer.catch(() => undefined);
         if (answer?.text !== undefined)
           old.set(readKey.slice(relay.playbackId.length + 1), {
@@ -556,15 +560,19 @@ export function createPassThrough(
         )
           continue;
         const address = aliases.get(url) ?? url;
+        // oxlint-disable-next-line no-await-in-loop -- reads one playlist at a time
         const next = await read(address);
+        // oxlint-disable-next-line no-await-in-loop -- reads one playlist at a time
         const from = await resourcesOf(answer.text, answer.url),
           to =
             next?.text === undefined
               ? []
-              : await resourcesOf(next.text, next.url);
+              : // oxlint-disable-next-line no-await-in-loop -- reads one playlist at a time
+                await resourcesOf(next.text, next.url);
         const same = from.length === to.length;
         const list = lists.get(url) ?? { urls: from };
         for (const [at, part] of from.entries()) {
+          // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long playlist
           if (at % 250 === 0) await playlistTurn();
           finished.add(part);
           if (!same) continue;

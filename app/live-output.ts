@@ -174,6 +174,7 @@ export function createLiveOutput(
         ) &&
         performance.now() < end
       ) {
+        // oxlint-disable-next-line no-await-in-loop -- It looks again only once some time has passed.
         await sleep(20);
         way = passed(`${page}`);
       }

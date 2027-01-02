@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- It runs for all the sound that plays, and a check in place of each `!` would cost time there. */
 import {
   addStats,
   contextFrame,
@@ -182,6 +183,7 @@ export class LiveFeed {
       case "port":
         this.port = message.port;
         this.write = message.ring && liveRingWriter(message.ring);
+        // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Set like this, the port starts by itself.
         this.port.onmessage = ({
           data,
         }: MessageEvent<{ epoch: number; stats: LiveStats }>) => {
@@ -222,6 +224,7 @@ export class LiveFeed {
   private reset() {
     this.given = 0;
     this.follows = undefined;
+    // oxlint-disable-next-line unicorn/prefer-math-trunc -- It wraps at 32 bits, as the numbers in the shared memory do.
     this.epoch = (this.epoch + 1) | 0;
     this.send({ type: "reset", epoch: this.epoch });
   }
@@ -277,7 +280,8 @@ export class LiveFeed {
       { type: "chunk", chunk: { frame, stampUs, channels }, offset: 0 },
       this.write
         ? undefined
-        : channels.map(({ buffer }) => buffer as ArrayBuffer)
+        : // oxlint-disable-next-line typescript/consistent-type-assertions -- This sound is never in shared memory, which the type leaves open.
+          channels.map(({ buffer }) => buffer as ArrayBuffer)
     );
     this.follows = {
       frame: frame + length,

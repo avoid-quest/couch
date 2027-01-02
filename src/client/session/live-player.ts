@@ -104,11 +104,13 @@ function playHere(
   }
   const { port1: planner, port2: planned } = new MessageChannel();
   let isDue = false;
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Set like this, the port starts by itself.
   planner.onmessage = () => {
     isDue = false;
     sources.planIfDue();
   };
   atEnd(() => planner.close());
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Set like this, the port starts by itself.
   feed.onmessage = ({ data }: MessageEvent<WorkletMessage>) => {
     if (data.type === "reset") {
       epoch = data.epoch;
@@ -138,6 +140,7 @@ export function endReady() {
 export function getReady() {
   if (ready) return;
   ready = startWorker();
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The player that takes a waiting worker takes its place.
   ready.onerror = endReady;
   ready.postMessage({
     type: "ready",
@@ -190,8 +193,10 @@ export class LivePlayer {
     });
     this.worker = (isLive && ready) || startWorker();
     if (isLive) ready = undefined;
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The player that takes a waiting worker takes its place.
     this.worker.onmessage = ({ data }: MessageEvent<FromFeed>) =>
       this.receive(data);
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The player that takes a waiting worker takes its place.
     this.worker.onerror = (event) => {
       if (this.feed) return console.error("Couch live feed:", event.message);
       const error = new Error("Couch's player stopped.");
@@ -202,6 +207,7 @@ export class LivePlayer {
   }
 
   connect() {
+    // oxlint-disable-next-line promise/avoid-new -- An error while it is set up has to refuse it as well.
     return new Promise<void>((resolve, reject) => {
       this.connecting.push({ resolve, reject });
       this.send({ type: "connect" });
@@ -246,18 +252,22 @@ export class LivePlayer {
   }
   private openShort(liveOutput: NonNullable<CouchApp["liveOutput"]>) {
     const opened = lastShort.then(async () => {
+      // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
       if (!this.ended) await liveOutput(false).catch(() => {});
       if (this.ended) return false;
+      // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
       await this.run().catch(() => {});
       return true;
     });
     lastShort = opened.then(async (isOpen) => {
       if (!isOpen) return;
+      // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
       const stays = await liveOutput(true).catch(() => false);
       if (this.ended) return;
       if (stays) return void this.gain?.connect(this.context!.createAnalyser());
       this.close();
       this.interrupt();
+      // oxlint-disable-next-line promise/no-nesting -- The next step waits for this one, and it has to go on also when this one failed.
       await this.run().catch((reason) => this.onStopped?.(reason));
     });
     return opened;
@@ -355,6 +365,7 @@ export class LivePlayer {
     this.ready = this.attach(context).catch((reason: unknown) => {
       if (this.context === context) {
         this.context = this.gain = undefined;
+        // oxlint-disable-next-line promise/no-nesting -- It goes on by itself, and nothing waits for it.
         void context.close().catch(() => {});
         release();
       }

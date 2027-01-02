@@ -90,6 +90,7 @@ const untoldMs = /Firefox/u.test(globalThis.navigator?.userAgent ?? "")
 const androidHorizonSec = 1.5;
 let horizonCapped = false;
 const capAndroidHorizon = (sendspin: typeof Sendspin) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- The library keeps this to itself, so it has no type.
   const scheduling = sendspin.AudioScheduler?.prototype as unknown as
     | { getTargetScheduledHorizonSec?: () => number }
     | undefined;
@@ -146,6 +147,7 @@ const afterNextStep = (context: AudioContext, look: () => void) => {
   const silence = context.createConstantSource();
   silence.offset.value = 0;
   silence.connect(context.destination);
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- It ends once, and only this waits for it.
   silence.onended = () => {
     clock.isAwaited = false;
     look();
@@ -156,6 +158,7 @@ const afterNextStep = (context: AudioContext, look: () => void) => {
 const looksMs = 2000;
 const steadied = new WeakSet<AudioContext>();
 const steadyClock = (scheduler: unknown, context: AudioContext) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- The library keeps this to itself, so it has no type.
   const { clockSource } = scheduler as {
     clockSource?: {
       getEstimatedTime?: (timeSec: number, nowMs: number) => number;
@@ -196,6 +199,7 @@ const openTone = (
 };
 const opened = new WeakSet<AudioContext>();
 const openRoomTone = (scheduler: unknown, context: AudioContext) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- The library keeps this to itself, so it has no type.
   const { gainNode, streamDestination } = scheduler as {
     gainNode?: AudioNode | null;
     streamDestination?: AudioNode | null;
@@ -210,6 +214,7 @@ const waitForClock = (sendspin: typeof Sendspin) => {
   const scheduling = sendspin.AudioScheduler?.prototype;
   if (batchWrapped || !scheduling) return;
   batchWrapped = true;
+  // oxlint-disable-next-line typescript/unbound-method -- It is called with its own `this` below.
   const batch = scheduling.processAudioQueue;
   scheduling.processAudioQueue = function (...args) {
     const context = this.getAudioContext();
@@ -238,6 +243,7 @@ let startWrapped = false;
 const fillWholeFrames = () => {
   if (startWrapped || typeof AudioBufferSourceNode === "undefined") return;
   startWrapped = true;
+  // oxlint-disable-next-line typescript/unbound-method -- It is called with its own `this` below.
   const start = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (
     this: AudioBufferSourceNode,
@@ -350,6 +356,7 @@ const declareRoomNeed = (room: Player) => {
   room.setRequiredLeadTimeMs(next);
   room.setMinBufferMs(next);
 };
+// oxlint-disable-next-line complexity -- Its steps belong together, and their order is the point.
 export function listen(
   on: boolean,
   watch: boolean,
@@ -452,6 +459,7 @@ export function listen(
             : declareRoomNeed(created),
         1000
       );
+      // oxlint-disable-next-line promise/no-nesting -- It goes on by itself, and nothing waits for it.
       void created.connect().catch(() => {});
       return created;
     })

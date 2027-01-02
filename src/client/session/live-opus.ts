@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- It runs for all the sound that plays, and a check in place of each `!` would cost time there. */
 import wasmUrl from "opus-encdec/dist/libopus-decoder.wasm.min.wasm?url";
 
 export type OpusDecoder = {

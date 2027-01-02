@@ -126,14 +126,17 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
       await rm(directory, { recursive: true, force: true });
     });
     while (!repack.stopped) {
+      // oxlint-disable-next-line no-await-in-loop -- looks again until the first part is there
       const playlist = await readFile(
         join(directory, "stream.m3u8"),
         "utf8"
       ).catch(() => "");
       if (playlist.includes("#EXTINF:")) {
         repack.listed = true;
+        // oxlint-disable-next-line no-await-in-loop -- looks again until the first part is there
         return `${await origin()}/${repack.token}/stream.m3u8`;
       }
+      // oxlint-disable-next-line no-await-in-loop -- looks again until the first part is there
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     throw new Error("This channel didn't start. Try again.");
@@ -162,6 +165,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
           repack.ready!,
           new Promise<never>((_, reject) => {
             signal.throwIfAborted();
+            // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- passes on the reason of who canceled, as it is
             signal.addEventListener("abort", () => reject(signal.reason), {
               once: true,
             });

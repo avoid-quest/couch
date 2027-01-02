@@ -65,6 +65,7 @@ export const environment = (): Record<string, string> =>
       .concat([["LC_ALL", "C"]])
   );
 const querySound = (args: string[]): Promise<string> =>
+  // oxlint-disable-next-line promise/avoid-new -- an error while it is set up has to refuse it as well
   new Promise((resolve, reject) => {
     if (!hasPulseTools()) {
       reject(
@@ -223,6 +224,7 @@ export function pulseSound(): SoundBackend {
         ],
         { env: environment(), stdio: ["pipe", "ignore", "ignore"] }
       );
+      // oxlint-disable-next-line promise/avoid-new -- it comes later, and something else waits for it
       const exited = new Promise<number>((resolve) => {
         child.once("error", () => resolve(-1));
         child.once("close", (code) => resolve(code ?? -1));
@@ -314,6 +316,7 @@ export function pulseRouting() {
     },
     async move(output: string) {
       for (const stream of await appStreams())
+        // oxlint-disable-next-line no-await-in-loop -- moves the sound of one program after another
         await querySound(["move-sink-input", String(stream.index), output]);
     },
     async volume(output: string, volume: number) {

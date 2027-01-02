@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-non-null-assertion -- It runs for all the sound that plays, and a check in place of each `!` would cost time there. */
 import { noStats, type LiveChunk } from "@avoid.quest/media/sync";
 
 const ms = 48;
@@ -324,6 +325,7 @@ export function createLiveHider() {
       stay();
       learn(now - frame, now, length);
     },
+    // oxlint-disable-next-line complexity -- Its steps belong together, and their order is the point.
     render(now: number, output: readonly Float32Array[]) {
       const frames = output[0]!.length;
       if (place.isSilent || place.isDying) comeBack(now);
