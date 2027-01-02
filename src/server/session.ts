@@ -182,7 +182,7 @@ export function createSession(
     entries: savedEntries,
     currentIndex: savedEntries.findIndex((entry) => entry.id === savedPlace),
   };
-  const state: SessionState = {
+  const state: SessionState & Required<Pick<SessionState, "preferences">> = {
     queue: queue.entries,
     currentEntryId: null,
     presentationId: null,
@@ -769,9 +769,9 @@ export function createSession(
           subtitles: withAdded(media.subtitles),
           ...carried(previous),
           preferences: {
-            ...state.preferences!.profile,
+            ...state.preferences.profile,
             ...(previous.speed !== undefined ? { speed: previous.speed } : {}),
-            ...state.preferences!.device,
+            ...state.preferences.device,
           },
         });
         takeChapters(media.chapters);
@@ -889,7 +889,7 @@ export function createSession(
     pendingAudioSelection = false;
     addedSubtitles = [];
     const profileId = state.activeProfile.id;
-    const preferences = { ...state.preferences!.profile };
+    const preferences = { ...state.preferences.profile };
     state.playedBy = undefined;
     state.currentEntryId = entry.id;
     const resume = reason === "undoStop" ? stopped?.player : undefined;
@@ -1005,7 +1005,7 @@ export function createSession(
             ? { paused: true }
             : {}),
           ...(isRadio(currentEntry) ? { radio: true } : {}),
-          preferences: { ...preferences, ...state.preferences!.device },
+          preferences: { ...preferences, ...state.preferences.device },
         });
         state.player = {
           ...state.player,
@@ -1135,9 +1135,9 @@ export function createSession(
           : { startPosition: position }),
         ...(isRadio(entry) ? { radio: true } : {}),
         preferences: {
-          ...state.preferences!.profile,
+          ...state.preferences.profile,
           ...(previous.speed === undefined ? {} : { speed: previous.speed }),
-          ...state.preferences!.device,
+          ...state.preferences.device,
         },
       });
       takeChapters(media.chapters);
@@ -1336,7 +1336,7 @@ export function createSession(
     saveAudioDelay(delay: number) {
       store.saveAudioDelay(delay);
       state.preferences = {
-        ...state.preferences!,
+        ...state.preferences,
         device: { audioDelay: delay },
       };
       if (
@@ -1515,7 +1515,7 @@ export function createSession(
     },
     viewing(
       profile: WatchingProfile,
-      preferences: SessionState["preferences"],
+      preferences: NonNullable<SessionState["preferences"]>,
       reset = false
     ) {
       state.activeProfile = profile;
@@ -1693,8 +1693,8 @@ export function createSession(
     enrichEntry,
     prepared(playbackId: string, media: MediaSource) {
       const preferences = {
-        ...state.preferences!.profile,
-        ...state.preferences!.device,
+        ...state.preferences.profile,
+        ...state.preferences.device,
       };
       sendPlayer({
         type: "next",
@@ -1969,9 +1969,9 @@ export function createSession(
               ? action.preferences
               : playbackDefault(chosenPlayer(), action.setting);
           if (!patch) throw new Error("Can't save this as a default.");
-          const profile = { ...state.preferences!.profile, ...patch };
+          const profile = { ...state.preferences.profile, ...patch };
           store.saveProfilePreferences(action.profileId, profile);
-          state.preferences = { ...state.preferences!, profile };
+          state.preferences = { ...state.preferences, profile };
           broadcast();
           break;
         }
@@ -1979,7 +1979,7 @@ export function createSession(
           currentPlayback(action.playbackId);
           store.saveAudioDelay(action.delay);
           state.preferences = {
-            ...state.preferences!,
+            ...state.preferences,
             device: { audioDelay: action.delay },
           };
           broadcast();

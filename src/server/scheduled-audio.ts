@@ -813,7 +813,7 @@ export function createScheduledAudio(options: {
         const [
           { source, hls, audioStream = 0, audioSelection, pictureStart },
           executable,
-        ] = await Promise.all([input, ffmpeg]).catch((error) => {
+        ] = await Promise.all([input, ffmpeg]).catch((error: unknown) => {
           input = undefined;
           throw error;
         });

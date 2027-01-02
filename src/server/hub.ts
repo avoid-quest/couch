@@ -493,7 +493,7 @@ export async function createHub(options: HubOptions) {
       options.streamingCommunityFetch
     );
   const startupOrigin = healStreamingCommunity();
-  void startupOrigin.catch((error) => {
+  void startupOrigin.catch((error: unknown) => {
     if (error !== shutdown.signal.reason)
       console.error("Couch: StreamingCommunity address check failed.", error);
   });
@@ -813,7 +813,7 @@ export async function createHub(options: HubOptions) {
         });
         playback.entered = () => assign(playback, [output], source);
         try {
-          playback.session.command({
+          void playback.session.command({
             type: "enqueue",
             entry: {
               id: SecureRandom.uuidV4Unsafe(),
@@ -2673,7 +2673,7 @@ export async function createHub(options: HubOptions) {
         ).media);
     await lookupPublic(
       new URL(media.source).hostname.replace(/^\[|\]$/g, "")
-    ).catch((error) => {
+    ).catch((error: unknown) => {
       throw error instanceof PublicNetworkError
         ? new SongRecognitionError(
             "This plays from a private address, so Couch can't listen in.",
@@ -2787,7 +2787,7 @@ export async function createHub(options: HubOptions) {
               )
                 playback.session.reload();
             },
-            (error) => {
+            (error: unknown) => {
               if (
                 playback.synced === group &&
                 stateOf(playback).player.playbackId === player.playbackId
@@ -2866,7 +2866,7 @@ export async function createHub(options: HubOptions) {
               syncMembers(playback);
               playback.groupPreparation = undefined;
             })
-            .catch((error) => {
+            .catch((error: unknown) => {
               if (isCurrent()) {
                 playback.groupPreparation = undefined;
                 relieve(playback);
@@ -2952,7 +2952,7 @@ export async function createHub(options: HubOptions) {
                 if (!goesOn) playback.session.reload(prepared, false, held);
               }
             },
-            (error) => {
+            (error: unknown) => {
               if (
                 !goesOn &&
                 !playback.synced &&
@@ -5113,7 +5113,7 @@ export async function createHub(options: HubOptions) {
           (entry) => entry.id === state.currentEntryId
         );
         if (current && channelIds.some((id) => current.source === `iptv:${id}`))
-          playback.session.command({ type: "stop" });
+          void playback.session.command({ type: "stop" });
       }
     },
     enqueue: (channel, playNow, authorize, playedBy, placement) => {
@@ -5130,7 +5130,7 @@ export async function createHub(options: HubOptions) {
       );
       if (existing) {
         if (placement && existing !== waiting[0])
-          playback.session.command(
+          void playback.session.command(
             {
               type: "move",
               entryId: existing.id,
@@ -5140,13 +5140,13 @@ export async function createHub(options: HubOptions) {
             playedBy
           );
         else if (playNow)
-          playback.session.command(
+          void playback.session.command(
             { type: "play", entryId: existing.id, fromStart: true },
             permitted,
             playedBy
           );
       } else
-        playback.session.command(
+        void playback.session.command(
           {
             type: "enqueue",
             entry: {
@@ -5224,7 +5224,7 @@ export async function createHub(options: HubOptions) {
           playedBy,
         });
       else
-        playback.session.command(
+        void playback.session.command(
           { type: "enqueue", entry, ...(placement ? { placement } : {}) },
           permitted,
           playedBy
@@ -5631,7 +5631,7 @@ export async function createHub(options: HubOptions) {
             playedBy,
           });
         else
-          session.command(
+          void session.command(
             {
               type: "enqueue",
               entry,
@@ -6204,7 +6204,7 @@ export async function createHub(options: HubOptions) {
               false,
               new Promise<void>((resolve) => afterResponse(request, resolve))
             )
-            .catch((error) =>
+            .catch((error: unknown) =>
               console.error("Couch: couldn't stop the LAN listener.", error)
             );
         if (!enabled) {
@@ -8143,10 +8143,15 @@ export async function createHub(options: HubOptions) {
           tls: { ...(await tls()), securePort: port },
         });
         if (listenPort !== port) return listener;
-        const stun = await serveLiveStun(network, port).catch((error) => {
-          console.error("Couch: live address discovery is unavailable.", error);
-          return null;
-        });
+        const stun = await serveLiveStun(network, port).catch(
+          (error: unknown) => {
+            console.error(
+              "Couch: live address discovery is unavailable.",
+              error
+            );
+            return null;
+          }
+        );
         await localRelay.setNetwork(network);
         listener.setAllowHttp(allowLanHttp);
         return {

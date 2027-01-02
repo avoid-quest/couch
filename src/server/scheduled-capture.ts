@@ -175,7 +175,7 @@ export function createScheduledCapture(
     const generation = attempt,
       input = format!,
       passed = passesPcm();
-    let lease: { path: string; release(): void } | undefined;
+    let lease: { path: string; release: () => void } | undefined;
     try {
       const selected = await ffmpeg();
       lease =
