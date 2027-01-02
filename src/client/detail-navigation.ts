@@ -259,10 +259,11 @@ export function DetailFocusRestoration() {
     if (location.pathname === "/now" && !target) return;
     if (!target && !tv) return;
     const returning = !!location.state.detailFocus;
-    const home = tv && !returning && location.pathname === "/";
+    const isOpening = tv && !returning;
+    const home = isOpening && location.pathname === "/";
     let fallbackFocus: Element | null = null;
     const restore = () => {
-      if (tv && !returning) {
+      if (isOpening) {
         const page = document.querySelector<HTMLElement>("[data-page]");
         if (page) focusPageControl(page);
         if (!document.activeElement?.matches("[data-page-first]"))
@@ -285,12 +286,12 @@ export function DetailFocusRestoration() {
     restore();
     let restoring = false;
     const observer = new MutationObserver(() => {
-      const homeEntry =
-        home && document.activeElement?.matches("[data-page-first]");
+      const isFirst =
+        isOpening && document.activeElement?.matches("[data-page-first]");
       if (
         document.activeElement !== document.body &&
         document.activeElement !== fallbackFocus &&
-        !homeEntry
+        !isFirst
       )
         return;
       restoring = true;

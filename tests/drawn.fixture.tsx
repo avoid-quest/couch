@@ -113,7 +113,7 @@ type Around = {
   shell?: Parameters<typeof standIn<ShellValue>>[0];
 };
 
-export async function draw(part: ReactNode, first: Around = {}) {
+export async function draw(part: ReactNode, first: Around = {}, at = "/") {
   let around: Around = { part, ...first };
   const place = document.createElement("div");
   document.body.append(place);
@@ -122,7 +122,7 @@ export async function draw(part: ReactNode, first: Around = {}) {
   const credentials = { origin: "", token: "token" };
   const router = createRouter({
     routeTree: createRootRoute(),
-    history: createMemoryHistory(),
+    history: createMemoryHistory({ initialEntries: [at] }),
   });
   const render = () =>
     act(async () => {
