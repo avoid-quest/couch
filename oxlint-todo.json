@@ -51,7 +51,6 @@
     "src/server/session.ts"
   ],
   "no-console": [
-    "app/main.ts",
     "src/client/session/capture-audio.ts",
     "src/client/session/live-feed.ts",
     "src/client/session/live-player.ts",
@@ -62,7 +61,6 @@
     "src/server/scheduled-audio.ts"
   ],
   "no-empty-function": [
-    "app/main.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
     "src/client/session/native-audio.ts",
@@ -289,7 +287,6 @@
     "src/server/hub.ts"
   ],
   "typescript/consistent-type-assertions": [
-    "app/main.ts",
     "src/server/airplay.ts",
     "src/server/audio-worker.ts",
     "src/server/helpers.ts",
@@ -305,7 +302,6 @@
     "tests/ts-repack.test.ts"
   ],
   "typescript/no-base-to-string": [
-    "app/main.ts",
     "src/server/audio-worker.ts",
     "src/server/scheduled-audio.ts"
   ],
@@ -313,7 +309,6 @@
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-meaningless-void-operator": [
-    "app/main.ts",
     "src/client/session/parts.ts",
     "src/server/hub.ts"
   ],
@@ -321,7 +316,6 @@
     "src/server/audio-worker.ts"
   ],
   "typescript/no-non-null-assertion": [
-    "app/main.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live-video.ts",
     "src/client/session/live.ts",
@@ -354,7 +348,6 @@
     "src/server/hub.ts"
   ],
   "typescript/no-unsafe-argument": [
-    "app/main.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
@@ -366,7 +359,6 @@
     "tests/live-player.test.ts"
   ],
   "typescript/no-unsafe-assignment": [
-    "app/main.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live.ts",
     "src/client/session/sendspin.ts",
@@ -379,7 +371,6 @@
     "src/shared/audio-settings.ts"
   ],
   "typescript/no-unsafe-member-access": [
-    "app/main.ts",
     "src/client/session/capture-audio-worker.ts",
     "src/client/session/live.ts",
     "src/server/audio-worker.ts",
@@ -388,7 +379,6 @@
     "src/server/scheduled-audio.ts"
   ],
   "typescript/no-unsafe-return": [
-    "app/main.ts",
     "src/client/session/sendspin.ts"
   ],
   "typescript/prefer-promise-reject-errors": [
@@ -399,11 +389,7 @@
     "src/server/source-preparation.ts"
   ],
   "typescript/require-await": [
-    "app/main.ts",
     "src/server/hub.ts"
-  ],
-  "typescript/restrict-template-expressions": [
-    "app/main.ts"
   ],
   "typescript/switch-exhaustiveness-check": [
     "src/client/session/live-feed.ts",
@@ -411,7 +397,6 @@
     "src/server/session.ts"
   ],
   "typescript/use-unknown-in-catch-callback-variable": [
-    "app/main.ts",
     "src/client/session/live-player.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts"
@@ -449,7 +434,6 @@
     "src/shared/live-need.ts"
   ],
   "unicorn/no-await-expression-member": [
-    "app/main.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/pass-through.ts",
