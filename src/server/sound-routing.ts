@@ -3,7 +3,9 @@ import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
+import { present } from "../shared/present";
 import type {
   SavedSoundProfile,
   SoundInventory,
@@ -32,7 +34,7 @@ function pactlSubscribe(
 ): { stop: () => void } {
   if (!hasPulseTools()) {
     queueMicrotask(onExit);
-    return { stop() {} };
+    return { stop: constVoid };
   }
   const child = spawn("/usr/bin/pactl", ["subscribe"], {
     env: environment(),
@@ -61,7 +63,7 @@ export const soundRaised = (
 ) =>
   !after.muted &&
   after.volume !== null &&
-  before?.volume != null &&
+  typeof before?.volume === "number" &&
   (after.volume > before.volume || before.muted);
 
 export function createSoundRouting(options: Options) {
@@ -155,7 +157,7 @@ export function createSoundRouting(options: Options) {
         ? profileFor(inventory, sink.id)
         : null;
     if (missingProfile) options.save(sink.id, missingProfile);
-    if (inventory.defaultOutput !== selected) await backend.default(selected!);
+    if (inventory.defaultOutput !== selected) await backend.default(sink.id);
     const observed = await backend.route();
     if (closed) return;
     if (observed && observed !== selected) {
@@ -233,7 +235,8 @@ export function createSoundRouting(options: Options) {
       }
       authorize();
       await backend.default(name);
-      if ((await backend.inventory()).defaultOutput !== name)
+      const { defaultOutput } = await backend.inventory();
+      if (defaultOutput !== name)
         throw new ControllerError(
           "The sound didn't move there. Try again.",
           503
@@ -242,9 +245,9 @@ export function createSoundRouting(options: Options) {
       options.save(name, profileFor(inventory, name));
       selected = name;
     } catch (error) {
-      if (previous) await backend.move(previous).catch(() => {});
+      if (previous) await backend.move(previous).catch(constVoid);
       if (inventory.defaultOutput)
-        await backend.default(inventory.defaultOutput).catch(() => {});
+        await backend.default(inventory.defaultOutput).catch(constVoid);
       throw error;
     } finally {
       changing = false;
@@ -370,17 +373,21 @@ export function createSoundRouting(options: Options) {
             updated = await backend.inventory();
           }
           authorize();
-          const sink = updated.outputs.find(
-            (one) =>
-              one.card === requested.card && one.availability !== "unavailable"
-          )!;
+          const sink = present(
+            updated.outputs.find(
+              (one) =>
+                one.card === requested.card &&
+                one.availability !== "unavailable"
+            ),
+            "A speaker on that card"
+          );
           await select(sink.id, updated, authorize);
         } catch (error) {
           if (previous)
-            await backend.profile(previous.card, previous.id).catch(() => {});
-          if (selected) await backend.move(selected).catch(() => {});
+            await backend.profile(previous.card, previous.id).catch(constVoid);
+          if (selected) await backend.move(selected).catch(constVoid);
           if (inventory.defaultOutput)
-            await backend.default(inventory.defaultOutput).catch(() => {});
+            await backend.default(inventory.defaultOutput).catch(constVoid);
           throw error;
         } finally {
           changing = false;
