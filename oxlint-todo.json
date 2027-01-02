@@ -54,7 +54,6 @@
     "src/server/session.ts"
   ],
   "no-console": [
-    "app/live-output.ts",
     "app/main.ts",
     "app/native-input-process.ts",
     "src/client/session/capture-audio.ts",
@@ -340,7 +339,6 @@
   ],
   "typescript/no-non-null-assertion": [
     "app/capture.ts",
-    "app/live-output.ts",
     "app/main.ts",
     "app/native-capture.ts",
     "app/native-input-process.ts",
@@ -428,7 +426,6 @@
     "src/server/hub.ts"
   ],
   "typescript/restrict-template-expressions": [
-    "app/live-output.ts",
     "app/main.ts",
     "app/native-capture.ts"
   ],
