@@ -56,8 +56,8 @@ export function PlayerPicture({
       ref={showPicture}
       data-player-surface
       aria-label={title ? `Player: ${title}` : "Player"}
-      className="player-video absolute inset-0"
-      signClassName="bg-(--player-surface) text-base text-white"
+      className="absolute inset-0"
+      signClassName="bg-(--player-surface) text-on-media"
       keys={tvPresentation ? (osd ? "remote" : "letters") : "keyboard"}
       canPause={canTogglePaused}
       canSeek={seeks}

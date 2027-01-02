@@ -127,8 +127,8 @@ export function SettingsNav({
                 variant="ghost"
                 className={
                   index
-                    ? "text-foreground h-auto min-h-14 w-full justify-start gap-4 rounded-none px-0 text-sm font-medium"
-                    : "h-control-lg text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground w-full justify-start gap-3 rounded-md px-3.5 text-sm font-normal"
+                    ? "text-foreground h-auto min-h-14 w-full justify-start rounded-none px-0"
+                    : "h-control-lg text-muted-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground w-full justify-start px-3.5"
                 }
                 data-settings-page={id}
                 data-page-first={

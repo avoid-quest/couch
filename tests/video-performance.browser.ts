@@ -64,7 +64,11 @@ const until = async (ready: () => boolean) => {
 };
 
 const playingVideo = () =>
-  [...document.querySelectorAll<HTMLVideoElement>(".player-video video")].find(
+  [
+    ...document.querySelectorAll<HTMLVideoElement>(
+      "[data-player-surface] video"
+    ),
+  ].find(
     ({ currentTime, paused, readyState }) =>
       readyState >= 3 && currentTime > 0 && !paused
   );

@@ -82,7 +82,7 @@ export function PlayerSummary({
       >
         {title && <BigTitle title={title}>{linkedTitle}</BigTitle>}
         {byline && (
-          <p className="text-muted-foreground text-base [overflow-wrap:anywhere]">
+          <p className="text-muted-foreground text-base wrap-anywhere">
             {byline}
           </p>
         )}

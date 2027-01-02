@@ -35,7 +35,7 @@ function SourceLink({
       className="border-border/60 flex min-h-16 items-center gap-6 border-b py-3"
       to={settingsPages[page].path}
     >
-      <span className="grid min-w-0 flex-1 gap-0.5 [overflow-wrap:anywhere]">
+      <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
         <span className="text-body font-medium">
           {settingsPages[page].label}
         </span>

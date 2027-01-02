@@ -38,7 +38,7 @@ export function ChaptersTool({
       trigger={
         <Button
           variant="ghost"
-          className="min-w-0 shrink gap-1 px-2 font-normal max-md:hidden"
+          className="min-w-0 shrink px-2 max-md:hidden"
           title="Chapters"
         >
           <span className="truncate">
@@ -52,12 +52,12 @@ export function ChaptersTool({
         {chapters.map((chapter, index) => (
           <MediaRow
             key={chapter.startSec}
-            className="side-row"
+            data-side-row
             active={index === now}
             title={chapterName(chapters, index) ?? ""}
             subtitle={formatMediaDuration(chapter.startSec)}
             artwork={
-              <span className="grid h-15 w-26.5 place-items-center overflow-hidden rounded-sm bg-white/5">
+              <span className="bg-on-media/5 grid h-15 w-26.5 place-items-center overflow-hidden rounded-sm">
                 <PlaybackThumbnail
                   playbackId={playbackId}
                   second={chapter.startSec + 2}

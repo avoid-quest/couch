@@ -125,7 +125,7 @@ function SubtitleUpload({
     <div className="grid gap-2">
       <Button
         variant="ghost"
-        className="-mx-2.5 justify-start font-normal"
+        className="-mx-2.5 justify-start"
         disabled={disabled || isPending || !playbackId}
         onClick={() => fileInput.current?.click()}
       >

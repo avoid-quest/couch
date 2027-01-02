@@ -63,8 +63,8 @@ function Told({
 }) {
   return (
     <div
-      data-player-status
-      className={osd ? "player-status" : "flex items-start gap-2 text-sm"}
+      data-player-status={osd ? "over" : ""}
+      className={osd ? undefined : "flex items-start gap-2 text-sm"}
     >
       {busy && (
         <Spinner
@@ -98,12 +98,6 @@ export function PlayerStatus() {
   if (player?.status === "error" || player?.status === "unavailable")
     return <Broken playing={playing} why={status.detail} />;
   if (osd && stalls(player))
-    return (
-      <LoadingSign
-        data-player-status
-        className="player-status"
-        label={status.label}
-      />
-    );
+    return <LoadingSign data-player-status="over" label={status.label} />;
   return <Told status={status} osd={osd} isCounting={!!retry} />;
 }

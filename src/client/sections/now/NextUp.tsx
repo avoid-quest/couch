@@ -44,7 +44,7 @@ export function NextUp({
       data-next-up
       variant="ghost"
       aria-label={`Next: ${next.title}`}
-      className="player-next-up text-foreground h-auto w-[min(22rem,calc(100%-2*var(--gutter)))] justify-start gap-3 rounded-md p-2 text-left font-normal whitespace-normal"
+      className="text-foreground h-auto w-[min(22rem,calc(100%-2*var(--gutter)))] justify-start p-2 text-left whitespace-normal"
       onClick={() => {
         if (player.playbackId)
           void run({ type: "next", playbackId: player.playbackId });
@@ -55,7 +55,7 @@ export function NextUp({
         thumbnail={next.thumbnail}
         images={next.images}
         aria-hidden="true"
-        className="[--cover-h:4rem] [--cover-w:7rem]"
+        className="cover-h-16 cover-w-28"
       >
         <MediaArtwork
           thumbnail={next.thumbnail}
