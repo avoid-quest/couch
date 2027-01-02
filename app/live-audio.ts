@@ -191,14 +191,14 @@ export function createLiveAudio(
             error,
             ...(uploadId ? { uploadId } : {}),
           });
-        if (!uploadId) state.stop();
+        if (!uploadId) void state.stop();
       };
       const wait = (request: number) =>
         new Promise<AudioCaptureFormat | undefined>((resolve, reject) => {
           const timer = setTimeout(() => {
             waiting.delete(request);
             reject(new Error("The audio capture did not respond."));
-            state.stop();
+            void state.stop();
           }, 5000);
           waiting.set(request, { resolve, reject, timer });
         });
@@ -243,7 +243,7 @@ export function createLiveAudio(
         inPlace: boolean,
         main: boolean
       ) => {
-        if (main && !inPlace) state.stop();
+        if (main && !inPlace) void state.stop();
       };
       const ownerGone = () => state.stop();
       const state: Active = {

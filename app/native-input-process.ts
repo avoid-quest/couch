@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 
+import type { ParentPort } from "electron";
+
 import { isNativeChannelMap } from "../src/shared/audio-settings";
 import type {
   AudioCaptureFormat,
@@ -189,19 +191,14 @@ export type ReaderReply =
       error?: string;
     };
 
-type ParentPort = {
-  postMessage(message: ReaderReply): void;
-  on(
-    event: "message",
-    listener: (event: { data: ReaderRequest }) => void
-  ): void;
+type CorePort = Pick<ParentPort, "on"> & {
+  postMessage: (message: ReaderReply) => void;
 };
-const parent = (process as NodeJS.Process & { parentPort?: ParentPort })
-  .parentPort;
+const parent: CorePort | undefined = process.parentPort;
 if (parent) {
   const aborted = new AbortController();
   let reader: ReturnType<typeof readNativeInput> | undefined;
-  parent.on("message", ({ data }) => {
+  parent.on("message", ({ data }: { data: ReaderRequest }) => {
     if (data.type === "open") {
       reader = readNativeInput(
         data.executable,

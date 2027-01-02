@@ -13,8 +13,8 @@ const outputThread = "AudioOutputDevi";
 type Thread = { pid: string; tid: string; name: string; realTime: boolean };
 export type LinuxSystem = {
   proc: string;
-  run(file: string, args: string[]): Promise<unknown>;
-  runSync(file: string, args: string[]): unknown;
+  run: (file: string, args: string[]) => Promise<unknown>;
+  runSync: (file: string, args: string[]) => unknown;
 };
 const linux: LinuxSystem = {
   proc: "/proc",
