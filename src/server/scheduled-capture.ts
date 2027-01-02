@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import type { Readable, Writable } from "node:stream";
+import { Readable } from "node:stream";
 
 import { serverNowUs } from "@sonn-audio/node-sendspin";
 
@@ -49,10 +49,13 @@ const wireRate = 48_000;
 const stuckMs = 5000;
 const joinUs = 1000;
 
+const blockUs = ({ pcm, channels, sampleRate }: CaptureAudioPacket) =>
+  Math.round((pcm.length / channels / sampleRate) * 1e6);
+
 function stereoPcm16({ pcm, channels }: CaptureAudioPacket) {
   const samples = new Int16Array((pcm.length / channels) * 2);
   for (let i = 0; i < samples.length; i++) {
-    const value = Math.round(pcm[channels === 1 ? i >> 1 : i]! * 32_768);
+    const value = Math.round((pcm[channels === 1 ? i >> 1 : i] ?? 0) * 32_768);
     samples[i] = Math.max(-32_768, Math.min(32_767, value));
   }
   return Buffer.from(samples.buffer);
@@ -83,7 +86,7 @@ export function createScheduledCapture(
     movedAt = 0;
   let behindUs: number | undefined;
   let anchors: { offset: number; at: number; cut: boolean }[] = [];
-  const passesPcm = () => !relaxed && format!.sampleRate === wireRate;
+  const passesPcm = () => !relaxed && format?.sampleRate === wireRate;
   const emit = (event: Event) => {
     for (const listener of listeners.keys()) listener(event);
   };
@@ -99,14 +102,15 @@ export function createScheduledCapture(
     failed(error);
   };
   const anchorAt = (offset: number) =>
-    anchors.findLast((block) => block.offset <= offset + 1) ?? anchors[0]!;
+    anchors.findLast((block) => block.offset <= offset + 1) ?? anchors[0];
   const cutAfter = (offset: number) =>
     anchors.find((block) => block.cut && block.offset > offset + 1)?.offset ??
     Infinity;
   const feed = () => {
     if (child && waiting.length && performance.now() - movedAt > stuckMs)
       return fail("The capture encoder cannot keep up with audio.");
-    const us = 1e6 / format!.sampleRate,
+    if (!format) return;
+    const us = 1e6 / format.sampleRate,
       encoded: Wire[] = passesPcm() ? ["opus"] : ["opus", "pcm"],
       latestUs = Math.max(
         ...[...listeners.values()].flatMap((playsUs) => encoded.map(playsUs))
@@ -114,18 +118,26 @@ export function createScheduledCapture(
       keptUs = latestUs === -Infinity ? 1e6 : latestUs;
     const endUs = ({ pcm, channels, capturedAtUs }: CaptureAudioPacket) =>
       capturedAtUs + (pcm.length / channels) * us;
-    while (waiting.length > 1 && endUs(waiting[0]!) + keptUs <= serverNowUs()) {
+    while (waiting.length > 1) {
+      const first = waiting[0];
+      if (!first || endUs(first) + keptUs > serverNowUs()) break;
       behindUs ??= encodedUs;
       waiting = waiting.slice(encodedUs - behindUs > aheadUs ? -1 : 1);
     }
-    while (child && waiting.length && fedFrames * us - encodedUs < aheadUs) {
-      const { pcm, channels, capturedAtUs, samplePosition } = waiting.shift()!;
+    while (
+      child?.stdin &&
+      waiting.length &&
+      fedFrames * us - encodedUs < aheadUs
+    ) {
+      const next = waiting.shift();
+      if (!next) break;
+      const { pcm, channels, capturedAtUs, samplePosition } = next;
       anchors.push({
         offset: fedFrames * us,
         at: capturedAtUs,
         cut: fedFrames > 0 && samplePosition !== fedTo,
       });
-      child.stdin!.write(
+      child.stdin.write(
         Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength)
       );
       fedFrames += pcm.length / channels;
@@ -171,16 +183,17 @@ export function createScheduledCapture(
     send();
   };
   const start = async () => {
+    const input = format;
+    if (!input) return;
     starting = true;
     const generation = attempt,
-      input = format!,
       passed = passesPcm();
     let lease: { path: string; release: () => void } | undefined;
     try {
       const selected = await ffmpeg();
       lease =
         typeof selected === "string"
-          ? { path: selected, release() {} }
+          ? { path: selected, release: () => undefined }
           : selected;
       if (closed || error || generation !== attempt) return;
       const process = (child = spawn(
@@ -237,7 +250,9 @@ export function createScheduledCapture(
       childStarted?.(process);
       process.once("close", lease.release);
       lease = undefined;
-      if (!process.stdout) return;
+      const { stdout, stderr, stdin } = process;
+      const pcmPipe = process.stdio[3];
+      if (!stdout || !stderr || !stdin) return;
       let opusOffset = 0,
         pcmOffset = 0,
         diagnostic = "",
@@ -249,7 +264,9 @@ export function createScheduledCapture(
         data: Buffer
       ) => {
         if (child !== process) return;
-        const { offset: from, at } = anchorAt(offset);
+        const anchor = anchorAt(offset);
+        if (!anchor) return;
+        const { offset: from, at } = anchor;
         if (cutAfter(offset) >= offset + duration - 1 || wire === "pcm")
           emit({
             type: "chunk",
@@ -271,7 +288,7 @@ export function createScheduledCapture(
         if (trim) opusOffset = (-trim / 48_000) * 1e6;
         output("opus", opusOffset, opusDuration(packet), packet);
       });
-      process.stdout!.on("data", (data: Buffer) => {
+      stdout.on("data", (data: Buffer) => {
         if (child !== process) return;
         try {
           packets(data);
@@ -283,24 +300,25 @@ export function createScheduledCapture(
           );
         }
       });
-      (process.stdio[3] as Readable).on("data", (bytes: Buffer) => {
-        if (child !== process) return;
-        pcm = Buffer.concat([pcm, bytes]);
-        for (;;) {
-          const frames = Math.min(
-            pcmMs * 48,
-            Math.ceil((cutAfter(pcmOffset) - pcmOffset) * 0.048)
-          );
-          if (pcm.length < frames * 4) break;
-          const data = ownMemory(pcm.subarray(0, frames * 4));
-          pcm = pcm.subarray(frames * 4);
-          output("pcm", pcmOffset, (frames / 48) * 1000, data);
-        }
-      });
-      process.stderr!.on("data", (data) => {
+      if (pcmPipe instanceof Readable)
+        pcmPipe.on("data", (bytes: Buffer) => {
+          if (child !== process) return;
+          pcm = Buffer.concat([pcm, bytes]);
+          for (;;) {
+            const frames = Math.min(
+              pcmMs * 48,
+              Math.ceil((cutAfter(pcmOffset) - pcmOffset) * 0.048)
+            );
+            if (pcm.length < frames * 4) break;
+            const data = ownMemory(pcm.subarray(0, frames * 4));
+            pcm = pcm.subarray(frames * 4);
+            output("pcm", pcmOffset, (frames / 48) * 1000, data);
+          }
+        });
+      stderr.on("data", (data) => {
         diagnostic = (diagnostic + String(data)).slice(-1024);
       });
-      (process.stdin as Writable).on("error", () => {
+      stdin.on("error", () => {
         if (child === process)
           fail("The capture encoder stopped accepting audio.");
       });
@@ -308,7 +326,7 @@ export function createScheduledCapture(
         if (child === process)
           fail(`The capture encoder stopped. ${diagnostic.trim()}`);
       });
-      process.stdin!.write(captureWaveHeader(input.sampleRate, input.channels));
+      stdin.write(captureWaveHeader(input.sampleRate, input.channels));
       movedAt = performance.now();
       feed();
     } catch (reason) {
@@ -334,8 +352,6 @@ export function createScheduledCapture(
           const old = child;
           child = undefined;
           old?.kill("SIGKILL");
-          const blockUs = ({ pcm, channels, sampleRate }: CaptureAudioPacket) =>
-            Math.round((pcm.length / channels / sampleRate) * 1e6);
           const longerUs = format ? blockUs(packet) - blockUs(format) : 0;
           format = packet;
           sequence = -1;
@@ -348,9 +364,11 @@ export function createScheduledCapture(
           starting = false;
           emit({ type: "reset", longerUs });
         }
+        const activeFormat = format;
         if (
-          packet.sampleRate !== format!.sampleRate ||
-          packet.channels !== format!.channels
+          !activeFormat ||
+          packet.sampleRate !== activeFormat.sampleRate ||
+          packet.channels !== activeFormat.channels
         )
           throw new Error("Capture format changed without a new generation.");
         const gap = packet.samplePosition - nextSample;
@@ -375,7 +393,7 @@ export function createScheduledCapture(
         nextSample =
           packet.samplePosition + packet.pcm.length / packet.channels;
         if (!waiting.length) movedAt = performance.now();
-        if (passesPcm()) blocks.forEach(passPcm);
+        if (passesPcm()) for (const block of blocks) passPcm(block);
         waiting.push(...blocks);
         if (!child && !starting) void start();
         feed();
@@ -392,10 +410,11 @@ export function createScheduledCapture(
       playsUs: (wire: Wire) => number = () => Infinity
     ) {
       listeners.set(listener, playsUs);
-      if (error)
+      const currentError = error;
+      if (currentError)
         queueMicrotask(() => {
           if (listeners.has(listener))
-            listener({ type: "error", error: error! });
+            listener({ type: "error", error: currentError });
         });
       return () => {
         listeners.delete(listener);

@@ -41,16 +41,17 @@ export function oggPackets(onPacket: (packet: Buffer) => void) {
   };
 }
 
+const brokenTs = () => new Error("FFmpeg sent a broken MPEG-TS stream.");
+
 export function tsOpusPackets(
   pid: number,
   onPacket: (packet: Buffer, trim: number) => void
 ) {
   let pending: Buffer = Buffer.alloc(0);
   let payload: Buffer = Buffer.alloc(0);
-  const broken = () => new Error("FFmpeg sent a broken MPEG-TS stream.");
   const accessUnits = () => {
     while (payload.length >= 2) {
-      if (payload.readUInt16BE(0) >> 5 !== 0x3ff) throw broken();
+      if (payload.readUInt16BE(0) >> 5 !== 0x3ff) throw brokenTs();
       const flags = payload[1]!;
       let at = 2,
         size = 0,
@@ -76,16 +77,16 @@ export function tsOpusPackets(
   return (data: Buffer) => {
     pending = pending.length ? Buffer.concat([pending, data]) : data;
     for (; pending.length >= 188; pending = pending.subarray(188)) {
-      if (pending[0] !== 0x47) throw broken();
+      if (pending[0] !== 0x47) throw brokenTs();
       if ((((pending[1]! & 0x1f) << 8) | pending[2]!) !== pid) continue;
       const control = (pending[3]! >> 4) & 3;
       if (!(control & 1)) continue;
       let at = control & 2 ? 5 + pending[4]! : 4;
       if (pending[1]! & 0x40) {
-        if (payload.length || pending.readUIntBE(at, 3) !== 1) throw broken();
+        if (payload.length || pending.readUIntBE(at, 3) !== 1) throw brokenTs();
         at += 9 + pending[at + 8]!;
       }
-      if (at > 188) throw broken();
+      if (at > 188) throw brokenTs();
       payload = Buffer.concat([payload, pending.subarray(at, 188)]);
       accessUnits();
     }
