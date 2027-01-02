@@ -17,7 +17,7 @@ import { serve } from "../src/server/http";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import { percentile, writeEvidence } from "./evidence";
-import { textIn, present, fetching } from "./values.fixture";
+import { textIn, present, fetching, firstOf } from "./values.fixture";
 
 void test(
   "shared HTTP and HTTPS keep-alive responses retain plain HTTP latency",
@@ -366,7 +366,8 @@ void test(
   async (t) => {
     const { core, port, connect } = await soundServer(t);
     const markOf = async (scheme: "ws" | "wss", device: string) => {
-      const [response] = await once(connect(scheme, device), "upgrade");
+      const response = await firstOf(once(connect(scheme, device), "upgrade"));
+      assert.ok(response instanceof http.IncomingMessage);
       const filter = `sport = :${port} and dport = :${response.socket.localPort}`;
       return () =>
         /tos:\S+/u.exec(

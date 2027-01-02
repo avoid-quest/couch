@@ -19,6 +19,7 @@ import {
   answerTo,
   statusOf,
   bodyOf,
+  jsonIn,
 } from "./values.fixture";
 
 async function readConnection(response: Response) {
@@ -243,8 +244,8 @@ void test(
     const socket = f.ws(token);
     const ready = Promise.withResolvers<void>();
     socket.on("message", (data) => {
-      const message: { type: string } = JSON.parse(textIn(data));
-      if (message.type === "playback") ready.resolve();
+      const { type } = jsonIn<{ type: string }>(textIn(data));
+      if (type === "playback") ready.resolve();
     });
     await ready.promise;
     const controller = await readToken(

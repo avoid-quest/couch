@@ -24,12 +24,13 @@ import { playbackMediaId } from "../src/server/progress";
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
+import type { SavedPlaylist } from "../src/shared/playlists";
 import type {
   Action,
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { present, closed, listening, never } from "./values.fixture";
+import { present, closed, listening, never, bodyOf } from "./values.fixture";
 import { onMessage } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),
@@ -147,7 +148,10 @@ async function fixture(
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
-      const result = await response.json();
+      const result = await bodyOf<{
+        error?: string;
+        playlist?: SavedPlaylist;
+      }>(response);
       if (!response.ok) throw new Error(result.error);
       return result;
     },
@@ -1677,7 +1681,8 @@ void test("a saved list plays on several Devices, and next in Up next", async ()
   try {
     await f.play(f.phone, "first", phoneId);
     await f.phone.command({ type: "enqueue", entry: f.entry("last") });
-    const { playlist } = await f.rest("/api/playlists", { name: "List" });
+    const saved = await f.rest("/api/playlists", { name: "List" });
+    const playlist = present(saved.playlist);
     const load = (mode: string, on = "") =>
       f.rest(`/api/playlists/${playlist.id}/load${on}`, {
         mode,

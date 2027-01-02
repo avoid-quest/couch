@@ -568,14 +568,7 @@
     "app/main.ts",
     "app/native-capture.ts",
     "src/server/audio-worker.ts",
-    "src/server/scheduled-audio.ts",
-    "tests/animesaturn.integration.ts",
-    "tests/animeunity.integration.ts",
-    "tests/player-performance.browser.ts",
-    "tests/queue-played.test.tsx",
-    "tests/song-recognition.test.ts",
-    "tests/source-preparation.test.ts",
-    "tests/ui-audit.browser.tsx"
+    "src/server/scheduled-audio.ts"
   ],
   "typescript/no-deprecated": [
     "src/server/scheduled-audio.ts",
@@ -654,21 +647,7 @@
     "src/server/scheduled-audio.ts",
     "src/server/sendspin.ts",
     "src/server/sound-pulse.ts",
-    "tests/airplay.integration.ts",
-    "tests/capture-upload.integration.ts",
-    "tests/executable.fixture.ts",
-    "tests/live-audience.integration.ts",
-    "tests/live-hider.test.ts",
-    "tests/live-ice.integration.ts",
-    "tests/live-player.test.ts",
-    "tests/live-stream.integration.ts",
-    "tests/package-hooks.test.ts",
-    "tests/public-media-proxy.integration.ts",
-    "tests/remote-updates.integration.ts",
-    "tests/server-selection.integration.ts",
-    "tests/song-recognition.test.ts",
-    "tests/tv-diagnose.integration.ts",
-    "tests/video-performance.browser.ts"
+    "tests/live-player.test.ts"
   ],
   "typescript/no-unsafe-assignment": [
     "app/main.ts",
@@ -686,42 +665,10 @@
     "src/server/sendspin.ts",
     "src/server/sound-pulse.ts",
     "src/server/sound-routing.ts",
-    "src/shared/audio-settings.ts",
-    "tests/anime-sources.integration.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/capture-upload.integration.ts",
-    "tests/executable.fixture.ts",
-    "tests/history-selection.integration.ts",
-    "tests/http-latency.integration.ts",
-    "tests/http-shutdown.integration.ts",
-    "tests/identify-song.integration.ts",
-    "tests/lan-http.integration.ts",
-    "tests/live-audience.integration.ts",
-    "tests/live-hider.test.ts",
-    "tests/live-relay.integration.ts",
-    "tests/live-stun.integration.ts",
-    "tests/music-search.integration.ts",
-    "tests/package-hooks.test.ts",
-    "tests/radio-archives.test.ts",
-    "tests/renderer-status.test.ts",
-    "tests/renderer.test.ts",
-    "tests/server-selection.integration.ts",
-    "tests/song-recognition.test.ts",
-    "tests/spotify.test.ts",
-    "tests/tv-diagnose.integration.ts",
-    "tests/tv-health.integration.ts",
-    "tests/video-performance.browser.ts",
-    "tests/youtube-catalog.integration.ts",
-    "tests/youtube.fixture.ts"
+    "src/shared/audio-settings.ts"
   ],
   "typescript/no-unsafe-call": [
-    "src/server/sendspin.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/history-selection.integration.ts",
-    "tests/package-hooks.test.ts",
-    "tests/public-network.integration.ts",
-    "tests/sendspin-route.test.ts",
-    "tests/tv-diagnose.integration.ts"
+    "src/server/sendspin.ts"
   ],
   "typescript/no-unsafe-member-access": [
     "app/main.ts",
@@ -734,42 +681,13 @@
     "src/server/capture-ingest.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/sendspin.ts",
-    "tests/anime-sources.integration.ts",
-    "tests/audio-authorization.integration.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/history-selection.integration.ts",
-    "tests/http-latency.integration.ts",
-    "tests/http-shutdown.integration.ts",
-    "tests/live-audience.integration.ts",
-    "tests/live-stun.integration.ts",
-    "tests/music-search.integration.ts",
-    "tests/package-hooks.test.ts",
-    "tests/public-media-proxy.integration.ts",
-    "tests/public-network.integration.ts",
-    "tests/queue-played.test.tsx",
-    "tests/renderer-status.test.ts",
-    "tests/sendspin-route.test.ts",
-    "tests/server-selection.integration.ts",
-    "tests/song-recognition.test.ts",
-    "tests/tv-diagnose.integration.ts",
-    "tests/tv-health.integration.ts",
-    "tests/video-performance.browser.ts",
-    "tests/youtube-catalog.integration.ts"
+    "src/server/sendspin.ts"
   ],
   "typescript/no-unsafe-return": [
     "app/main.ts",
     "src/client/session/sendspin.ts",
     "src/server/fx.ts",
-    "src/server/sound-pulse.ts",
-    "tests/capture-format.test.ts",
-    "tests/executable.fixture.ts",
-    "tests/lan-name-hub.integration.ts",
-    "tests/playback-logging.integration.ts",
-    "tests/renderer-status.test.ts",
-    "tests/server-selection.integration.ts",
-    "tests/tv-diagnose.integration.ts",
-    "tests/video-performance.browser.ts"
+    "src/server/sound-pulse.ts"
   ],
   "typescript/only-throw-error": [
     "src/server/hub.ts"
@@ -860,9 +778,7 @@
     "src/server/pass-through.ts",
     "src/server/sound-routing.ts",
     "src/server/source-preparation.ts",
-    "src/server/ts-repack.ts",
-    "tests/newest.test.ts",
-    "tests/playlist-entries.test.ts"
+    "src/server/ts-repack.ts"
   ],
   "unicorn/no-object-as-default-parameter": [
     "src/shared/tone.ts"

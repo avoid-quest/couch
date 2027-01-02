@@ -80,7 +80,13 @@ function redirect(
   };
   const run = (file: string, args: string[], ...rest: unknown[]) => {
     const [command, argv] = argumentsFor(file, args);
-    const child = Reflect.apply(execFile, cp, [command, argv, ...rest]);
+    const child: unknown = Reflect.apply(execFile, cp, [
+      command,
+      argv,
+      ...rest,
+    ]);
+    if (!(child instanceof cp.ChildProcess))
+      throw new Error("No process was started.");
     return command !== file ? record(child) : child;
   };
   Object.assign(cp, { spawn: start, execFile: run });

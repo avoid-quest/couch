@@ -25,10 +25,14 @@ test("Mac update metadata merges architectures and the updater selects the match
     Bun.resolveSync("electron-builder/package.json", import.meta.dir)
   );
   const builder = dirname(require.resolve("app-builder-lib/package.json"));
-  const { writeUpdateInfoFiles } = require(
-    join(builder, "out/publish/updateInfoBuilder.js")
-  );
-  const { load } = createRequire(join(builder, "package.json"))("js-yaml");
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- The builder keeps this to itself, so it has no type.
+  const updateInfo: {
+    writeUpdateInfoFiles: (tasks: object[], packager: object) => Promise<void>;
+  } = require(join(builder, "out/publish/updateInfoBuilder.js"));
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- This is the builder's own copy, found by its address, so it has no type.
+  const yaml: {
+    load: (text: string) => { files: { sha512: string; url: string }[] };
+  } = createRequire(join(builder, "package.json"))("js-yaml");
   const { MacUpdater } = await import("electron-updater/out/MacUpdater.js");
   class MacFiles extends MacUpdater {
     static forArch(files: ResolvedUpdateFileInfo[], isArm: boolean) {
@@ -63,19 +67,17 @@ test("Mac update metadata merges architectures and the updater selects the match
           sha512: `hash-${index}`,
         },
       }));
-      await writeUpdateInfoFiles(tasks, {
+      await updateInfo.writeUpdateInfoFiles(tasks, {
         emitArtifactCreated: () => Promise.resolve(),
       });
-      const info = load(await readFile(file, "utf8"));
-      expect(
-        info.files.map((entry: { url: string }) => entry.url).toSorted()
-      ).toEqual(expected.toSorted());
-      const files = info.files.map(
-        (entry: { url: string; sha512: string }) => ({
-          url: new URL(entry.url, "https://example.com/"),
-          info: entry,
-        })
+      const info = yaml.load(await readFile(file, "utf8"));
+      expect(info.files.map((entry) => entry.url).toSorted()).toEqual(
+        expected.toSorted()
       );
+      const files = info.files.map((entry) => ({
+        url: new URL(entry.url, "https://example.com/"),
+        info: entry,
+      }));
       for (const [arm, arch] of [
         [false, "x64"],
         [true, "arm64"],

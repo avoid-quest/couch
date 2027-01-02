@@ -47,7 +47,8 @@ async function fixture(t: TestContext, name = "Test TV") {
       ).split("\n");
       partial = present(complete.pop());
       lines.push(...complete);
-      return Reflect.apply(write, undefined, [chunk, ...args]);
+      const went: unknown = Reflect.apply(write, undefined, [chunk, ...args]);
+      return went;
     }
   );
   const fetch = globalThis.fetch;

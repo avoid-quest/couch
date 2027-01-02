@@ -122,7 +122,7 @@ test("HLS sound-only selects its single audio rendition with one manifest read a
   const selected = await prepareSource(media, channels, signal());
   expect(selected.source).toBe("https://media.example/main.m3u8");
   expect(request).toHaveBeenCalledTimes(1);
-  expect(String(present(request.mock.calls[0])[0])).toBe(media.source);
+  expect(urlOf(present(request.mock.calls[0])[0])).toBe(media.source);
 });
 
 test("audio-only HLS retains the language choices and classifies only audio without replacing the cached master", async () => {

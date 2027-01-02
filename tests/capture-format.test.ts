@@ -145,11 +145,9 @@ test("what a browser throws while it captures goes to the log, and a person read
     );
     const { message } = await failed.promise;
     expect(message).toBe(SOUND_STOPPED);
-    expect(log.mock.calls.flat()).toEqual(
-      Array.from({ length: 3 }, () =>
-        expect.stringContaining("The track is not live.")
-      )
-    );
+    const told = log.mock.calls.flat().map(String);
+    expect(told).toHaveLength(3);
+    for (const line of told) expect(line).toContain("The track is not live.");
   } finally {
     log.mockRestore();
   }

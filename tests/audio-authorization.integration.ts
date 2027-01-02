@@ -16,7 +16,14 @@ import { WebSocket } from "ws";
 
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { textIn, present, answerTo, statusOf, firstOf } from "./values.fixture";
+import {
+  textIn,
+  present,
+  answerTo,
+  statusOf,
+  firstOf,
+  jsonIn,
+} from "./values.fixture";
 
 void test(
   "rebinding a paired ID refuses its old control and capture upload while host windows stay connected",
@@ -60,7 +67,7 @@ void test(
     capture.upload.send(JSON.stringify({ type: "clock", clientUs: 1 }));
     const message = await firstOf(clock);
     assert.equal(
-      JSON.parse(String(message)).type,
+      jsonIn<{ type: string }>(String(message)).type,
       "clock",
       "the upload reaches the worker before rebinding"
     );

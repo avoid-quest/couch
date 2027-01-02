@@ -33,6 +33,17 @@ declare global {
   }
 }
 
+type Measured = {
+  id: string;
+  type: string;
+  kind?: string;
+  encoderImplementation?: string;
+  decoderImplementation?: string;
+};
+const numberIn = (stat: Measured | undefined, key: string) => {
+  const value: unknown = stat && Reflect.get(stat, key);
+  return typeof value === "number" ? value : undefined;
+};
 const percentile = (values: number[], fraction: number) =>
   values.toSorted((a, b) => a - b)[
     Math.min(values.length - 1, Math.floor(values.length * fraction))
@@ -478,17 +489,18 @@ export async function prepareVideo(
       const all = await Promise.all(
         peers.map(async (peer, peerIndex) => {
           const report = await peer.getStats();
-          return [...report.values()]
-            .filter((item) =>
-              [
-                "inbound-rtp",
-                "outbound-rtp",
-                "media-source",
-                "codec",
-                "candidate-pair",
-              ].includes(item.type)
-            )
-            .map((item) => ({ ...item, peerIndex }));
+          return Array.from(report.values(), (item: Measured) => ({
+            ...item,
+            peerIndex,
+          })).filter((item) =>
+            [
+              "inbound-rtp",
+              "outbound-rtp",
+              "media-source",
+              "codec",
+              "candidate-pair",
+            ].includes(item.type)
+          );
         })
       );
       return all.flat();
@@ -546,10 +558,11 @@ export async function prepareVideo(
               (stat) =>
                 stat.kind === "audio" &&
                 stat.type === type &&
-                stat[key] >
-                  (beforeStats.find((earlier) => earlier.id === stat.id)?.[
+                (numberIn(stat, key) ?? 0) >
+                  (numberIn(
+                    beforeStats.find((earlier) => earlier.id === stat.id),
                     key
-                  ] ?? 0)
+                  ) ?? 0)
             );
           if (
             (!external && !publisher?.sharing()?.source.audio) ||
@@ -577,12 +590,13 @@ export async function prepareVideo(
               (value) =>
                 value.peerIndex === stat.peerIndex && value.id === stat.id
             );
-            const delta = (key: string) =>
-              earlier &&
-              typeof stat[key] === "number" &&
-              typeof earlier[key] === "number"
-                ? stat[key] - earlier[key]
-                : null;
+            const delta = (key: string) => {
+              const now = numberIn(stat, key),
+                then = numberIn(earlier, key);
+              return now === undefined || then === undefined
+                ? null
+                : now - then;
+            };
             const rate = (key: string) => {
               const value = delta(key);
               return value === null ? null : value / seconds;

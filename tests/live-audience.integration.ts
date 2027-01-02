@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import WebSocket from "ws";
 
+import type { SavedPlaylist } from "../src/shared/playlists";
 import type { Action, SessionState } from "../src/shared/protocol";
 import {
   createMessageReader,
@@ -13,7 +14,7 @@ import {
 } from "../src/shared/session-parts";
 import { resultRefused, resultOk } from "./hub-authority.fixture";
 import { atOnce, liveFixture, until } from "./live-input.fixture";
-import { textIn, present } from "./values.fixture";
+import { textIn, present, bodyOf } from "./values.fixture";
 
 const publication = {
   type: "publishLive",
@@ -59,7 +60,7 @@ void test(
       await until(() => f.receiver.state.currentEntryId === "saved");
       const saved = await post("/api/playlists", { name: "Ordinary playlist" });
       assert.equal(saved.status, 201);
-      const { playlist } = await saved.json();
+      const { playlist } = await bodyOf<{ playlist: SavedPlaylist }>(saved);
       resultRefused(
         await f.publisher.command(publication),
         "paired clients cannot promote themselves to host capture"
@@ -150,7 +151,7 @@ void test(
           403,
           `REST ${mode} cannot mutate the concert queue`
         );
-        const { error } = await api.json();
+        const { error } = await bodyOf<{ error: string }>(api);
         assert.match(error, /Only the device that shares this/u);
       }
       resultOk(

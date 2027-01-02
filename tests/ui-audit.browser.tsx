@@ -26,7 +26,7 @@ import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action, PlayerState } from "../src/shared/protocol";
 import { avoidRadioPlaylistId } from "../src/shared/radio";
-import { present, wait as waitFor, standIn } from "./page.fixture";
+import { present, wait as waitFor, standIn, urlOf } from "./page.fixture";
 
 const wait = (ms = 160) => waitFor(ms);
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";
@@ -108,7 +108,7 @@ export async function mountUiAudit(
   const id = deviceId();
   const actions: Action[] = [];
   window.fetch = async (input, init) => {
-    const url = new URL(String(input), location.href),
+    const url = new URL(urlOf(input), location.href),
       path = url.pathname;
     if (!path.startsWith("/api/")) return originalFetch(input, init);
     if (init?.method && init.method !== "GET") return Response.json({});

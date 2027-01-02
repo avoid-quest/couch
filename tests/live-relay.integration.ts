@@ -185,7 +185,7 @@ void test(
     );
     t.after(() => socket.terminate());
     socket.on("message", (data) => {
-      const message: { type: string; iceServers?: LiveRelay[] } = JSON.parse(
+      const message = jsonIn<{ type: string; iceServers?: LiveRelay[] }>(
         textIn(data)
       );
       if (message.type === "liveIceServers")

@@ -84,9 +84,10 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
     kind: "collection",
     url: spotifyAlbum,
   });
+  expect(page.items[0]?.id).toBeString();
   expect(page.items).toEqual([
     {
-      id: expect.any(String),
+      id: present(page.items[0]).id,
       provider: "spotify",
       kind: "media",
       title: "Global Warming (feat. Sensato)",

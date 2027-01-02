@@ -32,6 +32,7 @@ import {
   connects,
   statusOf,
   bodyOf,
+  jsonIn,
 } from "./values.fixture";
 
 async function readItems(response: Response) {
@@ -460,7 +461,7 @@ void test("history survives reopening, and keeps what was found when only statio
     )
     .get(entry.id);
   saved.close();
-  const older: { station: { name: string }; programme: string } = JSON.parse(
+  const older = jsonIn<{ station: { name: string }; programme: string }>(
     present(row).entry
   );
   assert.deepEqual(

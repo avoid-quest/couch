@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { rendererStatus } from "../app/renderer-status";
+import { jsonIn } from "./values.fixture";
 
 function fixture(page: "local" | "remote" = "local") {
   const directory = mkdtempSync(join(tmpdir(), "couch-renderer-"));
@@ -19,7 +20,8 @@ function fixture(page: "local" | "remote" = "local") {
   return {
     contents,
     status,
-    read: () => JSON.parse(readFileSync(path, "utf8")),
+    read: () =>
+      jsonIn<{ reason?: string; state: string }>(readFileSync(path, "utf8")),
     navigate: (mainFrame = true, inPlace = false) =>
       contents.emit(
         "did-start-navigation",

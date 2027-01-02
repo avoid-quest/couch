@@ -10,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
-import { urlOf, present } from "./values.fixture";
+import { urlOf, present, bodyOf } from "./values.fixture";
 
 const candidate = Object.entries(networkInterfaces()).find(
   ([name, entries]) => {
@@ -83,9 +83,9 @@ void test(
           ...(origin ? { Origin: origin } : {}),
         },
         ...(domain === undefined ? {} : { body: JSON.stringify({ domain }) }),
-      }).then(async (response) => {
+      }).then((response) => {
         assert.equal(response.status, 200);
-        return response.json();
+        return bodyOf<object>(response);
       });
     assert.deepEqual(await settings(), { domain: "", suggested: suggestion });
     assert.deepEqual(hub.urls, [automatic, `https://${address}:${port}`]);

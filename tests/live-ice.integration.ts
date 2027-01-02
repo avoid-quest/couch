@@ -12,7 +12,7 @@ import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { liveTurnFromEnvironment } from "../src/server/live-ice";
 import { openStore } from "../src/server/store";
-import { textIn, present, statusOf, bodyOf } from "./values.fixture";
+import { textIn, present, statusOf, bodyOf, jsonIn } from "./values.fixture";
 
 void test("TURN environment configuration is optional and requires a complete TURN URL and credentials", () => {
   assert.equal(liveTurnFromEnvironment({}), undefined);
@@ -157,8 +157,9 @@ void test(
       `${hub.origin.replace("http", "ws")}/api/ws?token=${token}&device=${id}`,
       { headers: { Origin: hub.origin } }
     );
-    const updates: { type: string; iceServers?: RTCIceServer[] }[] = [];
-    socket.on("message", (data) => updates.push(JSON.parse(textIn(data))));
+    type Update = { type: string; iceServers?: RTCIceServer[] };
+    const updates: Update[] = [];
+    socket.on("message", (data) => updates.push(jsonIn<Update>(textIn(data))));
     const waitUpdate = async (count: number) => {
       const deadline = Date.now() + 1000;
       while (

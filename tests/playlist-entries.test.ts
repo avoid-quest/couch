@@ -178,9 +178,10 @@ test("a list none of whose entries can be read is hidden, and nothing is saved o
     bodyOf<{ playlists: { id: string; entryCount: number }[] }>(
       lists.handle(new Request("http://couch/api/playlists"))
     );
-  expect(
-    (await shown()).playlists.map(({ id, entryCount }) => [id, entryCount])
-  ).toEqual([["empty", 0]]);
+  const { playlists } = await shown();
+  expect(playlists.map(({ id, entryCount }) => [id, entryCount])).toEqual([
+    ["empty", 0],
+  ]);
   const saved = await lists.handle(
     new Request("http://couch/api/playlists/odd", {
       method: "POST",

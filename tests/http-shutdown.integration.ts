@@ -177,7 +177,11 @@ for (const mode of modes) {
       const probe = connect(f.listener.port, "127.0.0.1");
       probe.on("error", () => {});
       try {
-        const [error] = await bounded(once(probe, "error"), "closed listener");
+        const error = await bounded(
+          firstOf(once(probe, "error")),
+          "closed listener"
+        );
+        assert.ok(error instanceof Error && "code" in error);
         assert.equal(error.code, "ECONNREFUSED");
       } finally {
         probe.destroy();

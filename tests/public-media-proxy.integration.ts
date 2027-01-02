@@ -54,7 +54,7 @@ function get(
     },
     (response) => {
       const chunks: Buffer[] = [];
-      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("data", (chunk: Buffer) => chunks.push(chunk));
       response.on("end", () =>
         resolve({
           status: present(response.statusCode),
@@ -151,7 +151,7 @@ async function interrupted(mode = "resume") {
       },
       (response) => {
         const chunks: Buffer[] = [];
-        response.on("data", (chunk) => {
+        response.on("data", (chunk: Buffer) => {
           received += chunk.length;
           chunks.push(chunk);
         });

@@ -497,26 +497,28 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
         }),
       })
     );
-    sdk["clockSource"].getTimingSnapshot = () => ({
-      audioContextTimeSec: 0,
-      audioContextRawTimeSec: 0,
-      nowMs: 1000,
-      nowUs: 1e6,
+    Object.assign(sdk["clockSource"], {
+      getTimingSnapshot: () => ({
+        audioContextTimeSec: 0,
+        audioContextRawTimeSec: 0,
+        nowMs: 1000,
+        nowUs: 1e6,
+      }),
     });
     const createBufferSource = () =>
       Object.assign(new FixtureSource(context), { connect() {}, stop() {} });
     Object.assign(sdk, {
       audioContext: Object.assign(context, { createBufferSource }),
     });
-    Object.assign(sdk, { gainNode: {}, emitStatusLog() {} });
-    for (let i = 0; i < 32; i++) {
-      const buffer = standIn<AudioBuffer>(new FixtureBuffer(2880));
-      sdk["audioBufferQueue"].push({
+    Object.assign(sdk, {
+      gainNode: {},
+      emitStatusLog() {},
+      audioBufferQueue: Array.from({ length: 32 }, (_, i) => ({
         serverTime: 1_070_000 + i * 60_000,
-        buffer,
+        buffer: new FixtureBuffer(2880),
         generation: 1,
-      });
-    }
+      })),
+    });
     clockSteps(batch);
     batch.sdk = () => sdk["processAudioQueue"]();
     batch.processAudioQueue();

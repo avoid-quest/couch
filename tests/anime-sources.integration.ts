@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createContinuationResolver } from "../src/server/continuation";
 import { createProviders } from "../src/server/providers";
 import type { ProviderItem, ProviderPage } from "../src/shared/providers";
-import { present, standIn, statusOf } from "./values.fixture";
+import { present, standIn, statusOf, bodyOf } from "./values.fixture";
 
 type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
@@ -85,12 +85,13 @@ for (const source of sources) {
         400
       );
       assert.equal(await statusOf(save(`${source.series}?token=private`)), 400);
-      const answer = await providers.handle(
-        new Request("http://localhost/api/providers/favorites")
+      const { favorites } = await bodyOf<{ favorites: ProviderItem[] }>(
+        providers.handle(
+          new Request("http://localhost/api/providers/favorites")
+        )
       );
-      const saved = await answer.json();
-      assert.equal(saved.favorites[0].provider, source.provider);
-      assert.equal(saved.favorites[0].url, source.series);
+      assert.equal(favorites[0]?.provider, source.provider);
+      assert.equal(favorites[0]?.url, source.series);
     } finally {
       providers.close();
     }

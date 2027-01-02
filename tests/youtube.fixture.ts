@@ -1,6 +1,7 @@
 import type { TestContext } from "node:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
+import { bodyOf } from "./values.fixture";
 
 const audio = {
   itag: 140,
@@ -56,7 +57,7 @@ export function youtubeFixture(
       }
       if (!url.pathname.endsWith("/player"))
         throw new Error("Unmocked YouTube request");
-      const { videoId } = await request.json();
+      const { videoId } = await bodyOf<{ videoId: string }>(request);
       runs.push("https://www.youtube.com/watch?v=" + videoId);
       return Response.json({
         videoDetails: {
