@@ -181,7 +181,7 @@ test("odd answers from bluetoothctl leave out only what can't be read", async ()
   const linux = bluetooth({
     devices: `cat "${directory}/odd"`,
     "devices Paired": "true",
-    "devices Trusted": 'echo "Too many arguments"',
+    "devices Trusted": "true",
   });
   const { adapter, devices } = await linux.request(read);
   expect(adapter).toBe("available");
@@ -212,4 +212,36 @@ test("a computer without Bluetooth, with it off, blocked or broken says which", 
   await expect(missing.request(read)).rejects.toThrow(
     "Bluetooth isn't running. Check that bluez is installed on this computer."
   );
+});
+
+test("an older bluetoothctl that only lists every device is asked about each paired one", async () => {
+  const tooMany = 'echo "Too many arguments"; exit 1';
+  const linux = bluetooth({
+    "devices Paired": tooMany,
+    "devices Trusted": tooMany,
+    "devices Connected": tooMany,
+    "paired-devices": `echo "Device ${box} Kitchen box"; echo "Device ${headset} Headset"`,
+    [`info ${box}`]:
+      'echo "	Paired: yes"; echo "	Trusted: yes"; echo "	Connected: yes"',
+    [`info ${headset}`]:
+      'echo "	Paired: yes"; echo "	Trusted: no"; echo "	Connected: no"',
+  });
+  const { adapter, devices } = await linux.request(read);
+  expect(adapter).toBe("available");
+  expect(devices).toEqual([
+    {
+      address: box,
+      name: "Kitchen box",
+      paired: true,
+      trusted: true,
+      connected: true,
+    },
+    {
+      address: headset,
+      name: "Headset",
+      paired: true,
+      trusted: false,
+      connected: false,
+    },
+  ]);
 });
