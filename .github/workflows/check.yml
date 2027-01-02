@@ -13,12 +13,13 @@ jobs:
     timeout-minutes: 8
     steps:
       - run: |
+          set +e
           sudo apt-get update -qq && sudo apt-get install -y -qq bluez dbus > /dev/null
           bluetoothctl --version
           dpkg -s bluez | grep Version
           ls /sys/class/bluetooth 2>&1 | head -2
-          ask() { for a in "devices Trusted" "devices Paired" "devices" "paired-devices" "info 00:11:22:33:44:55" "show" "list"; do echo "=== [$1] bluetoothctl $a"; timeout 8 bluetoothctl $a < /dev/null > /tmp/o 2> /tmp/e; c=$?; echo "exit $c"; sed 's/^/out| /' /tmp/o | cat -v | head -12; sed 's/^/err| /' /tmp/e | cat -v | head -6; done; }
-          ask "no bluetoothd"
+          ask() { for a in "devices Trusted" "devices Paired" "devices" "paired-devices" "info 00:11:22:33:44:55" "show" "list"; do echo "=== [$1] bluetoothctl $a"; timeout 4 bluetoothctl $a < /dev/null > /tmp/o 2> /tmp/e; c=$?; echo "exit $c"; sed 's/^/out| /' /tmp/o | cat -v | head -12; sed 's/^/err| /' /tmp/e | cat -v | head -6; done; }
+          for a in "devices Trusted" "show"; do timeout 4 bluetoothctl $a < /dev/null 2>&1 | cat -v | head -3; echo "=== without bluetoothd: $a: exit ${PIPESTATUS[0]}"; done
           D=$(ls /usr/libexec/bluetooth/bluetoothd /usr/lib/bluetooth/bluetoothd 2>/dev/null | head -1)
           sudo systemctl start dbus || true
           sudo nohup "$D" -n > /tmp/bd 2>&1 &
