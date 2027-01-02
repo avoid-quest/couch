@@ -1,90 +1,96 @@
-import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+import "./dom.fixture";
+import { expect, mock, test } from "bun:test";
 
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { PlayerPicture } from "@avoid.quest/ui/video";
+import { useRef } from "react";
 
+import { CouchPlayer } from "../src/client/components/CouchPlayer";
+import { usePlayerKeys } from "../src/client/sections/now/usePlayerKeys";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
+import {
+  emptyPlaybackClock,
+  PlaybackClockContext,
+} from "../src/client/session/playback-clock";
+import type { ClientSessionState } from "../src/client/session/session";
+import type { Action } from "../src/shared/protocol";
+import { draw, find, frame, network, strike, until } from "./drawn.fixture";
+import { standIn } from "./values.fixture";
 
-class Place {
-  constructor(readonly inside?: string) {}
-  closest = (selector: string) => (selector === this.inside ? this : null);
-  focus = () => void (page.activeElement = this);
-}
-const picture = new Place(),
-  body = new Place(),
-  tryAgain = new Place("[data-player-status]"),
-  pause = new Place("[data-player-band]");
-const page = {
-  body,
-  activeElement: body,
-  querySelector: () => null,
-};
-let wayOn: Place | null = null;
-const root = {
-  current: {
-    contains: () => true,
-    querySelector: (selector: string) =>
-      selector.includes("player-status") ? wayOn : pause,
-  },
-};
-let onKey = (_event: object) => {};
-const real = {
-  document: globalThis.document,
-  Element: globalThis.Element,
-  HTMLElement: globalThis.HTMLElement,
-  requestAnimationFrame: globalThis.requestAnimationFrame,
-  window: globalThis.window,
-};
-Object.assign(globalThis, {
-  document: page,
-  Element: Place,
-  HTMLElement: Place,
-  requestAnimationFrame: (draw: () => void) => draw(),
-  window: {
-    addEventListener: (_type: string, listener: typeof onKey) =>
-      (onKey = listener),
-    removeEventListener() {},
-  },
-});
-afterAll(() => void Object.assign(globalThis, real));
-
-const react = await import("react");
-void mock.module("react", () => ({
-  ...react,
-  useEffect: (effect: () => void) => effect(),
-}));
-const video = await import("@avoid.quest/ui/video");
-const passedOn: string[] = [];
-void mock.module("@avoid.quest/ui/video", () => ({
-  ...video,
-  usePictureKey: () => (key: string) => !!passedOn.push(key),
-}));
 await loadDeviceId();
 const here = deviceId();
-let playing: Record<string, unknown> = {};
-void mock.module("../src/client/sections/now/usePlaying", () => ({
-  usePlaying: () => playing,
-}));
-void mock.module("../src/client/sections/shell/shell-context", () => ({
-  useShell: () => ({ leavePlayer() {} }),
-}));
-const { usePlayerKeys } =
-  await import("../src/client/sections/now/usePlayerKeys");
+const entry = {
+  id: "film",
+  title: "Film",
+  source: "web:https://example.com/film",
+};
+const nothing = () => {};
+const pictureShown = () =>
+  document.querySelector<HTMLElement>("[aria-label=Picture]");
 
-const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
-  available: true,
-  active: true,
-  connected: true,
-  osd: true,
-  tvPresentation: true,
-  player: {
-    playbackId: "film",
-    status,
-    seekable: status === "playing",
-    volume,
-  },
-  run: () => Promise.resolve(true),
-  state: {
+function Keys({
+  root,
+  onQueue,
+}: {
+  root: { current: HTMLElement | null };
+  onQueue: () => void;
+}) {
+  usePlayerKeys({
+    root,
+    surface: pictureShown,
+    firstTransport: () => null,
+    shown: true,
+    hide: nothing,
+    wake: nothing,
+    panel: false,
+    closePanel: nothing,
+    queueOpen: false,
+    openQueue: onQueue,
+    closeQueue: nothing,
+    info: false,
+    infoOverPicture: false,
+    closeInfo: nothing,
+    fullscreen: {
+      supported: false,
+      fullscreen: false,
+      toggle: () => Promise.resolve(),
+      exit: () => Promise.resolve(),
+    },
+  });
+  return null;
+}
+
+function Page({
+  state,
+  run,
+  onQueue,
+}: {
+  state: ClientSessionState;
+  run: (action: Action) => Promise<boolean>;
+  onQueue: () => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  return (
+    <CouchPlayer state={state} run={run}>
+      <div ref={root}>
+        <PlayerPicture keys="remote" aria-label="Picture" />
+        <Keys root={root} onQueue={onQueue} />
+        {state.player.status === "error" && (
+          <div data-player-status>
+            <button type="button">Try again</button>
+          </div>
+        )}
+        <div data-player-band>
+          <button type="button">Pause</button>
+        </div>
+      </div>
+    </CouchPlayer>
+  );
+}
+const onTv = (
+  status: "playing" | "loading" | "error",
+  showsPicture = true
+): ClientSessionState =>
+  standIn<ClientSessionState>({
     controlling: here,
     controls: { programme: true, queue: true, seek: true },
     currentEntryId: "film",
@@ -94,100 +100,101 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
         name: "TV",
         online: true,
         sharing: { audio: true },
-        volume,
-        muted,
+        volume: 50,
+        muted: false,
       },
     ],
-    outputs: [{ deviceId: here, picture: true, sound: true }],
+    outputs: [{ deviceId: here, picture: showsPicture, sound: true }],
     player: {
       playbackId: "film",
       status,
       seekable: status === "playing",
-      volume,
+      volume: 50,
     },
-    queue: [
-      { id: "film", title: "Film", source: "web:https://example.com/film" },
-      { id: "song", title: "Song", source: "web:https://example.com/song" },
-    ],
-  },
-});
-const opened = mock(() => {});
-beforeEach(() => {
-  passedOn.length = 0;
-  opened.mockClear();
-  wayOn = null;
-  page.activeElement = picture;
-});
-const nothing = () => {};
-const surface = () => picture as HTMLElement;
-
-function press(key: string) {
-  function Keys() {
-    usePlayerKeys({
-      root: root as unknown as { current: HTMLElement },
-      surface,
-      firstTransport: () => null,
-      shown: true,
-      hide: nothing,
-      wake: nothing,
-      panel: false,
-      closePanel: nothing,
-      queueOpen: false,
-      openQueue: opened,
-      closeQueue: nothing,
-      info: false,
-      infoOverPicture: false,
-      closeInfo: nothing,
-      fullscreen: {
-        supported: false,
-        fullscreen: false,
-        toggle: () => Promise.resolve(),
-        exit: () => Promise.resolve(),
-      },
-    });
-    return null;
-  }
-  renderToStaticMarkup(createElement(Keys));
-  onKey({
-    key,
-    target: page.activeElement,
-    preventDefault() {},
-    stopImmediatePropagation() {},
+    queue: [entry, { ...entry, id: "next", title: "Next" }],
   });
-  return page.activeElement;
+
+async function open(state: ClientSessionState) {
+  const sent: Action[] = [];
+  const queueOpened = mock(nothing);
+  const web = network();
+  const page = await draw(
+    <PlaybackClockContext
+      value={{
+        ...emptyPlaybackClock,
+        playbackId: "film",
+        position: 20,
+        duration: 300,
+      }}
+    >
+      <Page
+        state={state}
+        onQueue={queueOpened}
+        run={(action) => Promise.resolve(sent.push(action) > 0)}
+      />
+    </PlaybackClockContext>,
+    { gate: { state, tvPresentation: true }, shell: { current: entry } }
+  );
+  const picture = await until(pictureShown, "picture");
+  return {
+    sent,
+    queueOpened,
+    picture,
+    press: async (key: string) => {
+      await strike(key);
+      await frame();
+      return document.activeElement;
+    },
+    async [Symbol.asyncDispose]() {
+      await page[Symbol.asyncDispose]();
+      web[Symbol.dispose]();
+    },
+  };
 }
 
-test("where a film can't play, a TV's keys on the picture go to what can be pressed instead", () => {
-  playing = plays({ status: "error" });
-  wayOn = tryAgain;
+test("where a film can't play, a TV's keys on the picture go to what can be pressed instead", async () => {
+  await using tv = await open(onTv("error"));
+  const tryAgain = await find("button", "Try again");
   for (const key of ["Enter", "ArrowLeft", "ArrowRight"]) {
-    page.activeElement = picture;
-    expect(press(key)).toBe(tryAgain);
+    tv.picture.focus();
+    expect(await tv.press(key)).toBe(tryAgain);
   }
 });
 
-test("from there Down opens Up next, Up goes to the controls, and the rest is the button's own", () => {
-  playing = plays({ status: "error" });
-  wayOn = tryAgain;
-  page.activeElement = tryAgain;
+test("from there Down opens Up next, Up goes to the controls, and the rest is the button's own", async () => {
+  await using tv = await open(onTv("error"));
+  const tryAgain = await find("button", "Try again");
+  tryAgain.focus();
   for (const key of ["Enter", "ArrowLeft", "ArrowRight"])
-    expect(press(key)).toBe(tryAgain);
-  expect(opened).not.toHaveBeenCalled();
-  press("ArrowDown");
-  expect(opened).toHaveBeenCalledTimes(1);
-  expect(press("ArrowUp")).toBe(pause);
+    expect(await tv.press(key)).toBe(tryAgain);
+  expect(tv.queueOpened).not.toHaveBeenCalled();
+  await tv.press("ArrowDown");
+  expect(tv.queueOpened).toHaveBeenCalledTimes(1);
+  expect(await tv.press("ArrowUp")).toBe(await find("button", "Pause"));
 });
 
-test("beside artwork OK waits for Pause while a song loads, and an arrow goes to the controls", () => {
-  playing = { ...plays({ status: "loading" }), osd: false };
-  expect(press("Enter")).toBe(picture);
-  expect(press("ArrowUp")).toBe(pause);
+test("beside artwork OK waits for Pause while a song loads, and an arrow goes to the controls", async () => {
+  await using tv = await open(onTv("loading", false));
+  tv.picture.focus();
+  expect(await tv.press("Enter")).toBe(tv.picture);
+  const pause = await find("button", "Pause");
+  for (const key of ["ArrowUp", "ArrowDown"]) {
+    tv.picture.focus();
+    expect(await tv.press(key)).toBe(pause);
+  }
+  expect(tv.queueOpened).not.toHaveBeenCalled();
 });
 
-test("a TV's key that comes without the focus on the picture is passed on to it", () => {
-  playing = plays();
-  page.activeElement = body;
-  expect(press("ArrowRight")).toBe(picture);
-  press("ArrowRight");
-  expect(passedOn).toEqual(["ArrowRight"]);
+test("a TV's key that comes without the focus on the picture is passed on to it", async () => {
+  await using tv = await open(onTv("playing"));
+  expect(document.activeElement).toBe(document.body);
+  const seek = { type: "seek", playbackId: "film" } as const;
+  expect(await tv.press("ArrowRight")).toBe(tv.picture);
+  expect(tv.sent).toEqual([{ ...seek, position: 30 }]);
+  expect(await tv.press("ArrowRight")).toBe(tv.picture);
+  await until(() => tv.sent.length > 1, "second seek");
+  expect(tv.sent).toEqual([
+    { ...seek, position: 30 },
+    { ...seek, position: 40 },
+  ]);
 });

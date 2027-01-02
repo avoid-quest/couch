@@ -1,6 +1,7 @@
 import "./dom.fixture";
 import { spyOn } from "bun:test";
 
+import type { PreviewStoryboard } from "@avoid.quest/sources";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -15,6 +16,7 @@ import { ShellContext } from "../src/client/sections/shell/shell-context";
 import { SessionGateContext } from "../src/client/session/gate-context";
 import { createQueries } from "../src/client/session/queries";
 import type { SessionGateValue } from "../src/client/session/session-context";
+import type { LiveAudioSettings } from "../src/shared/audio-settings";
 import type { ForLaterItem } from "../src/shared/for-later";
 import { defaultHomeRows, type HomeRow } from "../src/shared/home";
 import type {
@@ -54,6 +56,9 @@ type Core = {
   "GET /api/playlists": { playlists: SavedPlaylistSummary[]; places: Places };
   "POST /api/playlists": { playlist: SavedPlaylist };
   "POST /api/saved/remove": { removed: number };
+  "GET /api/playback-preview": PreviewStoryboard | undefined;
+  "GET /api/settings/live-audio": LiveAudioSettings;
+  "POST /api/settings/live-audio": LiveAudioSettings;
 };
 type Answers = { [Path in keyof Core]?: () => Core[Path] };
 const nothingSaved: Answers = {
@@ -127,6 +132,7 @@ export async function draw(part: ReactNode, first: Around = {}) {
             <SessionGateContext
               value={standIn<SessionGateValue>({
                 connected: true,
+                credentials,
                 ...around.gate,
               })}
             >
@@ -151,6 +157,7 @@ export async function draw(part: ReactNode, first: Around = {}) {
       };
       await render();
     },
+    readAgain: () => act(() => client.invalidateQueries()),
     async [Symbol.asyncDispose]() {
       await act(async () => {
         root.unmount();
@@ -182,11 +189,15 @@ const implied: Record<string, string> = {
 };
 const nameOf = (element: Element) => {
   const by = element.getAttribute("aria-labelledby")?.split(" ") ?? [];
+  const named = [
+    ...by.map((id) => document.getElementById(id)),
+    ...document.querySelectorAll(`label[for="${element.id}"]`),
+  ];
   return (
     element.getAttribute("aria-label") ??
-    (by.length
-      ? by.map((id) => document.getElementById(id)?.textContent).join(" ")
-      : element.textContent)
+    (named.length ? named : [element])
+      .map((words) => words?.textContent)
+      .join(" ")
   ).trim();
 };
 export const all = (role: string) => [
@@ -204,6 +215,11 @@ export const doing = (work: () => void) =>
     work();
     await Promise.resolve();
   });
+export const frame = () => {
+  const { promise, resolve } = Promise.withResolvers<number>();
+  requestAnimationFrame(resolve);
+  return act(() => promise);
+};
 const fire = (element: HTMLElement, type: string) =>
   element.dispatchEvent(
     new MouseEvent(type, { bubbles: true, cancelable: true })

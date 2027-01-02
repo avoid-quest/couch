@@ -1,69 +1,14 @@
-import { expect, mock, test } from "bun:test";
+import "./dom.fixture";
+import { expect, test } from "bun:test";
 
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-
+import { LiveSettings } from "../src/client/sections/share/LiveInput";
+import { withoutRenaming } from "../src/client/sections/share/LiveMetadata";
 import type { LiveSharing } from "../src/client/session/live";
 import type { LiveAudioSettings } from "../src/shared/audio-settings";
-import { present } from "./values.fixture";
+import { draw, find, network, press, until } from "./drawn.fixture";
+import { standIn } from "./values.fixture";
 
-void mock.module("../src/client/session/session-context", () => ({
-  useSessionGate: () => ({
-    connected: true,
-    state: undefined,
-    run: () => Promise.resolve(true),
-    credentials: { origin: "http://couch", token: "test" },
-    liveSharing: { setCaptureInput: () => Promise.resolve() },
-    setError() {},
-  }),
-  errorText: (error: unknown) =>
-    error instanceof Error ? error.message : String(error),
-}));
-const preference = { save() {}, error: undefined };
-void mock.module("../src/client/audio-settings", () => ({
-  useNativeInputBufferPreference: () => preference,
-  useNativeInputChannelPreference: () => preference,
-}));
-const query = {
-  data: { codec: "auto" } satisfies LiveAudioSettings,
-  error: null,
-  isFetching: false,
-  refetch: () => Promise.resolve(),
-};
-const save = {
-  isPending: false,
-  error: null,
-  variables: undefined,
-  mutate() {},
-};
-const realQuery = await import("@tanstack/react-query");
-let mutationOptions:
-    | { mutationFn: (change: Partial<LiveAudioSettings>) => Promise<unknown> }
-    | undefined,
-  cached: LiveAudioSettings | undefined;
-const sentBodies: unknown[] = [];
-const realClient = await import("../src/client/api/client");
-void mock.module("../src/client/api/client", () => ({
-  ...realClient,
-  apiSend: (_credentials: unknown, _path: string, body: unknown) =>
-    Promise.try(() => {
-      sentBodies.push(body);
-      return body;
-    }),
-}));
-void mock.module("@tanstack/react-query", () => ({
-  ...realQuery,
-  useQuery: () => query,
-  useMutation: (options: typeof mutationOptions) => {
-    mutationOptions = options;
-    return save;
-  },
-  useQueryClient: () => ({ setQueryData() {}, getQueryData: () => cached }),
-}));
-const { LiveSettings } = await import("../src/client/sections/share/LiveInput");
-const { withoutRenaming } =
-  await import("../src/client/sections/share/LiveMetadata");
-const sharing = {
+const sharing = standIn<LiveSharing>({
   source: { id: "concert" },
   captureFormat: {
     sampleRate: 48000,
@@ -75,18 +20,31 @@ const sharing = {
       channelMap: [0, 1],
     },
   },
-} as LiveSharing;
+});
 
 test("a settings save sends only its change, merged into the settings current when it is sent", async () => {
-  renderToStaticMarkup(
-    createElement(function Read() {
-      LiveSettings({ sharing });
-      return null;
-    })
-  );
-  cached = { codec: "pcm" };
-  await present(mutationOptions).mutationFn({ codec: "opus" });
-  expect(sentBodies).toEqual([{ settings: { codec: "opus" } }]);
+  const answered = { codec: "pcm", more: "after" } as const;
+  let kept: LiveAudioSettings & { more: string } = {
+    codec: "auto",
+    more: "before",
+  };
+  using web = network({
+    "GET /api/settings/live-audio": () => kept,
+    "POST /api/settings/live-audio": () => (kept = answered),
+  });
+  await using page = await draw(<LiveSettings sharing={sharing} />);
+  const codec = await find("combobox", "Codec");
+  const shows = (choice: string) =>
+    until(() => codec.textContent.startsWith(choice), `codec "${choice}"`);
+  await shows("Automatic");
+  kept = { codec: "auto", more: "meanwhile" };
+  await page.readAgain();
+  await press(codec);
+  await press(await find("option", "Opus"));
+  await shows("PCM");
+  expect(web.sent("POST /api/settings/live-audio")).toEqual([
+    { settings: { codec: "opus", more: "meanwhile" } },
+  ]);
 });
 
 test("a title that was typed and given up doesn't go out with the next Now playing", () => {
