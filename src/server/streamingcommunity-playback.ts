@@ -1,4 +1,4 @@
-import { InvalidInput, Session } from "@avoid.quest/sources";
+import { Session } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -73,13 +73,6 @@ export async function resolveStreamingCommunity(
 
   const read = Effect.gen(function* () {
     const item = yield* StreamingCommunity.get(target, scOptions);
-    if (item.type === "collection") {
-      return yield* new InvalidInput({
-        input: target,
-        message: "Choose an episode to play.",
-        source: "streamingcommunity",
-      });
-    }
     return [
       item,
       yield* StreamingCommunity.getMedia(target, scOptions),
