@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
-import { present } from "./values.fixture";
+import { connectBehind } from "../src/client/session/behind";
+import { present, storageIn } from "./values.fixture";
 
 const players: FixturePlayer[] = [];
 let serverNowUs = 0;
@@ -219,24 +220,12 @@ Object.assign(globalThis, {
   fetch: () => Promise.resolve(new Response()),
   PerformanceObserver: FixtureObserver,
 });
-void mock.module("../src/client/toasts", () => ({ failed: () => {} }));
-void mock.module("../src/client/session/tap-to-hear", () => ({
-  waitForTap: () => {},
-}));
-let soundBehind = false;
-void mock.module("../src/client/session/behind", () => ({
-  reportBehind: ({ sound }: { sound?: boolean }) => {
-    if (sound !== undefined) soundBehind = sound;
-  },
-}));
 const stored = new Map<string, string>();
-void mock.module("../src/client/session/device-id", () => ({
-  storage: {
-    getItem: (key: string) => stored.get(key) ?? null,
-    setItem: stored.set.bind(stored),
-  },
-  deviceId: () => "opaque-device",
-}));
+Object.assign(globalThis, { localStorage: storageIn(stored) });
+let soundBehind = false;
+connectBehind(({ sound }) => {
+  soundBehind = sound;
+});
 const { listen } = await import("../src/client/session/sendspin");
 const { forgetCoreAnswers } = await import("../src/client/api/client");
 mayRunWorklets(true);

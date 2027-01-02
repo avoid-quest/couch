@@ -1,3 +1,4 @@
+import "./vite-url.fixture";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 
 import {
@@ -66,21 +67,16 @@ void mock.module("@sendspin/sendspin-js", () => ({
     }
   },
 }));
-void mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({
-  default: "worklet.js",
-}));
 let opus: Promise<OpusDecoder> = never();
 void mock.module("../src/client/session/live-opus", () => ({
   loadOpusDecoder: () => opus,
 }));
 let liveOutput: ((open: boolean) => Promise<boolean>) | undefined;
-void mock.module("../src/client/session/native-context", () => ({
-  couchApp: {
-    get liveOutput() {
-      return liveOutput;
-    },
+const couchApp = {
+  get liveOutput() {
+    return liveOutput;
   },
-}));
+};
 
 let held: (() => void)[] | undefined;
 class FixturePort {
@@ -180,7 +176,8 @@ class FixtureContext {
   baseLatency = 1024 / 48_000;
   destination = {};
   audioWorklet = {
-    addModule: () => {
+    addModule: (address: string) => {
+      expect(address).toEndWith("/live-worklet.ts");
       const { promise, resolve, reject } = Promise.withResolvers<void>();
       loaded = resolve;
       loadFailed = reject;
@@ -235,6 +232,7 @@ Object.assign(globalThis, {
   AudioWorkletNode: FixtureNode,
   MessageChannel: FixtureChannel,
   Worker: FixtureWorker,
+  window: { couchApp },
 });
 const { LiveFeed } = await import("../src/client/session/live-feed");
 const { endReady, getReady, LivePlayer } =

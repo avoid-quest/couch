@@ -9,7 +9,7 @@ import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
-import { present } from "./values.fixture";
+import { present, storageIn } from "./values.fixture";
 
 type Item = { id: string; load: Load; stream?: MediaStream };
 type Load = Extract<PlaybackCommand, { type: "load" }>;
@@ -109,22 +109,23 @@ void mock.module("@avoid.quest/media/player", () => ({
 void mock.module("../src/client/session/sound-clock", () => ({
   soundClock: () => shared,
 }));
-const failed: string[] = [];
-void mock.module("../src/client/toasts", () => ({
-  failed: (text: string) => failed.push(text),
-}));
-void mock.module("../src/client/session/device-id", () => ({
-  localDeviceName: () => "Receiver",
-}));
+const stored = new Map([["couch.device-name", "Receiver"]]);
 Object.assign(globalThis, {
-  document: { createElement: () => ({ canPlayType: () => "" }) },
-  location: {
-    href: "https://couch.example/now",
-    origin: "https://couch.example",
+  localStorage: storageIn(stored),
+  document: {
+    addEventListener() {},
+    createElement: () => ({ canPlayType: () => "" }),
   },
-  window: {},
+  location: new URL("https://couch.example/now"),
+  window: { addEventListener() {} },
 });
 const renderer = await import("../src/client/session/renderer");
+const { currentLine, onLine } = await import("../src/client/toasts");
+const notices: string[] = [];
+onLine(() => {
+  const line = currentLine();
+  if (line) notices.push(line.text);
+});
 const { localMedia } = await import("../src/client/session/buffered");
 const { hear, onBlocked, waitForTap } =
   await import("../src/client/session/tap-to-hear");
@@ -1137,20 +1138,20 @@ test("Tap to hear asks for the player's sound and for the synced sound, also aft
 });
 
 test("FX that can't run is told once", () => {
-  failed.length = 0;
+  notices.length = 0;
   load();
   says({ effectsProblem: "unsupported" });
   says({ ...plays, effectsProblem: "unsupported" });
-  expect(failed).toEqual([
-    "This browser can't run FX here, so this item plays without it.",
+  expect(notices).toEqual([
+    "This browser can't run FX here, so this item plays without it",
   ]);
 });
 
 test("a device too slow for its effects says that, not that the browser can't run them", () => {
-  failed.length = 0;
+  notices.length = 0;
   load();
   says({ ...plays, effectsProblem: "too-slow" });
-  expect(failed).toEqual([
-    "This device is too slow for these effects, so this item plays without them.",
+  expect(notices).toEqual([
+    "This device is too slow for these effects, so this item plays without them",
   ]);
 });

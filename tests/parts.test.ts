@@ -4,9 +4,6 @@ const heard: unknown[][] = [];
 const toasts: string[] = [];
 let isOffline = false,
   isComputer = false;
-void mock.module("../src/client/toasts", () => ({
-  failed: (text: string) => toasts.push(text),
-}));
 void mock.module("../src/client/session/sendspin", () => {
   if (isOffline) throw new Error("offline");
   return {
@@ -20,7 +17,7 @@ void mock.module("../src/client/session/live-player", () => {
   whileItLoads?.();
   return { getReady: () => (waiting ||= 1), endReady: () => (waiting = 0) };
 });
-const page = { hidden: false };
+const page = { hidden: false, addEventListener() {} };
 Object.assign(globalThis, { document: page });
 let players = 0;
 void mock.module("../src/client/session/renderer", () => {
@@ -42,6 +39,11 @@ const {
   renderInto,
   whenIdle,
 } = await import("../src/client/session/parts");
+const { currentLine, onLine } = await import("../src/client/toasts");
+onLine(() => {
+  const line = currentLine();
+  if (line) toasts.push(line.text);
+});
 const { hear, onBlocked } = await import("../src/client/session/tap-to-hear");
 const settle = () => Bun.sleep(1);
 const credentials = { origin: "https://couch.example", token: "t" };
@@ -70,7 +72,7 @@ test("synced sound starts as Core last asked, also from a tap once it can load",
   isOffline = true;
   listen(true, false, credentials, "Phone");
   await settle();
-  expect(toasts).toEqual(["The sound didn't start."]);
+  expect(toasts).toEqual(["The sound didn't start"]);
   isOffline = false;
   hear();
   await settle();

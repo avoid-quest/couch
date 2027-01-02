@@ -28,7 +28,9 @@ export function connectPlayer(options: {
   report: (state: PlayerState) => void;
   live: () => LiveSession | null;
   openLive: () => Promise<LiveSession>;
+  openPlayer?: typeof loadPlayer;
 }) {
+  const { openPlayer = loadPlayer } = options;
   let closed = false;
   let disconnect: (() => void) | undefined;
   let playbackId: string | null = null;
@@ -69,7 +71,7 @@ export function connectPlayer(options: {
       if (!playbackId) return;
       inTurn(
         async () => {
-          const renderer = await loadPlayer();
+          const renderer = await openPlayer();
           const live =
             command.type === "load" && command.livePeerId
               ? await options.openLive()
