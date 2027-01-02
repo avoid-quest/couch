@@ -35,7 +35,6 @@
     "src/server/session.ts"
   ],
   "no-console": [
-    "src/client/session/capture-audio.ts",
     "src/client/session/live-feed.ts",
     "src/client/session/live-player.ts",
     "src/client/session/renderer.ts",
@@ -64,7 +63,6 @@
   ],
   "no-use-before-define": [
     "src/client/session/live-opus.ts",
-    "src/client/session/live-ring.ts",
     "src/client/session/now-playing.ts",
     "src/client/session/sendspin.ts",
     "src/server/hub.ts"
@@ -128,7 +126,6 @@
     "src/client/session/parts.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
-    "src/client/session/tone.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
@@ -197,8 +194,6 @@
     "src/server/live-relay.ts"
   ],
   "unicorn/no-array-for-each": [
-    "src/client/session/live-route.ts",
-    "src/client/session/live-sources.ts",
     "src/client/session/live.ts",
     "src/client/session/native-audio.ts",
     "src/server/scheduled-capture.ts"

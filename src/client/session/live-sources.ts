@@ -93,11 +93,12 @@ export function createLiveSources(
     const { source, buffer } = spares.shift()!;
     meet(at, from);
     const length = end - from;
-    sound.forEach((channel, side) => {
+    for (let side = 0; side < sound.length; side++) {
+      const channel = sound[side]!;
       for (let i = 0; i < settles; i++)
         channel[length + i] = channel[length - 1]! * (1 - i / settles);
       buffer.copyToChannel(channel.subarray(at - from, length + settles), side);
-    });
+    }
     source.buffer ??= buffer;
     for (const piece of pieces) {
       if (piece.end <= at) continue;

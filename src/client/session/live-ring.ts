@@ -104,7 +104,6 @@ export function liveRingReader(
   { state, heads, samples }: LiveRing,
   timeline: Pick<LiveTimeline, "length" | "push" | "reset">
 ) {
-  const reader = { epoch: 0, offset: 0, take };
   const slots: Slot[] = [];
   let next = 0;
   const free = (length: number) => {
@@ -154,5 +153,6 @@ export function liveRingReader(
     }
     Atomics.store(state, taken, count);
   }
+  const reader = { epoch: 0, offset: 0, take };
   return reader;
 }
