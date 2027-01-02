@@ -90,10 +90,18 @@ function page(ids: string[]) {
       expect(line?.action?.label).toBe(label);
       close();
       line?.action?.run();
-      await Bun.sleep(5);
+      await answered();
     },
   };
 }
+const answered = async () => {
+  let asked = 0;
+  while (asked < network.mock.results.length) {
+    asked = network.mock.results.length;
+    await Promise.allSettled(network.mock.results.map(({ value }) => value));
+    await Bun.sleep(5);
+  }
+};
 const line = () => {
   const { text, action } = currentLine() ?? {};
   return { text, button: action?.label };
