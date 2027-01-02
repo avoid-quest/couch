@@ -1,13 +1,11 @@
-import { expect, mock, test } from "bun:test";
+import "./vite-url.fixture";
+import { expect, test } from "bun:test";
 import { createRequire } from "node:module";
 
 import { present } from "./values.fixture";
 
 const require = createRequire(import.meta.url);
 const file = (name: string) => require.resolve(`opus-encdec/dist/${name}`);
-void mock.module("opus-encdec/dist/libopus-decoder.wasm.min.wasm?url", () => ({
-  default: file("libopus-decoder.wasm.min.wasm"),
-}));
 const { loadOpusDecoder } = await import("../src/client/session/live-opus");
 
 type Encoder = {

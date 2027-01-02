@@ -1,8 +1,8 @@
-import { beforeEach, expect, jest, mock, test } from "bun:test";
+import { beforeEach, expect, jest, test } from "bun:test";
 
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { present, storageIn } from "./values.fixture";
 
 const happened: string[] = [];
 let answers: PromiseWithResolvers<unknown>[] = [];
@@ -40,14 +40,11 @@ const live = {
   },
   receive: ({ type }: { type: string }) => happened.push(`live ${type}`),
 };
-void mock.module("../src/client/session/parts", () => ({
-  loadPlayer: () => loading("player"),
-}));
-void mock.module("../src/client/session/device-id", () => ({
-  localDeviceName: () => "Phone",
-}));
 const page = { hidden: false };
-Object.assign(globalThis, { document: page });
+Object.assign(globalThis, {
+  document: page,
+  localStorage: storageIn(new Map([["couch.device-name", "Phone"]])),
+});
 const { connectPlayer, connectSharing } =
   await import("../src/client/session/player-connection");
 
@@ -62,6 +59,7 @@ const connect = () =>
     },
     live: () => null,
     openLive: () => loading("live") as Promise<never>,
+    openPlayer: () => loading("player") as Promise<never>,
   });
 const load = (playbackId: string, changes = {}) =>
   ({

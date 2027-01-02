@@ -1,9 +1,7 @@
 {
   "avoid/no-mock-soup-in-tests": [
-    "tests/live-opus.test.ts",
     "tests/live-player.test.ts",
     "tests/parts.test.ts",
-    "tests/player-connection.test.ts",
     "tests/player-controls.test.tsx",
     "tests/renderer.test.ts",
     "tests/sendspin-route.test.ts",

@@ -68,6 +68,11 @@ export async function connects(address: string) {
   }
 }
 
+export const storageIn = (kept: Map<string, string>) => ({
+  getItem: (key: string) => kept.get(key) ?? null,
+  setItem: kept.set.bind(kept),
+});
+
 export const urisIn = (playlist: string) =>
   [...playlist.matchAll(/URI="(?<uri>[^"]+)"/gu)].map(({ groups }) =>
     present(groups?.uri)
