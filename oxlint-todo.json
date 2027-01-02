@@ -102,7 +102,6 @@
     "src/server/providers/youtube.ts",
     "src/server/radio-playlists.ts",
     "src/server/radio-programme.ts",
-    "src/server/radio-settings.ts",
     "src/server/radio.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
