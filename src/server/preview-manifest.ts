@@ -49,110 +49,105 @@ function previewExpiry(url: URL): number | undefined {
     : Number.NaN;
 }
 
+function pictureUrl(link: string): URL | undefined {
+  try {
+    return new URL(guideUrl(link));
+  } catch {}
+}
+
+function gridPreview(
+  storyboard: Extract<PreviewStoryboard, { kind: "grid" }>,
+  now: number
+): PreviewSource | undefined {
+  const { width, height, columns, rows, intervalSec, count } = storyboard;
+  const cells = columns * rows;
+  const frames = count ?? cells;
+  const isSheet =
+    [width, height, columns, rows, frames].every(positiveInt) &&
+    width <= 1024 &&
+    height <= 1024 &&
+    frames <= cells &&
+    cells <= MAX_PREVIEW_CUES &&
+    width * columns <= 8192 &&
+    height * rows <= 8192 &&
+    width * height * cells <= MAX_PREVIEW_PIXELS;
+  const isTimed = intervalSec > 0 && intervalSec <= MAX_PREVIEW_DURATION;
+  const url = isSheet && isTimed ? pictureUrl(storyboard.url) : undefined;
+  if (!url) return;
+  const expiresAt = previewExpiry(url);
+  if (expiresAt !== undefined && !(expiresAt > now)) return;
+  return {
+    images: [url.href],
+    metadata: {
+      kind: "grid",
+      width,
+      height,
+      columns,
+      rows,
+      intervalSec,
+      count: frames,
+      url: "0",
+    },
+    ...(expiresAt === undefined ? {} : { expiresAt }),
+  };
+}
+
+const isInOrder = ({ startSec, endSec }: PreviewCue, after: number) =>
+  Number.isFinite(startSec) &&
+  Number.isFinite(endSec) &&
+  startSec >= after &&
+  endSec > startSec &&
+  endSec <= MAX_PREVIEW_DURATION;
+
+const isInPicture = ({ x, y, width, height }: PreviewCue) =>
+  (x === undefined && y === undefined) ||
+  (isOffset(x) &&
+    isOffset(y) &&
+    positiveInt(width) &&
+    positiveInt(height) &&
+    x + width <= 8192 &&
+    y + height <= 8192 &&
+    width * height <= MAX_PREVIEW_PIXELS);
+
+function cuesPreview(
+  given: readonly PreviewCue[],
+  now: number
+): PreviewSource | undefined {
+  if (!given.length || given.length > MAX_PREVIEW_CUES) return;
+  const images: string[] = [];
+  const cues: PreviewCue[] = [];
+  let expiresAt = Infinity;
+  for (const cue of given) {
+    const url =
+      isInOrder(cue, cues.at(-1)?.endSec ?? 0) && isInPicture(cue)
+        ? pictureUrl(cue.url)
+        : undefined;
+    if (!url) return;
+    let image = images.indexOf(url.href);
+    if (image < 0) {
+      const expiry = previewExpiry(url) ?? Infinity;
+      if (images.length >= MAX_PREVIEW_IMAGES || Number.isNaN(expiry)) return;
+      expiresAt = Math.min(expiresAt, expiry);
+      image = images.push(url.href) - 1;
+    }
+    cues.push({ ...cue, url: `${image}` });
+  }
+  if (expiresAt <= now) return;
+  return {
+    images,
+    metadata: { kind: "cues", cues },
+    ...(expiresAt === Infinity ? {} : { expiresAt }),
+  };
+}
+
 export function previewFromStoryboard(
   storyboard: PreviewStoryboard | undefined,
   now = Date.now()
 ): PreviewSource | undefined {
-  if (!storyboard) return undefined;
-  if (storyboard.kind === "grid") {
-    const { width, height, columns, rows, intervalSec, count } = storyboard;
-    const cells = columns * rows;
-    const frames = count ?? cells;
-    if (
-      !positiveInt(width) ||
-      width > 1024 ||
-      !positiveInt(height) ||
-      height > 1024 ||
-      !positiveInt(columns) ||
-      !positiveInt(rows) ||
-      !Number.isFinite(intervalSec) ||
-      intervalSec <= 0 ||
-      intervalSec > MAX_PREVIEW_DURATION ||
-      cells > MAX_PREVIEW_CUES ||
-      width * columns > 8192 ||
-      height * rows > 8192 ||
-      width * height * cells > MAX_PREVIEW_PIXELS ||
-      !positiveInt(frames) ||
-      frames > cells
-    )
-      return undefined;
-    let url: URL;
-    try {
-      url = new URL(guideUrl(storyboard.url));
-    } catch {
-      return undefined;
-    }
-    const expiresAt = previewExpiry(url);
-    if (
-      Number.isNaN(expiresAt) ||
-      (expiresAt !== undefined && expiresAt <= now)
-    )
-      return undefined;
-    return {
-      images: [url.href],
-      metadata: {
-        kind: "grid",
-        width,
-        height,
-        columns,
-        rows,
-        intervalSec,
-        count: frames,
-        url: "0",
-      },
-      ...(expiresAt === undefined ? {} : { expiresAt }),
-    };
-  }
-  if (!storyboard.cues.length || storyboard.cues.length > MAX_PREVIEW_CUES)
-    return undefined;
-  const images: string[] = [];
-  const cues: PreviewCue[] = [];
-  let expiresAt: number | undefined;
-  for (const cue of storyboard.cues) {
-    if (
-      !Number.isFinite(cue.startSec) ||
-      !Number.isFinite(cue.endSec) ||
-      cue.startSec < (cues.at(-1)?.endSec ?? 0) ||
-      cue.endSec <= cue.startSec ||
-      cue.endSec > MAX_PREVIEW_DURATION
-    )
-      return undefined;
-    let url: URL;
-    try {
-      url = new URL(guideUrl(cue.url));
-    } catch {
-      return undefined;
-    }
-    let image = images.indexOf(url.href);
-    if (image < 0) {
-      if (images.length >= MAX_PREVIEW_IMAGES) return undefined;
-      const expiry = previewExpiry(url);
-      if (Number.isNaN(expiry)) return undefined;
-      if (expiry !== undefined)
-        expiresAt = Math.min(expiresAt ?? Infinity, expiry);
-      image = images.push(url.href) - 1;
-    }
-    if (cue.x !== undefined || cue.y !== undefined) {
-      const { x, y, width, height } = cue;
-      if (
-        !isOffset(x) ||
-        !isOffset(y) ||
-        !positiveInt(width) ||
-        !positiveInt(height) ||
-        x + width > 8192 ||
-        y + height > 8192 ||
-        width * height > MAX_PREVIEW_PIXELS
-      )
-        return undefined;
-    }
-    cues.push({ ...cue, url: `${image}` });
-  }
-  if (expiresAt !== undefined && expiresAt <= now) return undefined;
-  return {
-    images,
-    metadata: { kind: "cues", cues },
-    ...(expiresAt === undefined ? {} : { expiresAt }),
-  };
+  if (!storyboard) return;
+  return storyboard.kind === "grid"
+    ? gridPreview(storyboard, now)
+    : cuesPreview(storyboard.cues, now);
 }
 
 export function parsePreviewVtt(
