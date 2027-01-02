@@ -11,7 +11,6 @@
     "src/client/components/BigPicture.tsx",
     "src/client/components/DetailHeader.tsx",
     "src/client/gamepad.ts",
-    "src/client/navigation.ts",
     "src/client/sections/details/ItemPage.tsx",
     "src/client/sections/home/LiveTvPage.tsx",
     "src/client/sections/home/PageShelf.tsx",
