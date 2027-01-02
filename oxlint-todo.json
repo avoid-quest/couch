@@ -102,7 +102,6 @@
     "src/server/startup.ts",
     "src/server/validation.ts",
     "src/server/video-delivery.ts",
-    "src/server/web-media.ts",
     "src/server/youtube-playback.ts",
     "src/shared/playback-policy.ts",
     "src/shared/radio.ts"
